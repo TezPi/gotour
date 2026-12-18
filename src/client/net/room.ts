@@ -24,6 +24,13 @@ import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
+
+/** crypto.randomUUID needs a secure context; getRandomValues also works over LAN http. */
+function messageId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
 export function readCredentials(): RoomCredentials | null {
@@ -566,8 +573,7 @@ export function useRoom(credentials: RoomCredentials | null) {
     }
     socket.current.send(JSON.stringify(message));
   }
-  const lobbyOp = (op: LobbyOp) =>
-    send({ type: "lobby", id: crypto.randomUUID(), op });
+  const lobbyOp = (op: LobbyOp) => send({ type: "lobby", id: messageId(), op });
   return {
     lobby,
     you,
@@ -588,7 +594,7 @@ export function useRoom(credentials: RoomCredentials | null) {
     act: (action: Action, seat?: Seat) =>
       send({
         type: "intent",
-        id: crypto.randomUUID(),
+        id: messageId(),
         atSeq: sequence.current,
         action,
         ...(seat === undefined ? {} : { seat }),
