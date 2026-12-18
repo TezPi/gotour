@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import type { Appearance } from "../../shared/protocol/index.js";
 import { useSeatAppearance } from "../characters/appearance-store.js";
-import { skinOf } from "../characters/skins.js";
+import { modelOf } from "../characters/cast.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import "./PlayerAvatar.css";
 
@@ -30,7 +30,7 @@ export function useCharacterPortrait(look: Appearance): string | null {
   const [portrait, setPortrait] = useState<{ id: string; src: string } | null>(
     null,
   );
-  const model = skinOf(look).model;
+  const model = modelOf(look);
   const id = `${look.gender}:${look.skin}`;
   useEffect(() => {
     if (model) return;

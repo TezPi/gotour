@@ -17,8 +17,6 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
-import { seatAppearance } from "../characters/appearance-store.js";
-import { skinOf } from "../characters/skins.js";
 import { getLocale, translate } from "../i18n.js";
 
 /** Eight distinct, high-contrast player colours for 2-8 player matches. */
@@ -43,12 +41,6 @@ export const PLAYER_LABELS = [
   "Rubis",
   "Indigo",
 ] as const;
-
-/** The name of the character this seat currently wears. */
-export function playerTokenName(seat: Seat): string {
-  const [fr, en, vi] = skinOf(seatAppearance(seat)).name;
-  return translate(fr, en, vi);
-}
 
 // Six vivid hues spread around the wheel and two muted concrete tones, so
 // groups stay apart even as the light tints printed on the board.

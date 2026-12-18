@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
 import { useSeatAppearance } from "../characters/appearance-store.js";
-import { useLocale } from "../i18n.js";
+import { translate, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
-import { PLAYER_COLORS, playerTokenName } from "./board-display.js";
+import { PLAYER_COLORS } from "./board-display.js";
 import { botDifficultyName, nextBotDifficulty } from "./bot-display.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -13,10 +13,25 @@ import "./RoomPeople.css";
 
 const DEFAULT_SEATS: readonly Seat[] = [0, 1, 2, 3];
 
-/** Re-renders when this seat changes character, unlike a plain lookup. */
+type Skins = typeof import("../characters/skins.js");
+let loadedSkins: Skins | undefined;
+
+/** Loads the catalog on demand so the outfit table stays out of the lobby. */
 function SkinName({ seat }: { seat: Seat }) {
-  useSeatAppearance(seat);
-  return <>{playerTokenName(seat)}</>;
+  const look = useSeatAppearance(seat);
+  const [skins, setSkins] = useState(loadedSkins);
+  useEffect(() => {
+    if (skins) return;
+    import("../characters/skins.js")
+      .then((module) => {
+        loadedSkins = module;
+        setSkins(module);
+      })
+      .catch(() => {});
+  }, [skins]);
+  if (!skins) return null;
+  const [fr, en, vi] = skins.skinOf(look).name;
+  return <>{translate(fr, en, vi)}</>;
 }
 
 export { PlayerAvatar };

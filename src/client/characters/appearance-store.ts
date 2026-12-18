@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import type { Appearance, LobbySeat } from "../../shared/protocol/index.js";
-import { defaultAppearance, isAppearance } from "./skins.js";
+import { defaultAppearance, isAppearance } from "./cast.js";
 
 const KEY = "polytour-character-v1";
 const listeners = new Set<() => void>();

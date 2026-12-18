@@ -1,9 +1,11 @@
-import type { Seat } from "../../shared/engine/index.js";
-import {
-  type Appearance,
-  AppearanceSchema,
-  SKIN_COUNT,
-} from "../../shared/protocol/index.js";
+import { type Appearance, SKIN_COUNT } from "../../shared/protocol/index.js";
+import { CLASSIC_COUNT, MODEL_IDS, type ModelId } from "./cast.js";
+
+export {
+  defaultAppearance,
+  isAppearance,
+  type ModelId,
+} from "./cast.js";
 
 /** What covers the body; the gender decides skirt or trousers underneath. */
 export type Torso =
@@ -737,19 +739,19 @@ export const CLASSIC_SKINS: readonly Skin[] = ROWS.map(
   }),
 );
 
+// Same order as MODEL_IDS.
 const MODELS = [
-  ["calico", "Chat porte-bonheur", "Lucky Cat", "Mèo May Mắn", "#ffb450"],
-  ["scholar", "Dragon savant", "Scholar Dragon", "Rồng Học Giả", "#78cff9"],
-  ["indigo", "Fille indigo", "Indigo Girl", "Cô Bé Áo Chàm", "#2863a5"],
-  ["tangerine", "Dragon orange", "Tangerine Dragon", "Rồng Cam", "#ff8628"],
-  ["mint", "Chat de jade", "Jade Cat", "Mèo Ngọc", "#62d3bb"],
-  ["ruby", "Gardien rubis", "Ruby Guardian", "Linh Thú Đỏ", "#ef5039"],
-  ["sun", "Dragon solaire", "Sun Dragon", "Rồng Mặt Trời", "#ffca28"],
-  ["guardian", "Lion gardien", "Guardian Lion", "Lân Hộ Mệnh", "#f6932c"],
-  ["lion", "Lion doré", "Golden Lion", "Sư Tử Vàng", "#ffdb38"],
+  ["Chat porte-bonheur", "Lucky Cat", "Mèo May Mắn", "#ffb450"],
+  ["Dragon savant", "Scholar Dragon", "Rồng Học Giả", "#78cff9"],
+  ["Fille indigo", "Indigo Girl", "Cô Bé Áo Chàm", "#2863a5"],
+  ["Dragon orange", "Tangerine Dragon", "Rồng Cam", "#ff8628"],
+  ["Chat de jade", "Jade Cat", "Mèo Ngọc", "#62d3bb"],
+  ["Gardien rubis", "Ruby Guardian", "Linh Thú Đỏ", "#ef5039"],
+  ["Dragon solaire", "Sun Dragon", "Rồng Mặt Trời", "#ffca28"],
+  ["Lion gardien", "Guardian Lion", "Lân Hộ Mệnh", "#f6932c"],
+  ["Lion doré", "Golden Lion", "Sư Tử Vàng", "#ffdb38"],
 ] as const;
 
-export type ModelId = (typeof MODELS)[number][0];
 export type CatalogEntry = Pick<Skin, "id" | "name" | "rarity"> & {
   colors: Pick<Skin["colors"], "main" | "trim">;
   model?: ModelId;
@@ -758,9 +760,9 @@ export type CatalogEntry = Pick<Skin, "id" | "name" | "rarity"> & {
 export const SKINS: readonly CatalogEntry[] = [
   ...CLASSIC_SKINS,
   ...MODELS.map(
-    ([id, fr, en, vi, main]): CatalogEntry => ({
-      id,
-      model: id,
+    ([fr, en, vi, main], i): CatalogEntry => ({
+      id: MODEL_IDS[i],
+      model: MODEL_IDS[i],
       name: [fr, en, vi],
       rarity: "rare",
       colors: { main, trim: "#fff4d9" },
@@ -773,20 +775,9 @@ export const PICKER_ORDER = SKINS.map(
   (_, i) => (i + CLASSIC_SKINS.length) % SKINS.length,
 );
 
-if (SKINS.length !== SKIN_COUNT)
+if (SKINS.length !== SKIN_COUNT || CLASSIC_SKINS.length !== CLASSIC_COUNT)
   throw new Error(`Expected ${SKIN_COUNT} skins, found ${SKINS.length}`);
-
-export function defaultAppearance(seat: Seat): Appearance {
-  return {
-    skin: CLASSIC_SKINS.length + seat,
-    gender: seat === 2 || seat === 6 ? "female" : "male",
-  };
-}
 
 export function skinOf(appearance: Appearance): CatalogEntry {
   return SKINS[appearance.skin] ?? SKINS[0];
-}
-
-export function isAppearance(value: unknown): value is Appearance {
-  return AppearanceSchema.safeParse(value).success;
 }
