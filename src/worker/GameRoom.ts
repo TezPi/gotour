@@ -27,6 +27,8 @@ import type {
   ServerMessage,
 } from "../shared/protocol/index.js";
 import {
+  type Appearance,
+  AppearanceSchema,
   ClientMessageSchema,
   PROTOCOL_VERSION,
   RoomConfigSchema,
@@ -48,6 +50,15 @@ import {
 } from "./state-migrations.js";
 import { workerDiagnostics } from "./worker-diagnostics.js";
 
+function parseAppearance(text: string): Appearance | null {
+  try {
+    const parsed = AppearanceSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 type RoomMeta = { roomCode: string; config: RoomConfig; createdAt: number };
 type StoredSeat = {
   seat: Seat;
@@ -55,6 +66,7 @@ type StoredSeat = {
   control: "human" | "bot";
   token_hash: string | null;
   botDifficulty?: BotDifficulty;
+  appearance?: Appearance;
 };
 type StoredMember = {
   id: string;
@@ -392,15 +404,50 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.schemaReady) return [];
     return this.ctx.storage.sql
       .exec<
-        Omit<StoredSeat, "botDifficulty"> & {
+        Omit<StoredSeat, "botDifficulty" | "appearance"> & {
           bot_difficulty?: BotDifficulty | null;
+          appearance?: string | null;
         }
       >("SELECT * FROM seats ORDER BY seat")
       .toArray()
-      .map(({ bot_difficulty, ...seat }) => ({
-        ...seat,
-        ...(bot_difficulty ? { botDifficulty: bot_difficulty } : {}),
-      }));
+      .map(({ bot_difficulty, appearance, ...seat }) => {
+        const dressed = appearance ? parseAppearance(appearance) : null;
+        return {
+          ...seat,
+          ...(bot_difficulty ? { botDifficulty: bot_difficulty } : {}),
+          ...(dressed ? { appearance: dressed } : {}),
+        };
+      });
+  }
+  /** Like the bot column: added only when someone first dresses a seat. */
+  private ensureAppearanceColumn(): void {
+    const columns = this.ctx.storage.sql
+      .exec<{ name: string }>("PRAGMA table_info(seats)")
+      .toArray();
+    if (!columns.some((column) => column.name === "appearance"))
+      this.ctx.storage.sql.exec("ALTER TABLE seats ADD COLUMN appearance TEXT");
+  }
+  /** Cosmetic, so it is allowed in the lobby and during a match alike. */
+  private setAppearance(
+    attachment: Attachment,
+    message: Extract<ClientMessage, { type: "appearance" }>,
+  ): void {
+    if (
+      attachment.seat === null ||
+      !this.controlledSeats(attachment.seat).includes(message.seat)
+    )
+      return;
+    const entry = this.seats().find((seat) => seat.seat === message.seat);
+    if (entry?.control !== "human") return;
+    const next = JSON.stringify(message.appearance);
+    if (entry.appearance && JSON.stringify(entry.appearance) === next) return;
+    this.ensureAppearanceColumn();
+    this.ctx.storage.sql.exec(
+      "UPDATE seats SET appearance=? WHERE seat=?",
+      next,
+      message.seat,
+    );
+    this.broadcast({ type: "lobby", lobby: this.lobby() });
   }
   /** Add the optional column only when a lobby changes or starts, never on lookup. */
   private ensureBotDifficultyColumn(): void {
@@ -754,6 +801,7 @@ export class GameRoom extends DurableObject<Env> {
                   entry.botDifficulty ?? room.config.botDifficulty ?? "medium",
               }
             : {}),
+          ...(entry?.appearance ? { appearance: entry.appearance } : {}),
           online:
             this.socketsWhere(
               (attachment) => attachment.seat === (controller ?? seat),
@@ -1014,6 +1062,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (!attachment.synced) return;
+    if (message.type === "appearance")
+      return this.setAppearance(attachment, message);
     if (message.type === "lobby")
       return this.handleLobby(socket, attachment, message);
     if (attachment.seat === null)

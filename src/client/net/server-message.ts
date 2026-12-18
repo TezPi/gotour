@@ -1,7 +1,11 @@
 import { z } from "zod";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
-import { RoomConfigSchema, SeatSchema } from "../../shared/protocol/index.js";
+import {
+  AppearanceSchema,
+  RoomConfigSchema,
+  SeatSchema,
+} from "../../shared/protocol/index.js";
 import { RoomDiagnosticsSchema } from "../../shared/protocol/room-diagnostics.js";
 
 const seat = SeatSchema;
@@ -243,6 +247,8 @@ const lobby = z.object({
         botDifficulty: botDifficulty.optional(),
         online: z.boolean(),
         controller: seat.nullable().default(null),
+        // A skin this client does not know falls back to the seat's default.
+        appearance: AppearanceSchema.optional().catch(undefined),
       }),
     )
     .min(2)

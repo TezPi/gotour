@@ -26,6 +26,7 @@ import {
   type Vec3,
 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { useScenery } from "./miniatures.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
 // Start is printed flat so nothing tall stands in front of the board. Each
@@ -36,82 +37,40 @@ import { canvasTexture, labelTexture, mix } from "./board-textures.js";
 // baked into a few vertex-coloured meshes, so each landmark costs a handful
 // of draw calls, and they only move while the board's ambient life plays.
 
+type CoastProp = {
+  position: [number, number, number];
+  scale?: number;
+  rotationY?: number;
+  animated?: boolean;
+};
+
 export function Palm({
   position,
   scale = 1,
   rotationY = 0,
-}: {
-  position: [number, number, number];
-  scale?: number;
-  rotationY?: number;
-}) {
+  animated,
+}: CoastProp) {
+  const { palm } = useScenery();
+  const trunk = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (trunk.current)
+      trunk.current.rotation.z = animated
+        ? Math.sin(clock.elapsedTime * 1.65 + rotationY) * 0.067 +
+          Math.sin(clock.elapsedTime * 3.2) * 0.013
+        : 0;
+  });
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      {/* Curved 3-segment textured coconut trunk */}
-      <mesh position={[0, 0.12, 0]} rotation={[0, 0, -0.06]} castShadow>
-        <cylinderGeometry args={[0.046, 0.062, 0.25, 8]} />
-        <meshStandardMaterial color="#9e6d3b" roughness={0.92} />
-      </mesh>
-      <mesh position={[-0.025, 0.35, 0]} rotation={[0, 0, -0.15]} castShadow>
-        <cylinderGeometry args={[0.038, 0.048, 0.25, 8]} />
-        <meshStandardMaterial color="#b37e47" roughness={0.9} />
-      </mesh>
-      <mesh position={[-0.072, 0.56, 0]} rotation={[0, 0, -0.22]} castShadow>
-        <cylinderGeometry args={[0.028, 0.04, 0.23, 8]} />
-        <meshStandardMaterial color="#c08a50" roughness={0.88} />
-      </mesh>
-      {/* Cluster of 3 coconuts */}
-      {[0, 2.1, 4.2].map((ang) => (
-        <mesh
-          key={ang}
-          position={[
-            -0.095 + Math.cos(ang) * 0.036,
-            0.65,
-            Math.sin(ang) * 0.036,
-          ]}
-          castShadow
-        >
-          <sphereGeometry args={[0.028, 7, 6]} />
-          <meshStandardMaterial color="#6e4422" roughness={0.85} />
-        </mesh>
-      ))}
-      {/* 7 arching tropical palm fronds */}
-      {[0, 1, 2, 3, 4, 5, 6].map((leaf) => {
-        const theta = (leaf / 7) * Math.PI * 2;
-        return (
-          <group
-            key={leaf}
-            position={[-0.095, 0.675, 0]}
-            rotation={[0, theta, 0]}
-          >
-            <mesh
-              position={[0.16, 0.03, 0]}
-              rotation={[0, 0, -0.25]}
-              scale={[1.8, 0.16, 0.55]}
-              castShadow
-            >
-              <sphereGeometry args={[0.13, 6, 4]} />
-              <meshStandardMaterial
-                color={leaf % 2 ? "#469447" : "#6ab845"}
-                roughness={0.78}
-              />
-            </mesh>
-            <mesh
-              position={[0.31, -0.045, 0]}
-              rotation={[0, 0, -0.68]}
-              scale={[1.25, 0.13, 0.38]}
-              castShadow
-            >
-              <sphereGeometry args={[0.11, 5, 4]} />
-              <meshStandardMaterial
-                color={leaf % 2 ? "#59a84a" : "#7dc64e"}
-                roughness={0.8}
-              />
-            </mesh>
-          </group>
-        );
-      })}
-    </group>
+    <mesh
+      ref={trunk}
+      geometry={palm}
+      position={position}
+      scale={scale}
+      rotation={[0, rotationY, 0]}
+      castShadow
+      receiveShadow
+    >
+      <meshStandardMaterial vertexColors roughness={0.86} />
+    </mesh>
   );
 }
 
@@ -119,65 +78,19 @@ export function BeachUmbrella({
   position,
   scale = 1,
   rotationY = 0,
-}: {
-  position: [number, number, number];
-  scale?: number;
-  rotationY?: number;
-}) {
+}: CoastProp) {
+  const { parasol } = useScenery();
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      {/* Tilted timber sun pole & brass cap */}
-      <mesh position={[0, 0.21, 0]} rotation={[0.06, 0, -0.05]} castShadow>
-        <cylinderGeometry args={[0.013, 0.014, 0.42, 7]} />
-        <meshStandardMaterial color="#f5e6cf" roughness={0.7} />
-      </mesh>
-      {/* Octagonal striped beach canopy */}
-      <group position={[0.012, 0.41, 0.012]} rotation={[0.06, 0, -0.05]}>
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((panel) => (
-          <mesh key={panel} castShadow>
-            <coneGeometry
-              args={[
-                0.25,
-                0.095,
-                1,
-                1,
-                false,
-                (panel * Math.PI) / 4,
-                Math.PI / 4,
-              ]}
-            />
-            <meshStandardMaterial
-              color={panel % 2 ? "#fff9ed" : "#ef5f4a"}
-              roughness={0.72}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.055, 0]}>
-          <sphereGeometry args={[0.022, 8, 6]} />
-          <meshStandardMaterial
-            color="#ffcf4a"
-            roughness={0.3}
-            metalness={0.7}
-          />
-        </mesh>
-      </group>
-      {/* Miniature beach lounger beside the umbrella */}
-      <group position={[0.16, 0.02, 0.06]} rotation={[0, -0.45, 0]}>
-        <mesh position={[0, 0.014, 0]} castShadow>
-          <boxGeometry args={[0.11, 0.02, 0.24]} />
-          <meshStandardMaterial color="#d9a566" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 0.03, 0.02]}>
-          <boxGeometry args={[0.095, 0.014, 0.16]} />
-          <meshStandardMaterial color="#4acbe3" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 0.062, -0.085]} rotation={[0.48, 0, 0]} castShadow>
-          <boxGeometry args={[0.095, 0.014, 0.09]} />
-          <meshStandardMaterial color="#4acbe3" roughness={0.8} />
-        </mesh>
-      </group>
-    </group>
+    <mesh
+      geometry={parasol}
+      position={position}
+      rotation={[0, rotationY, 0]}
+      scale={scale}
+      castShadow
+      receiveShadow
+    >
+      <meshStandardMaterial vertexColors roughness={0.71} />
+    </mesh>
   );
 }
 
@@ -192,7 +105,13 @@ function at(
   return [worldX, y, worldZ];
 }
 
-function Island({ atmosphere }: { atmosphere: AtmosphereMode }) {
+function Island({
+  atmosphere,
+  animated,
+}: {
+  atmosphere: AtmosphereMode;
+  animated: boolean;
+}) {
   const lampBoost =
     atmosphere === "night" ? 1.8 : atmosphere === "sunset" ? 1.1 : 0.2;
   return (
@@ -269,8 +188,18 @@ function Island({ atmosphere }: { atmosphere: AtmosphereMode }) {
         </mesh>
       </group>
       {/* Swaying 3D Palm Trees & Striped Beach Umbrella */}
-      <Palm position={at(8, -0.48, -0.42)} scale={0.95} rotationY={0.4} />
-      <Palm position={at(8, -0.05, -0.58)} scale={0.76} rotationY={2.1} />
+      <Palm
+        animated={animated}
+        position={at(8, -0.48, -0.42)}
+        scale={0.95}
+        rotationY={0.4}
+      />
+      <Palm
+        animated={animated}
+        position={at(8, -0.05, -0.58)}
+        scale={0.76}
+        rotationY={2.1}
+      />
       <BeachUmbrella
         position={at(8, -0.54, 0.02)}
         scale={0.86}
@@ -361,28 +290,6 @@ export function bake(parts: readonly Part[], keep: readonly string[] = []) {
   return merged;
 }
 
-/** A flat outline, extruded downward from y = 0 by `depth`. */
-function slab(points: readonly (readonly [number, number])[], depth: number) {
-  const shape = new THREE.Shape(
-    points.map(([x, y]) => new THREE.Vector2(x, y)),
-  );
-  return new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: false,
-  }).rotateX(Math.PI / 2);
-}
-
-/** A vertical outline in the x/y plane, `depth` thick and centred on z = 0. */
-function plate(points: readonly (readonly [number, number])[], depth: number) {
-  const shape = new THREE.Shape(
-    points.map(([x, y]) => new THREE.Vector2(x, y)),
-  );
-  return new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: false,
-  }).translate(0, 0, -depth / 2);
-}
-
 /** A ring sector between two radii and angles, lying flat (angle 0 is +x). */
 function arcSlab(
   inner: number,
@@ -405,7 +312,7 @@ function arcSlab(
  * A painted gold matcap for the trophy: shiny metal without an environment
  * map, so nothing is prefiltered on the GPU when the board appears.
  */
-function goldMatcap() {
+export function goldMatcap() {
   return canvasTexture(256, 256, (context) => {
     const body = context.createRadialGradient(128, 128, 0, 128, 128, 128);
     body.addColorStop(0, "#fff0b8");
@@ -494,7 +401,7 @@ const STADIUM = {
   flagPole: 0.075,
 } as const;
 
-const STADIUM_ANCHOR = at(STADIUM.corner, STADIUM.x, STADIUM.z);
+export const STADIUM_ANCHOR = at(STADIUM.corner, STADIUM.x, STADIUM.z);
 
 /** Underside of the tilted canopy above a round-space point (before squash). */
 function roofUnderside(z: number) {
@@ -866,7 +773,7 @@ function beamFade() {
 }
 
 /** The cup: a turned gold body with two handles. */
-function trophyGeometry() {
+export function trophyGeometry() {
   const profile = [
     [0, 0],
     [0.05, 0],
@@ -944,6 +851,7 @@ function Stadium({
   const gold = useDisposable(goldMatcap);
   const heads = useMemo(floodlightHeads, []);
   const trophy = useRef<THREE.Group>(null);
+  const spotlights = useRef<THREE.MeshBasicMaterial>(null);
   const flags = useRef<THREE.InstancedMesh>(null);
   const tops = useMemo(flagTops, []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -971,20 +879,25 @@ function Stadium({
 
   useFrame(({ clock }) => {
     const time = animated ? clock.elapsedTime : 0;
+    if (spotlights.current)
+      spotlights.current.opacity =
+        (hosted ? 0.47 : 0.24) + Math.sin(time * 3) * 0.1;
     if (trophy.current) {
-      trophy.current.rotation.y = 0.55 + time * 0.7;
+      trophy.current.rotation.y = 0.55 + time * (hosted ? 1.5 : 0.65);
       trophy.current.position.y =
-        STADIUM.trophy.y + (animated ? Math.sin(time * 1.9) * 0.008 : 0);
+        STADIUM.trophy.y +
+        (animated ? Math.sin(time * 2.2) * (hosted ? 0.045 : 0.019) : 0);
     }
     const mesh = flags.current;
     if (!mesh) return;
-    tops.forEach((top, index) => {
-      const wave = animated ? Math.sin(time * 2.6 + index * 1.3) * 0.35 : 0;
+    for (let index = 0; index < tops.length; index++) {
+      const top = tops[index];
+      const wave = animated ? Math.sin(time * 3.3 + index * 1.3) * 0.47 : 0;
       dummy.position.copy(top);
-      dummy.rotation.set(0, wave, 0);
+      dummy.rotation.set(wave * 0.27, wave, wave * 0.15);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
-    });
+    }
     mesh.instanceMatrix.needsUpdate = true;
   });
 
@@ -1062,6 +975,7 @@ function Stadium({
         <mesh geometry={beams} renderOrder={3}>
           <meshBasicMaterial
             color={glow}
+            ref={spotlights}
             alphaMap={fade}
             transparent
             opacity={hosted ? 0.52 : 0.28}
@@ -1265,133 +1179,6 @@ function airportGlass() {
   ]);
 }
 
-/** A chunky toy airliner, nose along +x, wheels at y ≈ -0.125. */
-function planeGeometry() {
-  const band = (from: number, to: number): Part => ({
-    geometry: new THREE.CylinderGeometry(
-      0.0668,
-      0.0668,
-      0.34,
-      16,
-      1,
-      true,
-      from,
-      to - from,
-    ).rotateZ(-Math.PI / 2),
-    color: "#22394a",
-    position: [0.01, 0, 0],
-  });
-  const wheel = (x: number, z: number): Part[] => [
-    {
-      geometry: new THREE.CylinderGeometry(0.005, 0.005, 0.05, 5),
-      color: "#9aa5ad",
-      position: [x, -0.085, z],
-    },
-    {
-      geometry: new THREE.CylinderGeometry(0.015, 0.015, 0.014, 10).rotateX(
-        Math.PI / 2,
-      ),
-      color: "#26323b",
-      position: [x, -0.11, z],
-    },
-  ];
-  return bake([
-    {
-      geometry: new THREE.CapsuleGeometry(0.066, 0.44, 6, 18).rotateZ(
-        -Math.PI / 2,
-      ),
-      color: "#fdfdfb",
-    },
-    {
-      geometry: new THREE.BoxGeometry(0.42, 0.014, 0.1345),
-      color: CORAL,
-      position: [0, -0.008, 0],
-    },
-    // Window bands on both flanks, and the cockpit glazing.
-    band(-0.5, -0.24),
-    band(Math.PI + 0.24, Math.PI + 0.5),
-    {
-      geometry: new THREE.BoxGeometry(0.034, 0.02, 0.06),
-      color: "#22394a",
-      position: [0.262, 0.044, 0],
-      rotation: [0, 0, -0.75],
-    },
-    {
-      geometry: slab(
-        [
-          [0.07, 0],
-          [-0.11, 0.34],
-          [-0.17, 0.34],
-          [-0.09, 0],
-          [-0.17, -0.34],
-          [-0.11, -0.34],
-        ],
-        0.014,
-      ),
-      color: "#eef1f4",
-      position: [0.02, -0.024, 0],
-    },
-    ...[-1, 1].map(
-      (side): Part => ({
-        geometry: new THREE.BoxGeometry(0.05, 0.05, 0.008),
-        color: CORAL,
-        position: [-0.115, -0.012, side * 0.345],
-        rotation: [side * 0.15, 0, -0.35],
-      }),
-    ),
-    ...[-1, 1].flatMap((side): Part[] => [
-      {
-        geometry: new THREE.CylinderGeometry(0.025, 0.021, 0.1, 14).rotateZ(
-          -Math.PI / 2,
-        ),
-        color: CORAL,
-        position: [0.045, -0.062, side * 0.145],
-      },
-      {
-        geometry: new THREE.CircleGeometry(0.02, 14).rotateY(Math.PI / 2),
-        color: "#26323b",
-        position: [0.0955, -0.062, side * 0.145],
-      },
-      {
-        geometry: new THREE.BoxGeometry(0.05, 0.03, 0.008),
-        color: "#eef1f4",
-        position: [0.03, -0.04, side * 0.145],
-      },
-    ]),
-    {
-      geometry: plate(
-        [
-          [-0.15, 0.03],
-          [-0.265, 0.2],
-          [-0.32, 0.2],
-          [-0.27, 0.03],
-        ],
-        0.012,
-      ),
-      color: CORAL,
-    },
-    {
-      geometry: slab(
-        [
-          [-0.2, 0],
-          [-0.28, 0.125],
-          [-0.31, 0.125],
-          [-0.27, 0],
-          [-0.31, -0.125],
-          [-0.28, -0.125],
-        ],
-        0.01,
-      ),
-      color: "#eef1f4",
-      position: [0, 0.03, 0],
-    },
-    ...wheel(0.19, 0),
-    ...wheel(-0.03, 0.07),
-    ...wheel(-0.03, -0.07),
-  ]);
-}
-
-/** The windsock's three stripes, along +x from its pole. */
 function windsockGeometry() {
   const stripes = [
     { from: 0.028, to: 0.024, color: CORAL },
@@ -1430,7 +1217,7 @@ function Airport({
 }) {
   const body = useDisposable(airportBody);
   const glass = useDisposable(airportGlass);
-  const jet = useDisposable(planeGeometry);
+  const { jet } = useScenery();
   const sockGeometry = useDisposable(windsockGeometry);
   const plane = useRef<THREE.Group>(null);
   const radar = useRef<THREE.Group>(null);
@@ -1444,17 +1231,23 @@ function Airport({
   useFrame(({ clock }) => {
     const time = animated ? clock.elapsedTime : 0;
     if (plane.current) {
+      const taxi = Math.sin(time * 0.78);
+      plane.current.position.x = pose.x + (animated ? 0.105 * taxi : 0);
       plane.current.position.y =
-        pose.y + (animated ? (1 + Math.sin(time * 1.6)) * 0.006 : 0);
+        pose.y + (animated ? 0.026 * (1 + taxi) ** 2 : 0);
       plane.current.rotation.set(
         animated ? Math.sin(time * 1.1) * 0.03 : 0,
         0,
-        pose.pitch + (animated ? Math.sin(time * 1.6 + 0.6) * 0.015 : 0),
+        pose.pitch + (animated ? Math.sin(time * 0.78 + 0.5) * 0.115 : 0),
       );
     }
     if (radar.current) radar.current.rotation.y = 0.6 + time * 2.2;
     if (sock.current)
-      sock.current.rotation.set(0, -0.5 + Math.sin(time * 0.9) * 0.35, -0.12);
+      sock.current.rotation.set(
+        0,
+        -0.5 + Math.sin(time * 0.9) * 0.35,
+        -0.12 + 0.09 * Math.sin(time * 5),
+      );
     if (beacon.current)
       beacon.current.emissiveIntensity =
         animated && Math.sin(time * 4) < 0 ? 0.15 : 1.6;
@@ -1665,7 +1458,7 @@ export function Landmarks({
     state && host ? (getProperty(state, host.tile)?.owner ?? null) : null;
   return (
     <group>
-      <Island atmosphere={atmosphere} />
+      <Island atmosphere={atmosphere} animated={animated} />
       <Stadium
         hosted={host !== null}
         hostSeat={hostSeat}

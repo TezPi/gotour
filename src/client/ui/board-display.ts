@@ -17,6 +17,8 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
+import { seatAppearance } from "../characters/appearance-store.js";
+import { skinOf } from "../characters/skins.js";
 import { getLocale, translate } from "../i18n.js";
 
 /** Eight distinct, high-contrast player colours for 2-8 player matches. */
@@ -42,23 +44,10 @@ export const PLAYER_LABELS = [
   "Indigo",
 ] as const;
 
-/** Eight stylized 3D character figurines, one per seat. */
-export const PLAYER_TOKENS = [
-  { id: "tycoon", vi: "Tỷ Phú", en: "Tycoon", fr: "Magnat" },
-  { id: "captain", vi: "Cơ Trưởng", en: "Sky Captain", fr: "Pilote" },
-  { id: "empress", vi: "Nữ Hoàng", en: "Empress", fr: "Impératrice" },
-  { id: "explorer", vi: "Thám Hiểm", en: "Explorer", fr: "Explorateur" },
-  { id: "chef", vi: "Đầu Bếp", en: "Master Chef", fr: "Grand Chef" },
-  { id: "admiral", vi: "Thuyền Trưởng", en: "Sea Admiral", fr: "Amiral" },
-  { id: "idol", vi: "Ngôi Sao", en: "Pop Idol", fr: "Étoile Pop" },
-  { id: "astronaut", vi: "Phi Hành Gia", en: "Astronaut", fr: "Astronaute" },
-] as const;
-
-export type PlayerTokenId = (typeof PLAYER_TOKENS)[number]["id"];
-
+/** The name of the character this seat currently wears. */
 export function playerTokenName(seat: Seat): string {
-  const token = PLAYER_TOKENS[seat] ?? PLAYER_TOKENS[0];
-  return translate(token.fr, token.en, token.vi);
+  const [fr, en, vi] = skinOf(seatAppearance(seat)).name;
+  return translate(fr, en, vi);
 }
 
 // Six vivid hues spread around the wheel and two muted concrete tones, so

@@ -40,6 +40,10 @@ import type {
 } from "../shared/protocol/index.js";
 import { RoomCodeSchema, RoomConfigSchema } from "../shared/protocol/index.js";
 import { BOARD_ZOOM } from "./board-view.js";
+import {
+  characterPreference,
+  seatAppearance,
+} from "./characters/appearance-store.js";
 import { director, useDirector } from "./director/director.js";
 import { translate as t, useLocale } from "./i18n.js";
 import {
@@ -105,6 +109,7 @@ import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
+const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 class SceneBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -2096,6 +2101,7 @@ function App() {
   // Null follows the active pawn; an explicit inspection stays pinned.
   const [selected, setSelected] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [characterOpen, setCharacterOpen] = useState(false);
   const [homeSettingsTab, setHomeSettingsTab] = useState<SettingsTab | null>(
     null,
   );
@@ -2268,6 +2274,16 @@ function App() {
             <AtmospherePicker />
             <LanguagePicker />
             <StreamerToggle enabled={streamer} onChange={changeStreamer} />
+            <button
+              type="button"
+              className="text-button character-trigger"
+              aria-haspopup="dialog"
+              aria-expanded={characterOpen}
+              onClick={() => setCharacterOpen(true)}
+            >
+              <Icon name="people" size={18} />
+              <span>{t("Personnage", "Character", "Nhân vật")}</span>
+            </button>
             <button
               type="button"
               className="text-button personal-settings-trigger"
@@ -2772,6 +2788,14 @@ function App() {
             <Icon name="close" size={18} />
           </button>
         </div>
+      )}
+      {characterOpen && (
+        <Suspense fallback={null}>
+          <CharacterStudio
+            initial={characterPreference() ?? seatAppearance(you ?? 0)}
+            onClose={() => setCharacterOpen(false)}
+          />
+        </Suspense>
       )}
       <Help
         open={helpOpen}

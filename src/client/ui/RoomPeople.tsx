@@ -2,6 +2,7 @@ import type { CSSProperties, FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
+import { useSeatAppearance } from "../characters/appearance-store.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { PLAYER_COLORS, playerTokenName } from "./board-display.js";
@@ -11,6 +12,12 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import "./RoomPeople.css";
 
 const DEFAULT_SEATS: readonly Seat[] = [0, 1, 2, 3];
+
+/** Re-renders when this seat changes character, unlike a plain lookup. */
+function SkinName({ seat }: { seat: Seat }) {
+  useSeatAppearance(seat);
+  return <>{playerTokenName(seat)}</>;
+}
 
 export { PlayerAvatar };
 
@@ -322,7 +329,9 @@ export function LobbySeats({
           >
             <PlayerAvatar seat={seat} />
             <strong>{player.name}</strong>
-            <span className="seat-token-name">{playerTokenName(seat)}</span>
+            <span className="seat-token-name">
+              <SkinName seat={seat} />
+            </span>
             {player.control === "bot" ? (
               <ActionButton
                 type="button"

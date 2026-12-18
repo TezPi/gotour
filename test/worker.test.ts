@@ -32,7 +32,10 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { ClientMessageSchema } from "../src/shared/protocol/index.js";
+import {
+  ClientMessageSchema,
+  SKIN_COUNT,
+} from "../src/shared/protocol/index.js";
 import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
@@ -4999,5 +5002,64 @@ describe("Room leader, waiting room and shared screens", () => {
           .map((timer) => timer.kind),
     );
     expect(timers).toEqual(["grace:0", "grace:1"]);
+  });
+});
+
+describe("Character appearance", () => {
+  it("dresses only the sender's seats, persists the look and allows changes mid-match", async () => {
+    const host = await create("secure", 1);
+    let inbox = await connect(host);
+    await inbox.next("welcome");
+    const look = { gender: "female", skin: SKIN_COUNT - 1 } as const;
+    inbox.send({ type: "appearance", seat: host.seat, appearance: look });
+    // Connecting may already have broadcast a lobby; wait for the dressed one.
+    let dressed = await inbox.next("lobby");
+    while (!dressed.lobby.seats[0].appearance)
+      dressed = await inbox.next("lobby");
+    expect(dressed.lobby.seats[0].appearance).toEqual(look);
+
+    // A bot's seat is not this device's to dress; a lobby op acts as a barrier.
+    inbox.send({ type: "appearance", seat: 1, appearance: look });
+    expect(await roomOp(inbox, "barrier", { type: "lock", locked: true })).toBe(
+      "ack",
+    );
+    expect((await lobbyOf(host.roomCode)).seats[1].appearance).toBeUndefined();
+
+    // Skins outside the catalogue never reach storage.
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "appearance",
+        seat: 0,
+        appearance: { gender: "male", skin: SKIN_COUNT },
+      }).success,
+    ).toBe(false);
+    inbox.send({
+      type: "appearance",
+      seat: 0,
+      appearance: { gender: "male", skin: SKIN_COUNT },
+    });
+    expect(await answer(inbox, "invalid")).toBe("malformed");
+
+    // The look survives the Durable Object being evicted.
+    await closeInbox(inbox);
+    await evictDurableObject(env.GAME_ROOM.getByName(host.roomCode));
+    inbox = await connect(host);
+    expect((await inbox.next("welcome")).lobby.seats[0].appearance).toEqual(
+      look,
+    );
+
+    // Cosmetic only: a running match accepts a new look.
+    expect(
+      await roomOp(inbox, "start", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    inbox.messages.length = 0;
+    const next = { gender: "male", skin: 7 } as const;
+    inbox.send({ type: "appearance", seat: host.seat, appearance: next });
+    for (;;) {
+      const update = await inbox.next("lobby");
+      if (update.lobby.status !== "playing") continue;
+      expect(update.lobby.seats[0].appearance).toEqual(next);
+      break;
+    }
   });
 });

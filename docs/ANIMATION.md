@@ -154,7 +154,7 @@ the signature-moment table above.
 `client/scene/town-layout.ts` holds the town's geometry and
 `client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
-outline while unsold, then the lot's level under the owner's color (a pool and parasol
+outline while unsold, then the lot's level under the owner's color (a beach villa
 for a resort). Plots, facades, roofs, windows and trees are instanced.
 
 - **Construction:** the property handler that raises a lot's buildings also
@@ -167,6 +167,16 @@ for a resort). Plots, facades, roofs, windows and trees are instanced.
   bobbing horses, a boat sails the pond, the helicopter hops off its pad every
   18 s and the four fountains pulse. Motion reads only the frame clock and
   never game state. Low graphics, reduced motion and the lobby previews keep it still.
+- **Festival parties:** every festival city and the championship host throw a
+  party during ambient life: two fireworks per city launch and burst on
+  staggered 2.6 s cycles (one pooled `Points` buffer, sparks fade through vertex
+  alpha), confetti swirls down (one `InstancedMesh`) and a dance-floor ring
+  cycles colour. Like the rest of ambient life it reads only the frame clock and
+  disappears in Low graphics, reduced motion, paused matches and lobby previews.
+- **House numbers:** each bought city or beach has a small plate on a post in
+  the owner's colour, showing its space number, at the camera-side corner of
+  the building plot. All plates share one camera-facing instanced quad and a
+  number atlas, so they cost two draw calls in all.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
   tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
@@ -187,8 +197,44 @@ and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
 road, never climbed. World Tour and card moves walk the same clockwise road, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
-lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
+lower so no walk takes more than 3.6 s, the longest dice walk. A World Tour
+destination chosen at the airport is flown instead: the traveller shrinks into a
+jet, which climbs, banks across the board and drops them at the chosen space
+with a bounce (salary on landing when the route passes Start). The flight lasts
+the walk's budget, but at least 1.6 s, so a very short hop can trail the server by
+about a second and the Director catches up. A pawn that walks onto the airport is
+greeted by a second jet that swoops low and rocks its wings; that flyover runs
+alongside play and never holds the event queue. Reduced motion and
 state recovery snap straight to the result.
+
+## Blender miniatures
+
+The first nine entries in the picker use the painted meshes in
+`public/assets/miniatures/cast.glb`. They occupy slots 50-58 so saved looks
+keep their original IDs. The first eight double as defaults by seat.
+Each mesh name pairs the model ID with a part, such as `calico_armL`.
+Blender object origins are the pivots. Each player gets independent transforms
+for the head, eyelids, arms, legs and optional tail while sharing geometry.
+GSAP drives the steps, turns, landing and cheers in the Director's timeline.
+The championship cup flies to the host city alongside play. A reset cancels
+the flight and restores the resting pose.
+
+`scenery.glb` contains a gabled house, hotel, beach villa, palm, parasol with
+a deck chair and jet. The town and lots instance the same facades and tint
+the trim by owner. Wave crests use one instanced surface with a different
+phase per beach. Reduced motion holds the surf, palms and idle poses still.
+
+To rebuild from the repository root, use Blender 5.2 and Playwright Chromium.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/art/miniatures/build.py
+node tools/art/miniatures/render.mjs
+```
+
+Blender validates and exports Meshopt-compressed GLBs with vertex colours
+and saves a numbered editable copy in `.local/miniatures/GoTour-NNN.blend`.
+The second command renders WebP portraits for the lobby and contact sheets in
+`.local/miniatures`. Pass `--chrome` to use an installed Chrome browser.
 
 ## Current illustrated moments
 

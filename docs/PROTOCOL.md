@@ -78,6 +78,16 @@ debug socket has been removed; `/api/health` remains.
   bounded per-socket FIFO retains expired/suspended attempts so a late fixed pong
   cannot be attributed to a new measurement. Socket replacement resets that FIFO.
   Old servers without the capability are never sent these new debug messages.
+- Protocol 11 adds character appearance. A seated device sends
+  `appearance {seat, appearance: {gender: "male" | "female", skin: 0-58}}` for its
+  own seat or a local player it controls; bots and other people's seats are
+  ignored. The message has no `id` and no ack, so no control waits on it: the
+  room answers with a `lobby` broadcast whose seat carries `appearance`. It is
+  cosmetic, never read by the engine, accepted in the lobby and during a match,
+  and stored in an optional `seats.appearance` column added the first time a seat
+  is dressed. Seats without one show the client's default for that seat.
+  Original outfits retain indices 0-49. The nine additional models occupy 50-58.
+  Older clients ignore unfamiliar appearances and show a default character.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,
@@ -265,7 +275,8 @@ type ClientMessage =
   | { type: "lobby"; id: string; op: LobbyOp }        // pick seat/color, add bot, start (host only)
   | { type: "emote"; emote: EmoteId }
   | { type: "chat"; text: string }                    // ≤ 120 chars, private rooms only
-  | { type: "ping"; t: number };
+  | { type: "ping"; t: number }
+  | { type: "appearance"; seat: Seat; appearance: { gender: "male" | "female"; skin: number } }; // cosmetic, no ack
 
 type Action =
   | { type: "roll" } // historical sketch; executable prototype uses PascalCase Roll

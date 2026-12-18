@@ -11,6 +11,9 @@ import {
   getCountryMap,
 } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
+import type { Appearance } from "../../shared/protocol/index.js";
+import { useSeatAppearance } from "../characters/appearance-store.js";
+import { skinOf } from "../characters/skins.js";
 import { useLocale } from "../i18n.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
@@ -28,6 +31,7 @@ import {
 import { deckCardBackTexture } from "./board-textures.js";
 import { buildCharacterGeometry } from "./character-models.js";
 import { bake } from "./Landmarks.js";
+import { type FigureMotion, Mascot, type PawnPose } from "./Mascot.js";
 
 // ── Procedural PBR Environment Map ───────────────────────────────────────────
 
@@ -163,323 +167,6 @@ function gablePrism() {
 }
 
 /**
- * Rich Monopoly Craftsman House (Levels 1-3):
- * Beveled stone foundation, stucco walls, overhanging tiled roof, chimney,
- * front porch awning, recessed windows, and manicured front-yard shrubs.
- */
-export function detailedHouseGeometry() {
-  const w = 0.24;
-  const d = 0.27;
-  const wall = 0.195;
-  const rise = 0.125;
-  const eave = 0.028;
-  const thick = 0.024;
-  const front = d / 2;
-  const slope = Math.atan2(rise, w / 2);
-  const span = w / 2 + eave;
-  const ridge = wall + rise + Math.cos(slope) * thick;
-  const box = (x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(x, y, z);
-
-  const body = bake([
-    // Stone base step & front porch
-    {
-      geometry: box(w + 0.036, 0.03, d + 0.036),
-      color: "#c8bfb1",
-      position: [0, 0.015, 0],
-    },
-    // Main cream stucco body & gables
-    {
-      geometry: box(w, wall, d),
-      color: "#fff8ec",
-      position: [0, 0.024 + wall / 2, 0],
-    },
-    {
-      geometry: gablePrism(),
-      color: "#fff8ec",
-      position: [0, 0.024 + wall, 0],
-      scale: [w, rise, d],
-    },
-    // Corner timber pilasters
-    ...[-1, 1].flatMap((sx) =>
-      [-1, 1].map((sz) => ({
-        geometry: box(0.02, wall, 0.02),
-        color: "#e8dcc9",
-        position: [
-          sx * (w / 2 - 0.004),
-          0.024 + wall / 2,
-          sz * (d / 2 - 0.004),
-        ] as Vec3,
-      })),
-    ),
-    // Front door with wood frame and step
-    {
-      geometry: box(0.062, 0.105, 0.014),
-      color: "#7a492c",
-      position: [0.052, 0.078, front + 0.005],
-    },
-    {
-      geometry: box(0.078, 0.014, 0.044),
-      color: "#d6cab9",
-      position: [0.052, 0.028, front + 0.022],
-    },
-    // Porch lintel overhang
-    {
-      geometry: box(0.085, 0.014, 0.04),
-      color: "#e6d7be",
-      position: [0.052, 0.136, front + 0.022],
-    },
-    // Window frames & sills (front, back, sides)
-    {
-      geometry: box(0.064, 0.068, 0.012),
-      color: "#e8dfd0",
-      position: [-0.056, 0.118, front + 0.004],
-    },
-    ...[-0.056, 0.056].map((x) => ({
-      geometry: box(0.062, 0.066, 0.012),
-      color: "#e8dfd0",
-      position: [x, 0.118, -front - 0.004] as Vec3,
-    })),
-    ...[-1, 1].flatMap((side) =>
-      [-0.068, 0.068].map((z) => ({
-        geometry: box(0.012, 0.064, 0.06),
-        color: "#e8dfd0",
-        position: [side * (w / 2 + 0.004), 0.118, z] as Vec3,
-      })),
-    ),
-    // Brick chimney
-    {
-      geometry: box(0.048, 0.15, 0.048),
-      color: "#b96e57",
-      position: [0.062, ridge - 0.015, -0.05],
-    },
-    {
-      geometry: box(0.062, 0.02, 0.062),
-      color: "#6b5f58",
-      position: [0.062, ridge + 0.065, -0.05],
-    },
-    // Front yard miniature boxwood hedges
-    {
-      geometry: new THREE.SphereGeometry(0.032, 8, 6),
-      color: "#4a9443",
-      position: [-0.075, 0.036, front + 0.032],
-      scale: [1.3, 0.85, 0.85],
-    },
-  ]);
-
-  const trim = bake([
-    // Owner-colored roof plinth stripe
-    {
-      geometry: box(w + 0.044, 0.016, d + 0.044),
-      color: "#cccccc",
-      position: [0, 0.008, 0],
-    },
-    // Two overhanging roof planes
-    ...[-1, 1].map((side) => ({
-      geometry: box(span / Math.cos(slope), thick, d + 0.064),
-      color: "#ffffff",
-      position: [
-        side * (span / 2 + (Math.sin(slope) * thick) / 2),
-        0.024 +
-          wall +
-          rise -
-          Math.tan(slope) * (span / 2) +
-          (Math.cos(slope) * thick) / 2,
-        0,
-      ] as Vec3,
-      rotation: [0, 0, -side * slope] as Vec3,
-    })),
-    // Roof ridge beam
-    {
-      geometry: box(0.044, 0.028, d + 0.072),
-      color: "#d4d4d4",
-      position: [0, 0.024 + ridge - 0.004, 0],
-    },
-    // Little dormer cap on front slope
-    {
-      geometry: box(0.055, 0.04, 0.045),
-      color: "#e8e8e8",
-      position: [-0.055, 0.024 + wall + 0.045, 0.055],
-    },
-  ]);
-
-  const glass = bake([
-    {
-      geometry: box(0.05, 0.054, 0.016),
-      color: "#ffffff",
-      position: [-0.056, 0.118, front + 0.005],
-    },
-    ...[-0.056, 0.056].map((x) => ({
-      geometry: box(0.048, 0.052, 0.016),
-      color: "#ffffff",
-      position: [x, 0.118, -front - 0.005] as Vec3,
-    })),
-    ...[-1, 1].flatMap((side) =>
-      [-0.068, 0.068].map((z) => ({
-        geometry: box(0.016, 0.05, 0.046),
-        color: "#ffffff",
-        position: [side * (w / 2 + 0.005), 0.118, z] as Vec3,
-      })),
-    ),
-  ]);
-
-  return { body, trim, glass };
-}
-
-/**
- * Grand Art-Deco Monopoly Hotel (Level 4):
- * Stepped grand lobby podium, striped awning, 3-story recessed tower with
- * wing setbacks, illuminated glass rows, rooftop turquoise pool & penthouse crown!
- */
-export function detailedHotelGeometry() {
-  const box = (x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(x, y, z);
-  const body = bake([
-    // Grand marble podium base
-    {
-      geometry: box(0.74, 0.045, 0.38),
-      color: "#d5cbbd",
-      position: [0, 0.0225, 0],
-    },
-    // Lobby wings (left & right)
-    {
-      geometry: box(0.68, 0.17, 0.31),
-      color: "#fff6e6",
-      position: [0, 0.125, 0],
-    },
-    // Wing cornices
-    {
-      geometry: box(0.71, 0.022, 0.34),
-      color: "#e8dcc7",
-      position: [0, 0.215, 0],
-    },
-    // Central grand tower
-    {
-      geometry: box(0.42, 0.48, 0.32),
-      color: "#fffaf0",
-      position: [0, 0.275, 0],
-    },
-    // Vertical architectural pilasters
-    ...[-0.2, -0.07, 0.07, 0.2].flatMap((x) =>
-      [-0.16, 0.16].map((z) => ({
-        geometry: box(0.022, 0.46, 0.016),
-        color: "#eadec8",
-        position: [x, 0.275, z] as Vec3,
-      })),
-    ),
-    // Upper tower cornice & rooftop parapet
-    {
-      geometry: box(0.46, 0.028, 0.36),
-      color: "#e8dcc7",
-      position: [0, 0.525, 0],
-    },
-    // Entrance canopy portico
-    {
-      geometry: box(0.18, 0.024, 0.08),
-      color: "#f6c94c",
-      position: [0, 0.125, 0.195],
-    },
-    ...[-0.07, 0.07].map((x) => ({
-      geometry: new THREE.CylinderGeometry(0.009, 0.009, 0.095, 8),
-      color: "#d4a63a",
-      position: [x, 0.075, 0.22] as Vec3,
-    })),
-    // Rooftop infinity plunge pool
-    {
-      geometry: box(0.24, 0.016, 0.14),
-      color: "#4acbe3",
-      position: [0, 0.542, 0],
-    },
-    // Front planters
-    ...[-0.26, 0.26].map((x) => ({
-      geometry: new THREE.SphereGeometry(0.036, 8, 6),
-      color: "#439444",
-      position: [x, 0.06, 0.175] as Vec3,
-    })),
-  ]);
-
-  const trim = bake([
-    // Owner-colored grand base band
-    {
-      geometry: box(0.76, 0.018, 0.4),
-      color: "#d0d0d0",
-      position: [0, 0.009, 0],
-    },
-    // Owner-colored wing roofs
-    ...[-0.265, 0.265].map((x) => ({
-      geometry: box(0.16, 0.032, 0.32),
-      color: "#f0f0f0",
-      position: [x, 0.238, 0] as Vec3,
-    })),
-    // Grand Art-Deco penthouse crown in owner's color
-    {
-      geometry: box(0.44, 0.055, 0.34),
-      color: "#ffffff",
-      position: [0, 0.562, 0],
-    },
-    {
-      geometry: box(0.28, 0.05, 0.22),
-      color: "#ececec",
-      position: [0, 0.61, 0],
-    },
-    // Entrance awning strip
-    {
-      geometry: box(0.19, 0.018, 0.084),
-      color: "#ffffff",
-      position: [0, 0.142, 0.195],
-    },
-  ]);
-
-  const glassParts: {
-    geometry: THREE.BufferGeometry;
-    color: string;
-    position: Vec3;
-  }[] = [];
-  // Central tower windows (3 floors × 3 bays front & back)
-  for (let row = 0; row < 3; row++) {
-    const y = 0.22 + row * 0.11;
-    for (const x of [-0.135, 0, 0.135]) {
-      for (const z of [-0.163, 0.163]) {
-        glassParts.push({
-          geometry: box(0.072, 0.062, 0.01),
-          color: "#ffffff",
-          position: [x, y, z],
-        });
-      }
-    }
-    // Side windows of central tower
-    for (const side of [-0.213, 0.213]) {
-      for (const z of [-0.075, 0.075]) {
-        glassParts.push({
-          geometry: box(0.01, 0.062, 0.08),
-          color: "#ffffff",
-          position: [side, y, z],
-        });
-      }
-    }
-  }
-  // Wing windows
-  for (const x of [-0.265, 0.265]) {
-    for (const z of [-0.158, 0.158]) {
-      glassParts.push({
-        geometry: box(0.085, 0.075, 0.01),
-        color: "#ffffff",
-        position: [x, 0.125, z],
-      });
-    }
-  }
-  // Lobby glass doors
-  glassParts.push({
-    geometry: box(0.12, 0.08, 0.012),
-    color: "#ffffff",
-    position: [0, 0.082, 0.162],
-  });
-
-  const glass = bake(glassParts);
-  return { body, trim, glass };
-}
-
-/**
  * Iconic Skyscraper Landmark (Level 5, prototype rule set):
  * Tapered marble-and-glass tower crowned with a gleaming golden observation spire.
  */
@@ -561,120 +248,98 @@ export function detailedLandmarkGeometry() {
   return { body, trim, glass };
 }
 
-/**
- * Luxury Beachfront Resort Villa (for owned Resort / Beach lots):
- * Raised timber deck, turquoise plunge pool, glass pavilion, overhanging hipped roof.
- */
-export function detailedResortVillaGeometry() {
-  const box = (x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(x, y, z);
-  const body = bake([
-    // Timber stilt deck
-    {
-      geometry: box(0.46, 0.036, 0.34),
-      color: "#b7834b",
-      position: [0.06, 0.018, 0],
-    },
-    // Plunge pool inlaid in deck
-    {
-      geometry: box(0.14, 0.014, 0.2),
-      color: "#4bd1e8",
-      position: [-0.08, 0.038, 0.02],
-    },
-    // White tropical bungalow walls
-    {
-      geometry: box(0.28, 0.145, 0.25),
-      color: "#fffaf0",
-      position: [0.13, 0.105, -0.02],
-    },
-    // Timber veranda posts
-    ...[-0.01, 0.26].map((x) => ({
-      geometry: new THREE.CylinderGeometry(0.011, 0.011, 0.14, 6),
-      color: "#8c5c32",
-      position: [x, 0.105, 0.13] as Vec3,
-    })),
-  ]);
-  const trim = bake([
-    // Overhanging tropical pitched roof in owner color
-    {
-      geometry: new THREE.ConeGeometry(0.27, 0.135, 4).rotateY(Math.PI / 4),
-      color: "#ffffff",
-      position: [0.13, 0.24, -0.01],
-      scale: [1.15, 1, 1.05],
-    },
-    {
-      geometry: box(0.48, 0.014, 0.36),
-      color: "#d4d4d4",
-      position: [0.06, 0.007, 0],
-    },
-  ]);
-  const glass = bake([
-    {
-      geometry: box(0.18, 0.095, 0.014),
-      color: "#ffffff",
-      position: [0.13, 0.105, 0.108],
-    },
-    {
-      geometry: box(0.014, 0.095, 0.14),
-      color: "#ffffff",
-      position: [0.272, 0.105, -0.02],
-    },
-  ]);
-  return { body, trim, glass };
+/** The dressed character alone, shared by board pawns and the studio preview. */
+export function CharacterFigure({
+  appearance,
+  ...motion
+}: { appearance: Appearance } & FigureMotion) {
+  const { model } = skinOf(appearance);
+  return model ? (
+    <Mascot model={model} {...motion} />
+  ) : (
+    <ClassicFigure appearance={appearance} />
+  );
 }
 
-// ── 8 Detailed Stylized 3D Character Figurines ───────────────────────────────
+function ClassicFigure({ appearance }: { appearance: Appearance }) {
+  const character = useMemo(
+    () => buildCharacterGeometry(appearance),
+    [appearance],
+  );
+  useEffect(
+    () => () => {
+      character.body.dispose();
+      character.metallic?.dispose();
+      character.glow?.dispose();
+    },
+    [character],
+  );
+  return (
+    <>
+      {/* Glossy vinyl-toy finish: a clear coat over a soft base. */}
+      <mesh geometry={character.body} castShadow receiveShadow>
+        <meshPhysicalMaterial
+          vertexColors
+          roughness={0.5}
+          metalness={0.02}
+          clearcoat={0.65}
+          clearcoatRoughness={0.28}
+          sheen={0.25}
+        />
+      </mesh>
+      {character.metallic && (
+        <mesh geometry={character.metallic} castShadow>
+          <meshStandardMaterial vertexColors roughness={0.2} metalness={0.85} />
+        </mesh>
+      )}
+      {character.glow && (
+        <mesh geometry={character.glow}>
+          <meshBasicMaterial vertexColors toneMapped={false} />
+        </mesh>
+      )}
+    </>
+  );
+}
 
 export function MonopolyToken({
   seat,
   active,
   groupRef,
   initialPosition,
+  pose,
   animated = true,
 }: {
   seat: Seat;
   active: boolean;
   groupRef: (group: THREE.Group | null) => void;
   initialPosition: [number, number, number];
+  pose: PawnPose;
   animated?: boolean;
 }) {
   const color = PLAYER_COLORS[seat] ?? PLAYER_COLORS[0];
-  const character = useMemo(() => buildCharacterGeometry(seat), [seat]);
+  const appearance = useSeatAppearance(seat);
+  const legendary = skinOf(appearance).rarity === "legendary";
   const modelRef = useRef<THREE.Group>(null);
   const figureRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
 
-  useEffect(
-    () => () => {
-      character.body.dispose();
-      character.metallic.dispose();
-    },
-    [character],
-  );
-
   useFrame(({ clock }) => {
-    if (!animated) return;
-    const t = clock.elapsedTime;
-    const phase = seat * 0.9;
+    const t = animated ? clock.elapsedTime + seat * 0.87 : 0;
     if (modelRef.current) {
-      modelRef.current.position.y = active
-        ? Math.abs(Math.sin(t * 3.8)) * 0.068
-        : 0;
-      modelRef.current.rotation.y = active
-        ? Math.PI / 4 + Math.sin(t * 1.9) * 0.28
-        : Math.PI / 4 + Math.sin(t * 1.1 + phase) * 0.06;
+      modelRef.current.rotation.y =
+        Math.PI / 4 + pose.yaw + Math.sin(t * 1.1) * (active ? 0.1 : 0.035);
     }
     if (figureRef.current) {
-      // Subtle lively breathing & playful tilt on the character body
-      const breath = 1 + Math.sin(t * 2.8 + phase) * 0.022;
-      figureRef.current.scale.set(
-        1 / Math.sqrt(breath),
-        breath,
-        1 / Math.sqrt(breath),
+      const height =
+        pose.height * (1 + Math.sin(t * 2.35) * (active ? 0.019 : 0.011));
+      const width = 1 / Math.sqrt(height);
+      figureRef.current.scale.set(width, height, width);
+      figureRef.current.position.y = 0.07 * (1 - height);
+      figureRef.current.rotation.set(
+        pose.lean,
+        0,
+        Math.sin(t * 1.5) * 0.016 + pose.stride * 0.065,
       );
-      figureRef.current.rotation.z = active
-        ? Math.sin(t * 3.8) * 0.06
-        : Math.sin(t * 1.4 + phase) * 0.02;
     }
     if (ringRef.current) {
       const pulse = 1 + Math.sin(t * 4.5) * 0.08;
@@ -720,21 +385,20 @@ export function MonopolyToken({
         </mesh>
         {/* Sculpted 3D stylized character figurine */}
         <group ref={figureRef}>
-          <mesh geometry={character.body} castShadow receiveShadow>
-            <meshStandardMaterial
-              vertexColors
-              roughness={0.44}
-              metalness={0.08}
-            />
-          </mesh>
-          <mesh geometry={character.metallic} castShadow>
-            <meshStandardMaterial
-              vertexColors
-              roughness={0.22}
-              metalness={0.78}
-            />
-          </mesh>
+          <CharacterFigure
+            appearance={appearance}
+            pose={pose}
+            animated={animated}
+            phase={seat * 0.87}
+            board
+          />
         </group>
+        {legendary && (
+          <mesh position={[0, 0.072, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.15, 0.17, 32]} />
+            <meshBasicMaterial color="#ffe27a" toneMapped={false} />
+          </mesh>
+        )}
       </group>
     </group>
   );

@@ -19,9 +19,10 @@ import type {
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 
-// Version 10 adds the public PurchaseUnaffordable notice; version 9 added
-// per-bot lobby choices and frozen player difficulty. Stale clients reload.
-export const PROTOCOL_VERSION = 10;
+// Version 11 adds character appearance (gender + skin) per seat; version 10
+// added the public PurchaseUnaffordable notice; version 9 added per-bot lobby
+// choices and frozen player difficulty. Stale clients reload.
+export const PROTOCOL_VERSION = 11;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -36,6 +37,20 @@ export const SeatSchema = z.union([
   z.literal(6),
   z.literal(7),
 ]);
+/** Cosmetic only: never read by the engine, so it may change during a match. */
+export const SKIN_COUNT = 59;
+export const GENDERS = ["male", "female"] as const;
+export const AppearanceSchema = z
+  .object({
+    gender: z.enum(GENDERS),
+    skin: z
+      .number()
+      .int()
+      .min(0)
+      .max(SKIN_COUNT - 1),
+  })
+  .strict();
+export type Appearance = z.infer<typeof AppearanceSchema>;
 export const BoardSizeSchema = z.union([
   z.literal(32),
   z.literal(40),
@@ -171,6 +186,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("ping"), t: z.number().finite() }).strict(),
   z.object({ type: z.literal("debug-info") }).strict(),
+  z
+    .object({
+      type: z.literal("appearance"),
+      seat,
+      appearance: AppearanceSchema,
+    })
+    .strict(),
 ]);
 /**
  * Room operations. The room leader (`hostSeat`) owns all of them except the
@@ -206,7 +228,12 @@ export type ClientMessage =
     }
   | { type: "lobby"; id: string; op: LobbyOp }
   | { type: "ping"; t: number }
-  | { type: "debug-info" };
+  | { type: "debug-info" }
+  /**
+   * A seated device dresses its own seat or one of its local players. No id
+   * and no ack: the lobby broadcast confirms it, and controls never wait.
+   */
+  | { type: "appearance"; seat: Seat; appearance: Appearance };
 
 /** `seat` is null for someone who joined a waiting room instead of a place. */
 export type RoomCredentials = {
@@ -223,6 +250,8 @@ export type LobbySeat = {
   online: boolean;
   /** A local player shares this seat's device and screen. */
   controller: Seat | null;
+  /** Omitted until the player chooses; clients then show the seat's default. */
+  appearance?: Appearance;
 };
 /**
  * Someone without a place: they joined during a match, found every place

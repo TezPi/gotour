@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -17,6 +18,10 @@ import type {
 } from "../../shared/protocol/index.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
+import {
+  setSeatAppearances,
+  useCharacterPreference,
+} from "../characters/appearance-store.js";
 import { director } from "../director/director.js";
 import { translate } from "../i18n.js";
 import { RoomDebugController } from "./room-debug.js";
@@ -573,6 +578,34 @@ export function useRoom(credentials: RoomCredentials | null) {
     }
     socket.current.send(JSON.stringify(message));
   }
+  // The 3D pawns and avatars read each seat's look from this store.
+  useLayoutEffect(() => {
+    setSeatAppearances(lobby?.seats ?? null);
+  }, [lobby]);
+  useEffect(() => () => setSeatAppearances(null), []);
+
+  // Dress this device's seat in the saved look whenever the room differs. The
+  // server answers with a lobby update, which ends the loop once they match.
+  const look = useCharacterPreference();
+  const ownSeat = you?.seat ?? null;
+  useEffect(() => {
+    if (!look || ownSeat === null || connection !== "online") return;
+    const entry = lobby?.seats.find((seat) => seat.seat === ownSeat);
+    if (entry?.control !== "human") return;
+    if (
+      entry.appearance?.skin === look.skin &&
+      entry.appearance.gender === look.gender
+    )
+      return;
+    if (socket.current?.readyState !== WebSocket.OPEN) return;
+    const message: ClientMessage = {
+      type: "appearance",
+      seat: ownSeat,
+      appearance: look,
+    };
+    socket.current.send(JSON.stringify(message));
+  }, [look, ownSeat, connection, lobby]);
+
   const lobbyOp = (op: LobbyOp) => send({ type: "lobby", id: messageId(), op });
   return {
     lobby,

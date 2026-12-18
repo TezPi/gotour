@@ -3,7 +3,6 @@ import gsap from "gsap";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
-  type BoardRule,
   boardSizeOf,
   type CountryMapId,
   DEFAULT_COUNTRY_MAP,
@@ -11,16 +10,12 @@ import {
   getCountryMap,
 } from "../../shared/board/index.js";
 import type { GameConfig, PublicState } from "../../shared/engine/index.js";
-import {
-  boardRule,
-  economyRule,
-  getProperty,
-} from "../../shared/engine/index.js";
+import { boardRule, getProperty } from "../../shared/engine/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
-import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
+import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
-import { mix } from "./board-textures.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
+import { useScenery } from "./miniatures.js";
 import { CountryCenterpiece } from "./monopoly-models.js";
 import {
   avenuePoint,
@@ -69,112 +64,14 @@ const CABIN_COLORS = [
   "#9fe08a",
   "#f59fc1",
 ] as const;
-const WINDOW_COLOR = "#35546a";
-const WATER_COLOR = "#68cbe2";
 const GOLD = "#f4c24f";
+const WINDOW_COLOR = "#35546a";
 const growthEase = gsap.parseEase("back.out(2.2)");
-
-// One building per plot and level, in plot-local units: x along play, z
-// toward the board center, y up from the lawn. Owner parts take the owner's
-// color; facades take a light tint of the city's country.
-type Part = {
-  readonly shape: "plinth" | "wall" | "gable" | "crown" | "spire" | "pole";
-  readonly x: number;
-  readonly z: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly depth: number;
-  readonly paint: "owner" | "facade" | "gold" | "water" | "pole";
-};
-
-function part(
-  shape: Part["shape"],
-  paint: Part["paint"],
-  [x, y, z]: readonly [number, number, number],
-  [width, height, depth]: readonly [number, number, number],
-): Part {
-  return { shape, paint, x, y, z, width, height, depth };
-}
-
-const PLINTH = part("plinth", "owner", [0, 0, 0], [0.34, 0.03, 0.38]);
-const CITY_LEVELS: readonly (readonly Part[])[] = [
-  // Land: a staked plot with a flag.
-  [
-    PLINTH,
-    part("pole", "pole", [-0.12, 0.03, 0.12], [0.014, 0.24, 0.014]),
-    part("crown", "owner", [-0.065, 0.2, 0.12], [0.1, 0.065, 0.01]),
-  ],
-  // One house.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.22, 0.15, 0.22]),
-    part("gable", "owner", [0, 0.18, 0], [0.26, 0.1, 0.26]),
-  ],
-  // A town house.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.27, 0.25, 0.28]),
-    part("gable", "owner", [0, 0.28, 0], [0.31, 0.11, 0.32]),
-  ],
-  // An apartment block with a flat roof.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.3, 0.36, 0.32]),
-    part("crown", "owner", [0, 0.39, 0], [0.32, 0.04, 0.34]),
-  ],
-  // A hotel tower on its podium.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.32, 0.1, 0.34]),
-    part("wall", "facade", [0, 0.13, 0], [0.24, 0.4, 0.26]),
-    part("crown", "owner", [0, 0.53, 0], [0.27, 0.045, 0.29]),
-  ],
-  // A landmark tower with a golden spire.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.32, 0.08, 0.34]),
-    part("wall", "facade", [0, 0.11, 0], [0.22, 0.42, 0.22]),
-    part("crown", "owner", [0, 0.53, 0], [0.26, 0.035, 0.26]),
-    part("spire", "gold", [0, 0.565, 0], [0.05, 0.115, 0.05]),
-  ],
-];
-const RESORT: readonly Part[] = [
-  PLINTH,
-  part("crown", "water", [0.02, 0.03, 0.02], [0.24, 0.018, 0.26]),
-  part("pole", "pole", [-0.11, 0.03, -0.12], [0.012, 0.19, 0.012]),
-  part("spire", "owner", [-0.11, 0.2, -0.12], [0.11, 0.045, 0.11]),
-];
-
-const SHAPES = ["plinth", "wall", "gable", "crown", "spire", "pole"] as const;
-const CAPACITY = {
-  plinth: 48,
-  wall: 96,
-  gable: 48,
-  crown: 48,
-  spire: 48,
-  pole: 48,
-};
-const WINDOWS = 960;
 const TREES = 96;
 const TREE_PUFFS = TREES * 2;
-
-function owned(
-  view: PublicState | null,
-  plot: TownPlot,
-  preview: boolean,
-  _rule: BoardRule,
-  _countryMap: CountryMapId,
-  _maxLevel: number,
-) {
-  const property = view ? getProperty(view, plot.tile) : null;
-  if (property?.owner != null)
-    return { level: property.level, color: PLAYER_COLORS[property.owner] };
-  // Keep inner park plots clear during Welcome/Lobby previews so the 5 country
-  // landmarks stand out cleanly (the outer board lots still show preview builds).
-  if (preview) return null;
-  return null;
-}
+const LAYERS = ["body", "trim", "glass"] as const;
+const STYLES = ["house", "hotel", "resortVilla"] as const;
+const PLOT_HEIGHT = [0, 0.25, 0.36, 0.4, 0.545, 0.65];
 
 function TownBuildings({
   state,
@@ -194,64 +91,32 @@ function TownBuildings({
   const size = boardSizeOf(boardConfig);
   const countryMap = boardConfig?.countryMap ?? DEFAULT_COUNTRY_MAP;
   const theme = getCountryMap(countryMap);
-  const maxLevel =
-    boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
+  const scenery = useScenery();
   const plots = townPlots({ boardRule: rule, boardSize: size });
   const board = getBoard({ boardRule: rule, boardSize: size });
   const meshes = useRef<Record<string, THREE.InstancedMesh | null>>({});
-  const windows = useRef<THREE.InstancedMesh>(null);
+
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const crane = useRef<THREE.Group>(null);
   const jib = useRef<THREE.Group>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const gableGeometry = useMemo(() => {
-    const triangle = new THREE.Shape();
-    triangle.moveTo(-0.5, 0);
-    triangle.lineTo(0.5, 0);
-    triangle.lineTo(0, 1);
-    triangle.closePath();
-    const geometry = new THREE.ExtrudeGeometry(triangle, {
-      depth: 1,
-      bevelEnabled: false,
-    });
-    geometry.translate(0, 0, -0.5);
-    return geometry;
-  }, []);
-  const spireGeometry = useMemo(() => {
-    const geometry = new THREE.ConeGeometry(0.5, 1, 8);
-    geometry.translate(0, 0.5, 0);
-    return geometry;
-  }, []);
-  const facades = useMemo(
-    () =>
-      new Map(
-        plots.map((plot) => [
-          plot.tile,
-          mix(
-            tileColor(plot.tile, {
-              boardRule: rule,
-              boardSize: size,
-              countryMap,
-            }),
-            "#fffaf0",
-            0.78,
-          ),
-        ]),
-      ),
-    [plots, rule, size, countryMap],
-  );
   const draw = useCallback(
     (view: PublicState | null, growth: TownGrowth | null) => {
       const instanced = meshes.current;
-      const glass = windows.current;
       const trunk = trunks.current;
       const crown = crowns.current;
-      if (!glass || !trunk || !crown) return;
+      if (!trunk || !crown) return;
       const counts: Record<string, number> = {};
-      for (const shape of SHAPES) counts[shape] = 0;
-      let windowCount = 0;
+      const place = (key: string, paint?: string) => {
+        const batch = instanced[key];
+        if (!batch) return;
+        const slot = counts[key] ?? 0;
+        batch.setMatrixAt(slot, dummy.matrix);
+        if (paint) batch.setColorAt(slot, color.set(paint));
+        counts[key] = slot + 1;
+      };
       let treeCount = 0;
       let puffCount = 0;
       const palette = theme.treePalette;
@@ -291,8 +156,9 @@ function TownBuildings({
       let craneAt: TownPlot | null = null;
       for (const plot of plots) {
         // An unsold plot stays an empty outline; only purchases build here.
-        const building = owned(view, plot, preview, rule, countryMap, maxLevel);
-        if (!building) continue;
+        const building = view ? getProperty(view, plot.tile) : null;
+        if (building?.owner == null || preview) continue;
+        const owner = PLAYER_COLORS[building.owner];
         const growing = growth?.tile === plot.tile ? growth.progress : null;
         let rise = 1;
         let spread = 1;
@@ -304,97 +170,61 @@ function TownBuildings({
           spread = 0.75 + 0.25 * Math.min(1, progress * 1.6);
           if (board[plot.tile].kind === "city") craneAt = plot;
         }
-        const parts =
-          board[plot.tile].kind === "resort"
-            ? RESORT
-            : CITY_LEVELS[building.level];
-        const [faceX, faceZ] = visibleFaces(plot.tile, size);
-        const [px, pz] = plot.position;
-        const plotScale = plot.width / PLOT_WIDTH;
-        const cos = Math.cos(plot.rotation);
-        const sin = Math.sin(plot.rotation);
-        for (const piece of parts) {
-          const mesh = instanced[piece.shape];
-          if (!mesh) continue;
-          const plinth = piece.shape === "plinth";
-          const height = piece.height * (plinth ? 1 : rise);
-          const width = piece.width * plotScale * (plinth ? 1 : spread);
-          const depth = piece.depth * (plinth ? 1 : spread);
-          const base = LAWN_TOP + piece.y * (plinth ? 1 : rise);
-          const x = px + piece.x * plotScale * cos + piece.z * sin;
-          const z = pz - piece.x * plotScale * sin + piece.z * cos;
-          dummy.rotation.set(0, plot.rotation, 0);
-          const centered = piece.shape === "plinth" || piece.shape === "wall";
-          dummy.position.set(
-            x,
-            centered || piece.shape === "pole" || piece.shape === "crown"
-              ? base + height / 2
-              : base,
-            z,
-          );
-          dummy.scale.set(width, height, depth);
+        const [x, z] = plot.position;
+        const w = plot.width / PLOT_WIDTH;
+        const [, faceZ] = visibleFaces(plot.tile, size);
+        dummy.rotation.set(0, plot.rotation + (faceZ < 0 ? Math.PI : 0), 0);
+        dummy.position.set(x, LAWN_TOP + 0.015, z);
+        dummy.scale.set(0.34 * w, 0.03, 0.38);
+        dummy.updateMatrix();
+        place("plinth", owner);
+
+        const beach = board[plot.tile].kind === "resort";
+        const level = building.level;
+        if (!beach && level === 0) {
+          dummy.position.y = LAWN_TOP + 0.03 + 0.12 * rise;
+          dummy.scale.set(0.018, 0.24 * rise, 0.018);
           dummy.updateMatrix();
-          const slot = counts[piece.shape]++;
-          mesh.setMatrixAt(slot, dummy.matrix);
-          mesh.setColorAt(
-            slot,
-            color.set(
-              piece.paint === "owner"
-                ? building.color
-                : piece.paint === "facade"
-                  ? (facades.get(plot.tile) ?? "#fffaf0")
-                  : piece.paint === "gold"
-                    ? GOLD
-                    : piece.paint === "water"
-                      ? WATER_COLOR
-                      : "#e7e3dc",
-            ),
-          );
-          if (piece.shape !== "wall" || piece.height < 0.09) continue;
-          // Windows on the two faces the camera sees, a row per storey.
-          const rows = Math.max(1, Math.round(piece.height / 0.1));
-          const pane = Math.min(0.05, (height / rows) * 0.45);
-          for (let row = 0; row < rows; row++) {
-            const y = base + (height * (row + 0.55)) / rows;
-            for (const column of [-1, 1]) {
-              const lx = piece.x + column * width * 0.24;
-              const lz = piece.z + faceZ * (depth / 2 + 0.004);
-              dummy.position.set(
-                px + lx * cos + lz * sin,
-                y,
-                pz - lx * sin + lz * cos,
-              );
-              dummy.scale.set(width * 0.2, pane, 0.01);
-              dummy.updateMatrix();
-              if (windowCount < WINDOWS)
-                glass.setMatrixAt(windowCount++, dummy.matrix);
-              const sx = piece.x + faceX * (width / 2 + 0.004);
-              const sz = piece.z + column * depth * 0.24;
-              dummy.position.set(
-                px + sx * cos + sz * sin,
-                y,
-                pz - sx * sin + sz * cos,
-              );
-              dummy.scale.set(0.01, pane, depth * 0.2);
-              dummy.updateMatrix();
-              if (windowCount < WINDOWS)
-                glass.setMatrixAt(windowCount++, dummy.matrix);
-            }
-          }
+          place("pole", "#f9ebc5");
+          dummy.translateX(0.056 * w);
+          dummy.position.y += 0.083 * rise;
+          dummy.scale.set(0.11 * w, 0.068 * rise, 0.013);
+          dummy.updateMatrix();
+          place("flag", owner);
+          continue;
         }
+        // Fit the same models inside the smaller street envelopes.
+        const style = beach ? "resortVilla" : level < 3 ? "house" : "hotel";
+        const width = beach
+          ? 0.79
+          : level === 1
+            ? 0.84
+            : level === 2
+              ? 1
+              : 0.54;
+        const height = beach
+          ? 0.66
+          : PLOT_HEIGHT[level] / (level < 3 ? 0.347 : 0.67);
+        dummy.position.set(x, LAWN_TOP + 0.03, z);
+        dummy.scale.set(
+          w * width * spread,
+          height * rise,
+          (beach ? 0.84 : level < 3 ? width : 0.72) * spread,
+        );
+        dummy.updateMatrix();
+        for (const layer of LAYERS)
+          place(style + layer, layer === "trim" ? owner : undefined);
       }
-      for (const shape of SHAPES) {
-        const mesh = instanced[shape];
-        if (!mesh) continue;
-        mesh.count = counts[shape];
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.computeBoundingSphere();
+      for (const [key, batch] of Object.entries(instanced)) {
+        if (!batch) continue;
+        batch.count = counts[key] ?? 0;
+        batch.instanceMatrix.needsUpdate = true;
+        if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+        batch.computeBoundingSphere();
       }
-      glass.count = windowCount;
       trunk.count = treeCount;
       crown.count = puffCount;
-      for (const mesh of [glass, trunk, crown]) {
+      for (const mesh of [trunk, crown]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
@@ -405,7 +235,7 @@ function TownBuildings({
       if (rig) {
         rig.visible = craneAt !== null && growth !== null;
         if (craneAt && growth) {
-          const [faceX, faceZ] = visibleFaces(craneAt.tile);
+          const [faceX, faceZ] = visibleFaces(craneAt.tile, size);
           const lx = -faceX * 0.13;
           const lz = faceZ * (PLOT_DEPTH / 2 + 0.07);
           const cos = Math.cos(craneAt.rotation);
@@ -422,19 +252,7 @@ function TownBuildings({
         }
       }
     },
-    [
-      preview,
-      dummy,
-      color,
-      facades,
-      plots,
-      board,
-      rule,
-      countryMap,
-      theme.treePalette,
-      maxLevel,
-      size,
-    ],
+    [preview, dummy, color, plots, board, theme.treePalette, size],
   );
   useEffect(() => {
     handle.current = { draw };
@@ -443,13 +261,6 @@ function TownBuildings({
     };
   }, [handle, draw]);
   useEffect(() => draw(state, null), [state, draw]);
-  useEffect(
-    () => () => {
-      gableGeometry.dispose();
-      spireGeometry.dispose();
-    },
-    [gableGeometry, spireGeometry],
-  );
   const register = (shape: string) => (mesh: THREE.InstancedMesh | null) => {
     meshes.current[shape] = mesh;
   };
@@ -461,36 +272,41 @@ function TownBuildings({
         : WINDOW_COLOR;
   return (
     <>
-      {SHAPES.map((shape) => (
+      {["plinth", "flag", "pole"].map((shape) => (
         <instancedMesh
           key={shape}
           ref={register(shape)}
-          args={[
-            shape === "gable"
-              ? gableGeometry
-              : shape === "spire"
-                ? spireGeometry
-                : undefined,
-            undefined,
-            CAPACITY[shape],
-          ]}
-          castShadow={shape !== "plinth"}
+          args={[undefined, undefined, 48]}
           receiveShadow
+          castShadow
         >
-          {shape === "gable" || shape === "spire" ? null : <boxGeometry />}
-          <meshStandardMaterial
-            roughness={shape === "spire" ? 0.25 : 0.72}
-            metalness={shape === "spire" ? 0.65 : 0.06}
-          />
+          <boxGeometry />
+          <meshStandardMaterial roughness={0.75} />
         </instancedMesh>
       ))}
-      <instancedMesh ref={windows} args={[undefined, undefined, WINDOWS]}>
-        <boxGeometry />
-        <meshBasicMaterial
-          color={windowColor}
-          toneMapped={atmosphere === "day"}
-        />
-      </instancedMesh>
+      {STYLES.flatMap((style) =>
+        LAYERS.map((layer) => (
+          <instancedMesh
+            key={style + layer}
+            ref={register(style + layer)}
+            args={[scenery[style][layer], undefined, 48]}
+            castShadow={layer !== "glass"}
+            receiveShadow
+          >
+            {layer === "glass" ? (
+              <meshBasicMaterial
+                color={windowColor}
+                toneMapped={atmosphere === "day"}
+              />
+            ) : (
+              <meshStandardMaterial
+                vertexColors
+                roughness={layer === "body" ? 0.74 : 0.52}
+              />
+            )}
+          </instancedMesh>
+        )),
+      )}
       <instancedMesh ref={trunks} args={[undefined, undefined, TREES]}>
         <cylinderGeometry args={[0.5, 0.7, 1, 6]} />
         <meshStandardMaterial color="#8c5f38" roughness={0.95} />
@@ -500,8 +316,8 @@ function TownBuildings({
         args={[undefined, undefined, TREE_PUFFS]}
         castShadow
       >
-        <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial roughness={0.88} flatShading />
+        <icosahedronGeometry args={[1, 2]} />
+        <meshStandardMaterial roughness={0.88} />
       </instancedMesh>
       <group ref={crane} visible={false}>
         <mesh position={[0, 0.42, 0]} castShadow>
