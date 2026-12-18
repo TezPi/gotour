@@ -9,7 +9,8 @@ import "./PlayerAvatar.css";
 
 /** Cosmetic appearance is independent of the player's seat and room role. */
 export type AvatarAppearance =
-  { kind: "pawn" } | { kind: "portrait"; src: string };
+  | { kind: "pawn" }
+  | { kind: "portrait"; src: string };
 
 /** Shown while the 3D portrait loads, or where WebGL is unavailable. */
 function Silhouette() {

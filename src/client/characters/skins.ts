@@ -83,10 +83,21 @@ export type Prop =
 export type Back = "none" | "backpack" | "jetpack" | "cape" | "wings";
 /** Facial hair only shows on male characters; the rest show on both. */
 export type Face =
-  "none" | "mustache" | "beard" | "glasses" | "shades" | "eyepatch" | "visor";
+  | "none"
+  | "mustache"
+  | "beard"
+  | "glasses"
+  | "shades"
+  | "eyepatch"
+  | "visor";
 export type MaleHair = "short" | "spiky" | "slick" | "curly" | "mohawk";
 export type FemaleHair =
-  "long" | "twintails" | "bun" | "bob" | "ponytail" | "braids";
+  | "long"
+  | "twintails"
+  | "bun"
+  | "bob"
+  | "ponytail"
+  | "braids";
 
 export type Skin = {
   id: string;
