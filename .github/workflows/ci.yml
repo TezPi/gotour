@@ -128,6 +128,9 @@ jobs:
       # Workers Builds runs `pnpm run build` (typecheck + vite build); the
       # typecheck half has its own job above.
       - run: pnpm exec vite build
+        env:
+          # Without it vite.config.ts builds the Node server, not the Worker output.
+          USE_CLOUDFLARE: "1"
       # Lobby JS budget from docs/TECH_STACK.md and Cloudflare asset and Worker
       # size limits; the table lands in the job summary.
       - run: pnpm check:bundle
