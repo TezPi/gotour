@@ -66,17 +66,18 @@ import {
   BOARD_BOTTOM,
   BOARD_HALF,
   BOARD_TOP,
+  buildingBand,
   buildingBandZ,
   CAMERA_OFFSET,
+  cornerScale,
   faceRotation,
-  INNER_HALF,
+  innerHalf,
   isCorner,
-  LAWN_HALF,
   LAWN_TOP,
-  LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
+  lawnHalf,
   lotWidth,
   passingSpot,
   pawnSpot,
@@ -89,6 +90,7 @@ import {
   tilePoint,
   tileRotation,
   tileSize,
+  townScale,
   visibleFaces,
 } from "./board-layout.js";
 import {
@@ -111,6 +113,7 @@ import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { FestivalParty } from "./festival-party.js";
 import { HousePlates } from "./house-plates.js";
 import {
+  fitCorner,
   goldMatcap,
   Landmarks,
   STADIUM_ANCHOR,
@@ -201,13 +204,16 @@ const DICE_COLORS = [
   "#db4484",
   "#689e22",
 ] as const;
-const [BANK_X, BANK_Z] = startBankPoint();
 // Bank money leaves and lands just above the 3D bank on Start.
-const BANK_POSITION: readonly [number, number, number] = [
-  BANK_X,
-  LOT_TOP + 0.34,
-  BANK_Z,
-];
+function bankPosition(boardSize: BoardSize): [number, number, number] {
+  const [x, z] = startBankPoint(boardSize);
+  return [x, LOT_TOP + 0.34 * cornerScale(boardSize), z];
+}
+
+/** Buildings stand this much larger than their models on a classic lot. */
+const BUILDING_GROWTH = 1.15;
+/** Deepest footprint among the house, hotel and villa models. */
+const BUILDING_DEPTH = 0.4;
 
 function pawnPosition(
   seat: Seat,
@@ -244,7 +250,7 @@ function BoardBase({
     () => lawnTexture(boardRule, countryMap, boardSize),
     [boardRule, countryMap, boardSize],
   );
-  const road = useMemo(roadTexture, []);
+  const road = useMemo(() => roadTexture(boardSize), [boardSize]);
   const wood = useMemo(
     () => woodRimTexture(theme.boardRimLight),
     [theme.boardRimLight],
@@ -254,8 +260,8 @@ function BoardBase({
   useEffect(() => () => wood.dispose(), [wood]);
   // Deluxe Monopoly tabletop: beveled mahogany outer plinth, gold trim, ivory mat.
   const shadowTrack = useMemo(
-    () => outlineGeometry(BOARD_HALF * 2, BOARD_HALF * 2, LOT_DEPTH),
-    [],
+    () => outlineGeometry(BOARD_HALF * 2, BOARD_HALF * 2, lotWidth(boardSize)),
+    [boardSize],
   );
   useEffect(() => () => shadowTrack.dispose(), [shadowTrack]);
   const lower = BOARD_HALF * 2 + 0.34;
@@ -330,7 +336,9 @@ function BoardBase({
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
       >
-        <planeGeometry args={[INNER_HALF * 2, INNER_HALF * 2]} />
+        <planeGeometry
+          args={[innerHalf(boardSize) * 2, innerHalf(boardSize) * 2]}
+        />
         <meshStandardMaterial map={road} roughness={0.92} />
       </mesh>
       <mesh
@@ -338,7 +346,9 @@ function BoardBase({
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
       >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
+        <planeGeometry
+          args={[lawnHalf(boardSize) * 2, lawnHalf(boardSize) * 2]}
+        />
         <meshStandardMaterial map={lawn} roughness={0.94} />
       </mesh>
     </group>
@@ -584,8 +594,8 @@ function TileFocus({ state, config, selected, preview, targets }: BoardProps) {
   const boardSize = boardSizeOf(state?.config ?? config);
   const outlines = useMemo(
     () => ({
-      lot: outlineGeometry(lotWidth(boardSize), LOT_DEPTH, 0.055),
-      corner: outlineGeometry(LOT_DEPTH, LOT_DEPTH, 0.07),
+      lot: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.055),
+      corner: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.07),
     }),
     [boardSize],
   );
@@ -778,6 +788,7 @@ function Towns({
               });
         const angle = tileRotation(tile.index, size);
         const bandZ = buildingBandZ(tile.index, size);
+        const plot = buildingBand(size);
         const [, faceZ] = visibleFaces(tile.index, size);
         const facingAngle = faceZ > 0 ? angle : angle + Math.PI;
 
@@ -811,16 +822,13 @@ function Towns({
             bandZ,
             size,
           );
-          // Wider lots still have the same depth and room for labels.
-          const plotScale = Math.min(1, lotScale);
-          const fit = scaleMult * plotScale;
+          // Buildings grow with the square lot, but their footprint never
+          // spills far past the plot onto the printed name.
+          const grow = scaleMult * lotScale * BUILDING_GROWTH;
+          const fit = Math.min(grow, (plot * 1.1) / BUILDING_DEPTH);
           dummy.rotation.set(0, facingAngle, 0);
           dummy.position.set(x, LOT_TOP, z);
-          dummy.scale.set(
-            scale[0] * fit,
-            scale[1] * scaleMult * (0.35 + 0.65 * plotScale),
-            scale[0] * fit,
-          );
+          dummy.scale.set(scale[0] * fit, scale[1] * grow, scale[0] * fit);
           dummy.updateMatrix();
           bodies.setMatrixAt(slot, dummy.matrix);
           trims.setMatrixAt(slot, dummy.matrix);
@@ -1201,7 +1209,7 @@ const BUNTING_HALF = 0.46;
 
 /** Tile-local z of a festival garland: the screen-top edge of the plot. */
 function buntingZ(index: number, boardSize: BoardSize = DEFAULT_BOARD_SIZE) {
-  return screenTop(index, boardSize) * (LOT_DEPTH / 2 - 0.05);
+  return screenTop(index, boardSize) * (lotWidth(boardSize) / 2 - 0.05);
 }
 
 /**
@@ -1819,8 +1827,8 @@ function SceneContent(props: BoardProps) {
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
     () => ({
-      lot: outlineGeometry(lotWidth(boardSize), LOT_DEPTH, 0.06),
-      corner: outlineGeometry(LOT_DEPTH, LOT_DEPTH, 0.07),
+      lot: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.06),
+      corner: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.07),
     }),
     [boardSize],
   );
@@ -2340,7 +2348,7 @@ function SceneContent(props: BoardProps) {
         seat: Seat | null,
       ): readonly [number, number, number] => {
         if (seat !== null) return reserveSpot(seat, 0, 0, BOARD_BOTTOM + 0.2);
-        if (lot === undefined) return BANK_POSITION;
+        if (lot === undefined) return bankPosition(boardSize);
         const [x, z] = tileCenter(lot, boardSize);
         return [x, LOT_TOP + 0.12, z];
       };
@@ -2556,9 +2564,14 @@ function SceneContent(props: BoardProps) {
           // under the same Director clock and cancellation as the greeting jet.
           void play((timeline) => {
             timeline.set(prize, { visible: true }, 0);
+            const [cupX, cupY, cupZ] = fitCorner(16, boardSize, [
+              STADIUM_ANCHOR[0],
+              LOT_TOP + 0.19,
+              STADIUM_ANCHOR[2],
+            ]);
             timeline.fromTo(
               prize.position,
-              { x: STADIUM_ANCHOR[0], y: LOT_TOP + 0.19, z: STADIUM_ANCHOR[2] },
+              { x: cupX, y: cupY, z: cupZ },
               { x, z, duration: 0.87, ease: "sine.inOut" },
               0,
             );
@@ -3157,14 +3170,17 @@ function SceneContent(props: BoardProps) {
           atmosphere={atmosphere}
           handle={towns}
         />
-        <Downtown
-          state={state}
-          config={boardConfig}
-          preview={preview}
-          animated={ambient}
-          atmosphere={atmosphere}
-          handle={downtown}
-        />
+        {/* The town is laid out on a fixed lawn and grows to fill this one. */}
+        <group scale={townScale(boardSize)}>
+          <Downtown
+            state={state}
+            config={boardConfig}
+            preview={preview}
+            animated={ambient}
+            atmosphere={atmosphere}
+            handle={downtown}
+          />
+        </group>
         <SpecialTileProps
           boardRule={rule}
           boardSize={boardSize}

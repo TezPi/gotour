@@ -2,31 +2,31 @@ import type { Seat } from "../../shared/engine/index.js";
 
 // Board geometry in world units, shared by the scene and its tests.
 //
-// The board keeps the classic property-game proportions: four large corner
-// squares and seven narrower lots on each side. Start is the corner nearest
-// the camera and play runs clockwise on screen, so a pawn leaving Start walks
-// to the left, exactly like a printed board whose start square is bottom-right.
-// Rendering never changes a tile index; it only decides where that index sits.
+// Every tile is a square, corners included, so a side of N lots holds N + 2
+// equal squares and the whole board keeps one footprint at every size. Start
+// is the corner nearest the camera and play runs clockwise on screen, so a
+// pawn leaving Start walks to the left, like a printed board whose start
+// square is bottom-right. Rendering never changes a tile index; it only
+// decides where that index sits.
 
 export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 
+/** Reference lot size that building and prop dimensions are modelled at. */
 export const LOT_WIDTH = 1;
-export const LOT_DEPTH = 1.55;
 export const LOTS_PER_SIDE = 7;
-/** Half the side of the whole board square. */
-export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
-/** Half the side of the square enclosed by the lots. */
-export const INNER_HALF = BOARD_HALF - LOT_DEPTH;
+/** Half the side of the whole board square, the same for every board size. */
+export const BOARD_HALF = 5.05;
+/** The corner size the landmarks are modelled at; they scale to the real one. */
+export const CLASSIC_CORNER = 1.55;
 export const ROAD_WIDTH = 0.62;
-export const LAWN_HALF = INNER_HALF - ROAD_WIDTH;
+/** Half the lawn the town is laid out on; it scales to fill each board. */
+export const TOWN_HALF = 2.88;
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
-// the screen-bottom end.
-/** The plot at the screen-top end of the city ground where buildings stand. */
-export const BUILDING_BAND = 0.56;
-/** The strip at the screen-bottom end of each lot with its price or rent. */
-export const PRICE_BAND = 0.56;
+// the screen-bottom end. Both are shares of the square lot.
+const BUILDING_SHARE = 0.46;
+const PRICE_SHARE = 0.28;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
@@ -49,9 +49,38 @@ export function lotsPerSide(boardSize = 32): number {
   return sideSpan(boardSize) - 1;
 }
 
-/** Width of each side lot so every board size fills the exact same square footprint. */
+/** Side of every square tile, so each board size fills the same footprint. */
 export function lotWidth(boardSize = 32): number {
-  return (INNER_HALF * 2) / lotsPerSide(boardSize);
+  return (BOARD_HALF * 2) / (lotsPerSide(boardSize) + 2);
+}
+
+/** Half the side of the square enclosed by the lots. */
+export function innerHalf(boardSize = 32): number {
+  return BOARD_HALF - lotWidth(boardSize);
+}
+
+export function lawnHalf(boardSize = 32): number {
+  return innerHalf(boardSize) - ROAD_WIDTH;
+}
+
+/** How much the town, laid out on `TOWN_HALF`, grows to fill this lawn. */
+export function townScale(boardSize = 32): number {
+  return lawnHalf(boardSize) / TOWN_HALF;
+}
+
+/** How much a corner landmark, modelled for `CLASSIC_CORNER`, shrinks. */
+export function cornerScale(boardSize = 32): number {
+  return lotWidth(boardSize) / CLASSIC_CORNER;
+}
+
+/** The plot at the screen-top end of the city ground where buildings stand. */
+export function buildingBand(boardSize = 32): number {
+  return lotWidth(boardSize) * BUILDING_SHARE;
+}
+
+/** The strip at the screen-bottom end of each lot with its price or rent. */
+export function priceBand(boardSize = 32): number {
+  return lotWidth(boardSize) * PRICE_SHARE;
 }
 
 type SideFrame = {
@@ -88,10 +117,9 @@ export function isCorner(index: number, boardSize = 32) {
 }
 
 /** [extent along play, extent toward the center] of a tile. */
-export function tileSize(index: number, boardSize = 32): Vec2 {
-  return isCorner(index, boardSize)
-    ? [LOT_DEPTH, LOT_DEPTH]
-    : [lotWidth(boardSize), LOT_DEPTH];
+export function tileSize(_index: number, boardSize = 32): Vec2 {
+  const side = lotWidth(boardSize);
+  return [side, side];
 }
 
 function fromSide(side: number, u: number, v: number): Vec2 {
@@ -104,8 +132,8 @@ function fromSide(side: number, u: number, v: number): Vec2 {
 export function tileCenter(index: number, boardSize = 32): Vec2 {
   const span = sideSpan(boardSize);
   const step = index % span;
-  const outward = BOARD_HALF - LOT_DEPTH / 2;
   const w = lotWidth(boardSize);
+  const outward = BOARD_HALF - w / 2;
   return fromSide(
     tileSide(index, boardSize),
     step === 0 ? -outward : (step - span / 2) * w,
@@ -121,11 +149,12 @@ export function tileCenter(index: number, boardSize = 32): Vec2 {
 export const START_BANK_PRINT: Vec2 = [0.74, 0.27];
 
 /** World x/z of the bank printed on Start, where bank money flies. */
-export function startBankPoint(): Vec2 {
-  const [x, z] = tileCenter(0);
+export function startBankPoint(boardSize = 32): Vec2 {
+  const [x, z] = tileCenter(0, boardSize);
+  const side = lotWidth(boardSize);
   return [
-    x + (START_BANK_PRINT[0] - 0.5) * LOT_DEPTH,
-    z + (START_BANK_PRINT[1] - 0.5) * LOT_DEPTH,
+    x + (START_BANK_PRINT[0] - 0.5) * side,
+    z + (START_BANK_PRINT[1] - 0.5) * side,
   ];
 }
 
@@ -167,12 +196,18 @@ export function screenTop(index: number, boardSize = 32): 1 | -1 {
 
 /** Tile-local z of the center of the building plot. */
 export function buildingBandZ(index: number, boardSize = 32) {
-  return screenTop(index, boardSize) * (LOT_DEPTH / 2 - BUILDING_BAND / 2);
+  return (
+    screenTop(index, boardSize) *
+    (lotWidth(boardSize) / 2 - buildingBand(boardSize) / 2)
+  );
 }
 
 /** Tile-local z of the center of the price strip. */
 export function priceBandZ(index: number, boardSize = 32) {
-  return -screenTop(index, boardSize) * (LOT_DEPTH / 2 - PRICE_BAND / 2);
+  return (
+    -screenTop(index, boardSize) *
+    (lotWidth(boardSize) / 2 - priceBand(boardSize) / 2)
+  );
 }
 
 /**
@@ -208,12 +243,14 @@ export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
   const side = tileSide(index, boardSize);
   const step = index % span;
   const [slotAlong, slotAcross] = PAWN_SLOTS[seat] ?? PAWN_SLOTS[0];
+  const w = lotWidth(boardSize);
+  const inner = innerHalf(boardSize);
   if (isCorner(index, boardSize)) {
-    // The inner quarter of a corner square stays free of its landmark.
-    const reach = INNER_HALF + LOT_DEPTH / 4;
+    // The inner quarter of a corner square stays free of its landmark; on
+    // small corners the pawns keep enough room to stay off the road.
+    const reach = inner + Math.max(w / 4, 0.26);
     return fromSide(side, -reach - slotAlong * 0.19, reach + slotAcross * 0.19);
   }
-  const w = lotWidth(boardSize);
   const scale = w / LOT_WIDTH;
   // The lots beside a corner share the road's corner square. Their pawns step
   // away from it, and slots mirror around each corner, so the only slots that
@@ -225,16 +262,9 @@ export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
     (step - span / 2) * w -
       towardCorner * clearance +
       towardCorner * slotAlong * 0.17 * scale,
-    INNER_HALF - ROAD_WIDTH / 2 + slotAcross * 0.155,
+    inner - ROAD_WIDTH / 2 + slotAcross * 0.155,
   );
 }
-
-/**
- * Distance from the board center, on both axes, of the point where a walking
- * pawn turns a corner: on the road's corner square, a pawn's width inside its
- * outer edge, clear of the pawns standing on the lots beside it.
- */
-const CORNER_TURN = INNER_HALF - 0.2;
 
 /**
  * Where a walking pawn touches down on a tile it only passes. A corner is
@@ -243,7 +273,10 @@ const CORNER_TURN = INNER_HALF - 0.2;
  */
 export function passingSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
   if (!isCorner(index, boardSize)) return pawnSpot(seat, index, boardSize);
-  return fromSide(tileSide(index, boardSize), -CORNER_TURN, CORNER_TURN);
+  // On the road's corner square, a pawn's width inside its outer edge, clear
+  // of the pawns standing on the lots beside it.
+  const turn = innerHalf(boardSize) - 0.2;
+  return fromSide(tileSide(index, boardSize), -turn, turn);
 }
 
 /** Each seat keeps its cash reserve beside a board edge (1 per side for 1-4p, 2 per side for 5-8p). */

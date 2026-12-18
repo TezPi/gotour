@@ -4,8 +4,8 @@ import {
   getBoard,
 } from "../../shared/board/index.js";
 import {
-  LAWN_HALF,
   sideFrame,
+  TOWN_HALF,
   tileCenter,
   tileRotation,
   tileSide,
@@ -48,7 +48,7 @@ const ROAD_CLEARANCE = 0.03;
 /** Ground point `inset` in from a side's lawn edge, `along` its play axis. */
 export function lawnPoint(side: number, along: number, inset: number): Vec2 {
   const frame = sideFrame(side);
-  const out = LAWN_HALF - inset;
+  const out = TOWN_HALF - inset;
   return [
     frame.along[0] * along - frame.inward[0] * out,
     frame.along[1] * along - frame.inward[1] * out,
@@ -144,7 +144,7 @@ export function townPlot(tile: number, selector: BoardSelector = "country") {
  * measured along both back axes.
  */
 export function visibilityCap(x: number, z: number, radius: number) {
-  return Math.min(x, z) - radius + LAWN_HALF - ROAD_CLEARANCE;
+  return Math.min(x, z) - radius + TOWN_HALF - ROAD_CLEARANCE;
 }
 
 export type TownFeature = {
@@ -161,26 +161,30 @@ export type TownFeature = {
 // Every turning circle holds a fountain.
 // The wheel turns square to the camera, so its rim runs along the screen
 // diagonal and its square envelope is narrower than the wheel.
-export const FERRIS_WHEEL_RADIUS = 0.36;
+
+// Scale each landmark around its own base, independently of the lawn.
+// Leave the middle of the front two streets clear of the Roll button.
+export const COUNTRY_LANDMARK_SCALE = 1.12;
+export const FERRIS_WHEEL_RADIUS = 0.36 * COUNTRY_LANDMARK_SCALE;
 export const FERRIS_WHEEL: TownFeature = {
-  position: avenuePoint(0, 2.86, 0.62),
+  position: avenuePoint(0, 2.1, 1.46),
   radius: FERRIS_WHEEL_RADIUS * Math.SQRT1_2 + 0.04,
-  height: 0.88,
+  height: 0.88 * COUNTRY_LANDMARK_SCALE,
 };
 export const CAROUSEL: TownFeature = {
-  position: avenuePoint(0, 2.84, -0.62),
-  radius: 0.22,
-  height: 0.42,
+  position: avenuePoint(0, 2.1, -1.46),
+  radius: 0.22 * COUNTRY_LANDMARK_SCALE,
+  height: 0.42 * COUNTRY_LANDMARK_SCALE,
 };
 export const POND: TownFeature = {
-  position: avenuePoint(1, 2.86, 0.66),
-  radius: 0.3,
-  height: 0.2,
+  position: avenuePoint(1, 2.9, 0.66),
+  radius: 0.3 * COUNTRY_LANDMARK_SCALE,
+  height: 0.2 * COUNTRY_LANDMARK_SCALE,
 };
 export const HELIPAD: TownFeature = {
-  position: avenuePoint(3, 2.86, -0.66),
-  radius: 0.24,
-  height: 0.2,
+  position: avenuePoint(3, 2.9, -0.66),
+  radius: 0.24 * COUNTRY_LANDMARK_SCALE,
+  height: 0.2 * COUNTRY_LANDMARK_SCALE,
 };
 export const FOUNTAINS: readonly TownFeature[] = [0, 1, 2, 3].map((corner) => ({
   position: avenuePoint(corner, TURNING_CIRCLE, 0),

@@ -18,15 +18,15 @@ import {
 import type { Locale } from "../i18n.js";
 import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
 import {
-  BUILDING_BAND,
-  INNER_HALF,
-  LAWN_HALF,
-  LOT_DEPTH,
+  buildingBand,
+  CLASSIC_CORNER,
+  innerHalf,
   lotWidth,
-  PRICE_BAND,
+  priceBand,
   ROAD_WIDTH,
   START_BANK_PRINT,
   screenTop,
+  TOWN_HALF,
 } from "./board-layout.js";
 import {
   AVENUE_HALF_WIDTH,
@@ -660,14 +660,17 @@ export function lotTexture(index: number, print: LotPrint) {
     countryMap = DEFAULT_COUNTRY_MAP,
   } = print;
   const width = Math.round(lotWidth(boardSize) * PIXELS_PER_UNIT);
-  const height = Math.round(LOT_DEPTH * PIXELS_PER_UNIT);
-  const band = Math.round((BUILDING_BAND / LOT_DEPTH) * height);
-  const strip = Math.round((PRICE_BAND / LOT_DEPTH) * height);
+  // Lots are square; the bands are shares of the side.
+  const height = width;
+  const side = lotWidth(boardSize);
+  const band = Math.round((buildingBand(boardSize) / side) * height);
+  const strip = Math.round((priceBand(boardSize) / side) * height);
   const ground = height - strip;
-  const labelPadding = Math.max(14, Math.round(width * 0.095));
-  const titleSize = boardSize === 48 ? 34 : boardSize === 40 ? 38 : 42;
-  const chanceSize = boardSize === 48 ? 38 : boardSize === 40 ? 44 : 50;
-  const priceSize = boardSize === 48 ? 72 : boardSize === 40 ? 82 : 96;
+  const labelPadding = Math.max(14, Math.round(width * 0.08));
+  // Type follows the lot, so a larger board keeps the same proportions.
+  const titleSize = Math.round(width * 0.16);
+  const chanceSize = Math.round(width * 0.17);
+  const priceSize = Math.round(width * 0.3);
   return canvasTexture(width, height, (context) => {
     const tile = getBoard({ boardRule, boardSize })[index];
     const name = tileName(index, {
@@ -729,7 +732,7 @@ export function lotTexture(index: number, print: LotPrint) {
       context,
       name,
       width / 2,
-      ground - 46,
+      (band + ground) / 2 + 4,
       width - labelPadding,
       titleSize,
       800,
@@ -820,7 +823,8 @@ export function cornerTexture(
   countryMap: CountryMapId = DEFAULT_COUNTRY_MAP,
   boardSize: BoardSize = DEFAULT_BOARD_SIZE,
 ) {
-  const size = Math.round(LOT_DEPTH * PIXELS_PER_UNIT);
+  // Drawn at the classic corner resolution; the plane scales it to the tile.
+  const size = Math.round(CLASSIC_CORNER * PIXELS_PER_UNIT);
   // Front corners show their inner quarter top-left, back corners bottom-right.
   const front = screenTop(index, boardSize) === 1;
   const outer = front ? size * 0.66 : size * 0.34;
@@ -1048,7 +1052,7 @@ export function lawnTexture(
   const plots = townPlots({ boardRule, boardSize });
   const theme = getCountryMap(countryMap);
   const size = 1536;
-  const unit = size / (LAWN_HALF * 2);
+  const unit = size / (TOWN_HALF * 2);
   return canvasTexture(size, size, (context) => {
     context.fillStyle = theme.lawnBase;
     context.fillRect(0, 0, size, size);
@@ -1091,7 +1095,7 @@ export function lawnTexture(
       // Only six-property legacy streets leave a central footpath gap.
       if (plots.filter((plot) => plot.side === side).length !== 6) continue;
       const [ax, az] = lawnPoint(side, 0, 0);
-      const [bx, bz] = lawnPoint(side, 0, LAWN_HALF - RING_RADIUS);
+      const [bx, bz] = lawnPoint(side, 0, TOWN_HALF - RING_RADIUS);
       context.strokeStyle = theme.plazaFill;
       context.lineWidth = 0.09;
       context.beginPath();
@@ -1423,9 +1427,9 @@ export function lawnTexture(
 }
 
 /** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
+export function roadTexture(boardSize: BoardSize = DEFAULT_BOARD_SIZE) {
   const size = 1024;
-  const unit = size / (INNER_HALF * 2);
+  const unit = size / (innerHalf(boardSize) * 2);
   const road = ROAD_WIDTH * unit;
   return canvasTexture(size, size, (context) => {
     context.fillStyle = ASPHALT;

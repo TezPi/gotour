@@ -168,10 +168,9 @@ for a resort). Plots, facades, roofs, windows and trees are instanced.
   18 s and the four fountains pulse. Motion reads only the frame clock and
   never game state. Low graphics, reduced motion and the lobby previews keep it still.
 - **Festival parties:** every festival city and the championship host throw a
-  party during ambient life: two fireworks per city launch and burst on
-  staggered 2.6 s cycles (one pooled `Points` buffer, sparks fade through vertex
-  alpha), confetti swirls down (one `InstancedMesh`) and a dance-floor ring
-  cycles colour. Like the rest of ambient life it reads only the frame clock and
+  party during ambient life: confetti swirls down (one `InstancedMesh`) and a
+  soft dance-floor ring slowly cycles colour. Fireworks were removed because
+  players found them too glaring. Like the rest of ambient life it reads only the frame clock and
   disappears in Low graphics, reduced motion, paused matches and lobby previews.
 - **House numbers:** each bought city or beach has a small plate on a post in
   the owner's colour, showing its space number, at the camera-side corner of

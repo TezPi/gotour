@@ -19,6 +19,9 @@ import { useLocale } from "../i18n.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import {
+  BOARD_HALF,
+  CLASSIC_CORNER,
+  cornerScale,
   isCorner,
   LOT_TOP,
   tileCenter,
@@ -95,14 +98,59 @@ export function BeachUmbrella({
 }
 
 /** Ground point on a corner, in the corner's own frame (x along play, z inward). */
+/**
+ * Landmarks are modelled on the classic corner; on the board they shrink
+ * toward its outer corner so they fill the real square corner tile.
+ */
+function outerCorner(corner: number): [number, number] {
+  const [x, z] = tileCenter(corner);
+  return [Math.sign(x) * BOARD_HALF, Math.sign(z) * BOARD_HALF];
+}
+
+/** Where a point modelled on the classic corner lands on this board. */
+export function fitCorner(
+  corner: number,
+  boardSize: BoardSize,
+  [x, y, z]: readonly [number, number, number],
+): [number, number, number] {
+  const [ox, oz] = outerCorner(corner);
+  const k = cornerScale(boardSize);
+  return [ox + (x - ox) * k, LOT_TOP + (y - LOT_TOP) * k, oz + (z - oz) * k];
+}
+
+function CornerFit({
+  corner,
+  boardSize,
+  children,
+}: {
+  corner: number;
+  boardSize: BoardSize;
+  children: React.ReactNode;
+}) {
+  const [ox, oz] = outerCorner(corner);
+  return (
+    <group position={[ox, LOT_TOP, oz]} scale={cornerScale(boardSize)}>
+      <group position={[-ox, -LOT_TOP, -oz]}>{children}</group>
+    </group>
+  );
+}
+
 function at(
   corner: number,
   x: number,
   z: number,
   y = LOT_TOP,
 ): [number, number, number] {
-  const [worldX, worldZ] = tilePoint(corner, x, z);
-  return [worldX, y, worldZ];
+  // Modelled on the classic corner, whose center sits half a classic corner
+  // in from the board's outer corner; CornerFit then scales it into place.
+  const [ox, oz] = outerCorner(corner);
+  const [cx, cz] = tileCenter(corner);
+  const [px, pz] = tilePoint(corner, x, z);
+  return [
+    ox - (Math.sign(ox) * CLASSIC_CORNER) / 2 + px - cx,
+    y,
+    oz - (Math.sign(oz) * CLASSIC_CORNER) / 2 + pz - cz,
+  ];
 }
 
 function Island({
@@ -1417,7 +1465,7 @@ function CornerLabel({
   );
   useEffect(() => () => texture.dispose(), [texture]);
   const [x, z] = tileCenter(corner, boardSize);
-  const drop = LABEL_DROP[kind] ?? 0;
+  const drop = (LABEL_DROP[kind] ?? 0) * cornerScale(boardSize);
   return (
     <sprite
       position={[x + drop, LOT_TOP + 0.12, z + drop]}
@@ -1458,16 +1506,22 @@ export function Landmarks({
     state && host ? (getProperty(state, host.tile)?.owner ?? null) : null;
   return (
     <group>
-      <Island atmosphere={atmosphere} animated={animated} />
-      <Stadium
-        hosted={host !== null}
-        hostSeat={hostSeat}
-        animated={animated}
-        lowGraphics={lowGraphics}
-        glaze={glaze}
-        atmosphere={atmosphere}
-      />
-      <Airport animated={animated} glaze={glaze} atmosphere={atmosphere} />
+      <CornerFit corner={8} boardSize={boardSize}>
+        <Island atmosphere={atmosphere} animated={animated} />
+      </CornerFit>
+      <CornerFit corner={STADIUM.corner} boardSize={boardSize}>
+        <Stadium
+          hosted={host !== null}
+          hostSeat={hostSeat}
+          animated={animated}
+          lowGraphics={lowGraphics}
+          glaze={glaze}
+          atmosphere={atmosphere}
+        />
+      </CornerFit>
+      <CornerFit corner={AIRPORT.corner} boardSize={boardSize}>
+        <Airport animated={animated} glaze={glaze} atmosphere={atmosphere} />
+      </CornerFit>
       {getBoard({ boardRule, boardSize })
         .filter(
           (tile) => isCorner(tile.index, boardSize) && tile.kind !== "start",

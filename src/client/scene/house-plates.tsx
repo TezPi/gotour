@@ -4,7 +4,7 @@ import { boardSizeOf, MAX_BOARD_SIZE } from "../../shared/board/index.js";
 import type { PublicState } from "../../shared/engine/index.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import {
-  BUILDING_BAND,
+  buildingBand,
   buildingBandZ,
   LOT_TOP,
   lotWidth,
@@ -157,7 +157,7 @@ export function HousePlates({ state }: { state: PublicState | null }) {
       const [faceX] = visibleFaces(tile, boardSize);
       const z =
         buildingBandZ(tile, boardSize) -
-        screenTop(tile, boardSize) * (BUILDING_BAND / 2 - 0.05);
+        screenTop(tile, boardSize) * (buildingBand(boardSize) / 2 - 0.05);
       const [x, worldZ] = tilePoint(tile, faceX * (half - 0.07), z, boardSize);
       dummy.position.set(x, LOT_TOP + POST_HEIGHT / 2, worldZ);
       dummy.scale.set(1, POST_HEIGHT, 1);

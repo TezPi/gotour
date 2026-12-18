@@ -19,6 +19,7 @@ import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import {
   buildingBandZ,
+  cornerScale,
   LAWN_TOP,
   LOT_TOP,
   lotWidth,
@@ -32,6 +33,7 @@ import { deckCardBackTexture } from "./board-textures.js";
 import { buildCharacterGeometry } from "./character-models.js";
 import { bake } from "./Landmarks.js";
 import { type FigureMotion, Mascot, type PawnPose } from "./Mascot.js";
+import { COUNTRY_LANDMARK_SCALE } from "./town-layout.js";
 
 // ── Procedural PBR Environment Map ───────────────────────────────────────────
 
@@ -711,7 +713,8 @@ export function SpecialTileProps({
     () => board.find((tile) => tile.kind === "tax"),
     [board],
   );
-  const [bankX, bankZ] = useMemo(startBankPoint, []);
+  const [bankX, bankZ] = startBankPoint(boardSize);
+  const corner = cornerScale(boardSize);
 
   useFrame(({ clock }) => {
     if (!animated) return;
@@ -730,15 +733,19 @@ export function SpecialTileProps({
 
   // Start bank stands on the outer-right section of Start, clear of pawns & arrow.
   const bankPos: [number, number, number] = [
-    bankX + 0.04,
+    bankX + 0.04 * corner,
     LOT_TOP,
-    bankZ - 0.02,
+    bankZ - 0.02 * corner,
   ];
 
   return (
     <group>
       {/* 3D Classical Marble Bank on Start */}
-      <group position={bankPos} rotation={[0, Math.PI / 4, 0]} scale={0.84}>
+      <group
+        position={bankPos}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={0.84 * corner}
+      >
         <mesh geometry={bankGeom} castShadow receiveShadow>
           <meshStandardMaterial
             vertexColors
@@ -1558,7 +1565,7 @@ export function CountryCenterpiece({
     <group
       position={[-0.74, LAWN_TOP, -0.74]}
       rotation={[0, Math.PI / 4, 0]}
-      scale={0.92}
+      scale={0.92 * COUNTRY_LANDMARK_SCALE}
       name={`country-centerpiece-${mapTheme.id}`}
     >
       <mesh geometry={solid} castShadow receiveShadow>

@@ -3,15 +3,15 @@ import { BOARD, BOARD_SIZE } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import {
   BOARD_HALF,
-  BUILDING_BAND,
+  buildingBand,
   buildingBandZ,
   faceRotation,
-  INNER_HALF,
-  LOT_DEPTH,
+  innerHalf,
   LOT_TOP,
-  PRICE_BAND,
+  lotWidth,
   passingSpot,
   pawnSpot,
+  priceBand,
   priceBandZ,
   ROAD_WIDTH,
   reserveAnchor,
@@ -99,7 +99,16 @@ describe("board layout", () => {
       }
     }
     // Lots and corners exactly fill the ring around the inner square.
-    expect(area).toBeCloseTo(4 * BOARD_HALF ** 2 - 4 * INNER_HALF ** 2, 9);
+    expect(area).toBeCloseTo(4 * BOARD_HALF ** 2 - 4 * innerHalf() ** 2, 9);
+  });
+
+  it("makes every tile a square, wide enough to read on the largest board", () => {
+    for (const boardSize of [32, 40, 48] as const)
+      for (let index = 0; index < boardSize; index++) {
+        const [along, depth] = tileSize(index, boardSize);
+        expect(along).toBe(depth);
+        expect(along).toBeGreaterThan(0.75);
+      }
   });
 
   it("prints every face upright and left to right on screen", () => {
@@ -120,7 +129,7 @@ describe("board layout", () => {
       const print = tilePoint(
         tile.index,
         0,
-        -screenTop(tile.index) * (LOT_DEPTH / 2 - BUILDING_BAND),
+        -screenTop(tile.index) * (lotWidth() / 2 - buildingBand()),
       );
       expect(screenPoint(band[0], LOT_TOP, band[1])[1]).toBeGreaterThan(
         screenPoint(print[0], LOT_TOP, print[1])[1],
@@ -130,7 +139,9 @@ describe("board layout", () => {
 
   it("prints the price strip below the city ground, clear of its buildings", () => {
     // The name sits on the ground between the building plot and the strip.
-    expect(BUILDING_BAND + PRICE_BAND).toBeLessThan(LOT_DEPTH - 0.3);
+    expect(lotWidth() - buildingBand() - priceBand()).toBeGreaterThan(
+      lotWidth() * 0.25,
+    );
     for (const tile of BOARD) {
       if (tile.index % 8 === 0) continue;
       const [bandX, bandZ] = tilePoint(
@@ -143,8 +154,8 @@ describe("board layout", () => {
         screenPoint(bandX, LOT_TOP, bandZ)[1],
       );
       // The strip ends exactly at the lot's screen-bottom edge.
-      expect(Math.abs(priceBandZ(tile.index)) + PRICE_BAND / 2).toBeCloseTo(
-        LOT_DEPTH / 2,
+      expect(Math.abs(priceBandZ(tile.index)) + priceBand() / 2).toBeCloseTo(
+        lotWidth() / 2,
         9,
       );
     }
@@ -172,8 +183,8 @@ describe("board layout", () => {
       for (const seat of SEATS) {
         const [x, z] = pawnSpot(seat, tile.index);
         const ring = Math.max(Math.abs(x), Math.abs(z));
-        expect(ring).toBeGreaterThan(INNER_HALF - ROAD_WIDTH + 0.1);
-        expect(ring).toBeLessThan(INNER_HALF - 0.1);
+        expect(ring).toBeGreaterThan(innerHalf() - ROAD_WIDTH + 0.1);
+        expect(ring).toBeLessThan(innerHalf() - 0.1);
         // Measured along the side, the pawn stays within its own lot.
         const [cx, cz] = tileCenter(tile.index);
         const along = Math.min(Math.abs(x - cx), Math.abs(z - cz));
@@ -190,7 +201,7 @@ describe("board layout", () => {
         // Closer to the board center than the corner's own center, on both axes.
         expect(Math.abs(x)).toBeLessThan(Math.abs(cx));
         expect(Math.abs(z)).toBeLessThan(Math.abs(cz));
-        expect(Math.min(Math.abs(x), Math.abs(z))).toBeGreaterThan(INNER_HALF);
+        expect(Math.min(Math.abs(x), Math.abs(z))).toBeGreaterThan(innerHalf());
       }
     }
   });
@@ -224,8 +235,8 @@ describe("board layout", () => {
         const [x, z] = passingSpot(seat, index);
         // On the road's corner square, beside its own corner, never on it.
         for (const at of [x, z]) {
-          expect(Math.abs(at)).toBeGreaterThan(INNER_HALF - ROAD_WIDTH);
-          expect(Math.abs(at)).toBeLessThan(INNER_HALF - 0.15);
+          expect(Math.abs(at)).toBeGreaterThan(innerHalf() - ROAD_WIDTH);
+          expect(Math.abs(at)).toBeLessThan(innerHalf() - 0.15);
         }
         expect(Math.sign(x)).toBe(Math.sign(cx));
         expect(Math.sign(z)).toBe(Math.sign(cz));
@@ -310,7 +321,10 @@ describe("board layout", () => {
           expect(overlapX <= 1e-9 || overlapZ <= 1e-9).toBe(true);
         }
       }
-      expect(area).toBeCloseTo(4 * BOARD_HALF ** 2 - 4 * INNER_HALF ** 2, 9);
+      expect(area).toBeCloseTo(
+        4 * BOARD_HALF ** 2 - 4 * innerHalf(boardSize) ** 2,
+        9,
+      );
 
       for (let tile = 0; tile < boardSize; tile++) {
         const rotation = faceRotation(tile, boardSize);

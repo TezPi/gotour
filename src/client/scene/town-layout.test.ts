@@ -4,7 +4,6 @@ import type { Seat } from "../../shared/engine/index.js";
 import {
   CAMERA_OFFSET,
   isCorner,
-  LAWN_HALF,
   LAWN_TOP,
   LOT_TOP,
   passingSpot,
@@ -13,6 +12,7 @@ import {
   ROAD_WIDTH,
   screenPoint,
   sideFrame,
+  TOWN_HALF,
   tilePoint,
   tileSide,
   tileSize,
@@ -220,7 +220,7 @@ function protectedPoints(): Spot[] {
     const { along, inward } = sideFrame(side);
     for (let step = -34; step <= 34; step++)
       for (const out of [0.06, ROAD_WIDTH / 2, ROAD_WIDTH - 0.02]) {
-        const distance = LAWN_HALF + out;
+        const distance = TOWN_HALF + out;
         points.push({
           at: [
             along[0] * step * 0.1 - inward[0] * distance,
@@ -326,7 +326,7 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
         [box.center[0] + box.halfX, box.center[1] + box.halfZ],
       ])
         expect(Math.max(Math.abs(x), Math.abs(z)), box.name).toBeLessThan(
-          LAWN_HALF,
+          TOWN_HALF,
         );
       if (box.name !== "fountain") {
         expect(onAvenue(box), box.name).toBe(false);

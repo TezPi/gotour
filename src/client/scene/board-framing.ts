@@ -5,8 +5,10 @@ import {
   BOARD_BOTTOM,
   BOARD_HALF,
   CAMERA_OFFSET,
+  CLASSIC_CORNER,
   isCorner,
   LOT_TOP,
+  lotWidth,
   tileCenter,
 } from "./board-layout.js";
 import { LANDMARK_PEAKS } from "./Landmarks.js";
@@ -144,9 +146,13 @@ export function frameBoard(
       add(x, BOARD_BOTTOM, z);
       add(x, LOT_TOP, z);
     }
+  // Building tops, sampled where the classic board's tile centers stood so
+  // square tiles keep the same framing.
+  const inward =
+    (BOARD_HALF - CLASSIC_CORNER / 2) / (BOARD_HALF - lotWidth() / 2);
   for (let tile = 0; tile < BOARD_SIZE; tile++) {
     const [x, z] = tileCenter(tile);
-    add(x, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z);
+    add(x * inward, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z * inward);
   }
   for (const [x, y, z] of LANDMARK_PEAKS) add(x, y, z);
   const availableWidth = Math.max(1, width - insets.side * 2);

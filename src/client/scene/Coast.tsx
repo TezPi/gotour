@@ -7,10 +7,9 @@ import {
   getBoard,
 } from "../../shared/board/index.js";
 import {
-  BUILDING_BAND,
+  buildingBand,
   faceRotation,
   isCorner,
-  LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
   lotWidth,
@@ -68,7 +67,7 @@ export function Coast({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const uniforms = useMemo(() => ({ time: { value: 0 } }), []);
   const width = lotWidth(boardSize);
-  const depth = BUILDING_BAND * 0.71;
+  const depth = buildingBand(boardSize) * 0.71;
   const plots = useMemo(
     () =>
       getBoard({ boardRule, boardSize })
@@ -78,12 +77,7 @@ export function Coast({
           // Leave the adjacent corner's pawn visible from the board camera.
           const byCorner = isCorner(index - 1, boardSize);
           const point = (x: number, inland: number) =>
-            tilePoint(
-              index,
-              x * width,
-              top * (LOT_DEPTH / 2 - inland),
-              boardSize,
-            );
+            tilePoint(index, x * width, top * (width / 2 - inland), boardSize);
           return {
             water: point(0, depth / 2 + LOT_GAP / 2),
             canopy: point(byCorner ? -0.19 : -0.26, 0.38),

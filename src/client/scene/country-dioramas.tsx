@@ -5,7 +5,13 @@ import type { CountryMapId } from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { LAWN_TOP, type Vec3 } from "./board-layout.js";
 import { bake } from "./Landmarks.js";
-import { CAROUSEL, FERRIS_WHEEL, HELIPAD, POND } from "./town-layout.js";
+import {
+  CAROUSEL,
+  COUNTRY_LANDMARK_SCALE,
+  FERRIS_WHEEL,
+  HELIPAD,
+  POND,
+} from "./town-layout.js";
 
 type Part = {
   geometry: THREE.BufferGeometry;
@@ -84,7 +90,7 @@ function buildCountryDiorama(countryMap: CountryMapId): BakedDiorama {
     g: Part[] = [],
     rot = Math.PI / 4,
   ) => {
-    const scale = padScaleFor(pad);
+    const scale = padScaleFor(pad) * COUNTRY_LANDMARK_SCALE;
     solid.push(...placeOnPad(pad, s, rot, scale));
     metallic.push(...placeOnPad(pad, m, rot, scale));
     glow.push(...placeOnPad(pad, g, rot, scale));
@@ -1451,9 +1457,10 @@ export function CountryDioramaLandmarks({
     const t = animated ? clock.elapsedTime : 0;
     const orbit = t * 0.42;
     vessel.position.set(
-      POND.position[0] + Math.cos(orbit) * 0.11,
+      POND.position[0] + Math.cos(orbit) * 0.11 * COUNTRY_LANDMARK_SCALE,
       LAWN_TOP + 0.012 + Math.sin(t * 2.2) * 0.005,
-      POND.position[1] + 0.06 + Math.sin(orbit) * 0.075,
+      POND.position[1] +
+        (0.06 + Math.sin(orbit) * 0.075) * COUNTRY_LANDMARK_SCALE,
     );
     vessel.rotation.y = -orbit + Math.PI / 2;
   });
@@ -1490,7 +1497,7 @@ export function CountryDioramaLandmarks({
       </mesh>
       {/* Traditional ribbed-sail wooden junk boat cruising Hạ Long Bay (VN) */}
       {countryMap === "vn" && (
-        <group ref={vesselRef}>
+        <group ref={vesselRef} scale={COUNTRY_LANDMARK_SCALE}>
           <mesh position={[0, 0.014, 0]} castShadow>
             <boxGeometry args={[0.044, 0.022, 0.11]} />
             <meshStandardMaterial color="#6e3a1f" roughness={0.8} />
