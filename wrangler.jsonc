@@ -1,9 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "polytour",
-  // Rusutsu Studios account. Pinned so no command can reach another account;
-  // the `polytour` Wrangler auth profile is bound to the repo directory.
-  "account_id": "6fbe63b84a8636139e419b1383eeefcb",
+  "name": "gotour",
+  // Deploys to this account. Pinned so no command can reach another account.
+  "account_id": "9ec351e22620674363034ecf557c9eff",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-09-30",
   "assets": {
@@ -42,14 +41,8 @@
       "new_sqlite_classes": ["GameRoom", "Matchmaker"]
     }
   ],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "polytour",
-      "database_id": "f28fcd42-85a6-4964-b22d-9b2f00711080"
-    }
-  ],
-  "r2_buckets": [{ "binding": "REPLAYS", "bucket_name": "polytour-replays" }],
+  // D1 (DB) and R2 (REPLAYS) are not bound yet: nothing in the Worker uses them,
+  // and the old databases belong to another account. Add them once created here.
   // Analytics Engine (TELEMETRY → polytour_events) comes back with the telemetry
   // task in ROADMAP Phase 6, once it is enabled on the account.
 
