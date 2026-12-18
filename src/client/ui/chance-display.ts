@@ -1,0 +1,1511 @@
+import {
+  CHANCE_AMOUNTS,
+  ECONOMY,
+  getBoard,
+  isCityTile,
+  isResortTile,
+  ruleEconomy,
+} from "../../shared/board/index.js";
+import {
+  arrivalSalary,
+  type ChanceCard,
+  chanceRule,
+  economyRule,
+  type GameConfig,
+  type GameEvent,
+  isEscapeCard,
+  type PublicState,
+  worldTourRule,
+} from "../../shared/engine/index.js";
+import { translate as t } from "../i18n.js";
+import { money, tileName } from "./board-display.js";
+
+export const CARD_NAMES: Record<ChanceCard, string> = {
+  "Grand Tour": "Grand tour",
+  Stranded: "Naufrage",
+  "Jet Set": "Jet-set",
+  "Stadium Call": "Direction le championnat",
+  Windfall: "Bonne fortune",
+  "Parking Fine": "Stationnement",
+  Birthday: "Anniversaire",
+  Audit: "Contrôle fiscal",
+  "Guardian Angel": "Ange gardien",
+  Coupon: "Bon de réduction",
+  Earthquake: "Tremblement de terre",
+  "Land Swap": "Échange de terrain",
+  Detour: "Détour",
+  Contractor: "Coup de pouce",
+  "Rescue Boat": "Bateau de secours",
+  Escape: "Carte d’évasion",
+  Charity: "Solidarité",
+  Tailwind: "Vent arrière",
+  "Power Cut": "Coupure de courant",
+  "Forced Sale": "Vente forcée",
+  Shield: "Bouclier",
+  Patron: "Mécène",
+  "Fan Trip": "Supporters",
+  Gift: "Cadeau",
+  "Roll Again": "Rejouez",
+  ChanceAdvanceStart: "Avancez jusqu’au Départ",
+  ChanceTopEstate: "Direction le quartier prestigieux",
+  ChanceMidAvenue: "Direction l’avenue centrale",
+  ChanceEarlyAvenue: "Direction la rue voisine",
+  ChanceNearestUtility: "Service le plus proche",
+  ChanceNearestStation: "Gare la plus proche",
+  ChanceFirstStation: "Voyage à la première gare",
+  ChanceNextStation: "Gare suivante",
+  ChanceFreeEscape: "Sortie de prison gratuite",
+  ChanceBackThree: "Reculez de 3 cases",
+  ChanceGoToJail: "Allez en prison",
+  ChancePropertyRepair: "Réparations générales",
+  ChanceSpeedFine: "Amende pour excès de vitesse",
+  ChanceBankDividend: "Dividende de la banque",
+  ChanceChairman: "Président du conseil",
+  ChanceLoanMatures: "Prêt immobilier arrivé à terme",
+  FortuneAdvanceStart: "Avancez jusqu’au Départ",
+  FortuneBankInterest: "Erreur de la banque en votre faveur",
+  FortuneDoctorFee: "Frais de médecin",
+  FortuneStockSale: "Vente d’actions",
+  FortuneFreeEscape: "Sortie de prison gratuite",
+  FortuneGoToJail: "Allez en prison",
+  FortuneHolidayFund: "Fonds de vacances arrivé à terme",
+  FortuneTaxRefund: "Remboursement d’impôts",
+  FortuneBirthday: "C’est votre anniversaire",
+  FortuneLifeInsurance: "Assurance-vie arrivée à terme",
+  FortuneHospitalFee: "Frais d’hôpital",
+  FortuneSchoolFee: "Frais de scolarité",
+  FortuneConsultFee: "Honoraires de conseil",
+  FortuneStreetRepair: "Réparation de voirie",
+  FortuneBeautyPrize: "Deuxième prix de beauté",
+  FortuneInheritance: "Vous héritez",
+};
+const ENGLISH_CARD_NAMES: Record<ChanceCard, string> = {
+  "Grand Tour": "Grand Tour",
+  Stranded: "Stranded",
+  "Jet Set": "Jet Set",
+  "Stadium Call": "Championship call",
+  Windfall: "Windfall",
+  "Parking Fine": "Parking fine",
+  Birthday: "Birthday",
+  Audit: "Tax audit",
+  "Guardian Angel": "Guardian angel",
+  Coupon: "Rent coupon",
+  Earthquake: "Earthquake",
+  "Land Swap": "Land swap",
+  Detour: "Detour",
+  Contractor: "Contractor",
+  "Rescue Boat": "Rescue boat",
+  Escape: "Escape card",
+  Charity: "Charity",
+  Tailwind: "Tailwind",
+  "Power Cut": "Power cut",
+  "Forced Sale": "Forced sale",
+  Shield: "Shield",
+  Patron: "Patron",
+  "Fan Trip": "Fan trip",
+  Gift: "Gift",
+  "Roll Again": "Roll again",
+  ChanceAdvanceStart: "Advance to Start",
+  ChanceTopEstate: "Advance to Top Estate",
+  ChanceMidAvenue: "Advance to Central Avenue",
+  ChanceEarlyAvenue: "Advance to Early Avenue",
+  ChanceNearestUtility: "Advance to Nearest Utility",
+  ChanceNearestStation: "Advance to Nearest Station",
+  ChanceFirstStation: "Trip to First Station",
+  ChanceNextStation: "Advance to Next Station",
+  ChanceFreeEscape: "Get Out of Jail Free",
+  ChanceBackThree: "Go Back 3 Spaces",
+  ChanceGoToJail: "Go to Jail",
+  ChancePropertyRepair: "General Property Repairs",
+  ChanceSpeedFine: "Speeding Fine",
+  ChanceBankDividend: "Bank Pays Dividend",
+  ChanceChairman: "Chairman of the Board",
+  ChanceLoanMatures: "Building Loan Matures",
+  FortuneAdvanceStart: "Advance to Start",
+  FortuneBankInterest: "Bank Error in Your Favor",
+  FortuneDoctorFee: "Doctor's Fee",
+  FortuneStockSale: "From Sale of Stock",
+  FortuneFreeEscape: "Get Out of Jail Free",
+  FortuneGoToJail: "Go to Jail",
+  FortuneHolidayFund: "Holiday Fund Matures",
+  FortuneTaxRefund: "Income Tax Refund",
+  FortuneBirthday: "It Is Your Birthday",
+  FortuneLifeInsurance: "Life Insurance Matures",
+  FortuneHospitalFee: "Pay Hospital Fees",
+  FortuneSchoolFee: "Pay School Fees",
+  FortuneConsultFee: "Receive Consultancy Fee",
+  FortuneStreetRepair: "Street Repair Assessment",
+  FortuneBeautyPrize: "Second Prize in Beauty Contest",
+  FortuneInheritance: "You Inherit 100 k",
+};
+const VIETNAMESE_CARD_NAMES: Partial<Record<ChanceCard, string>> = {
+  Escape: "Thẻ Ra Tù Miễn Phí",
+  ChanceAdvanceStart: "Tiến đến ô Bắt Đầu",
+  ChanceTopEstate: "Đi đến Đặc Khu Đắt Giá",
+  ChanceMidAvenue: "Đi đến Đại Lộ Miền Trung",
+  ChanceEarlyAvenue: "Đi đến Khu Phố Đầu",
+  ChanceNearestUtility: "Đến Khu Tiện Ích Gần Nhất",
+  ChanceNearestStation: "Đến Nhà Ga Gần Nhất",
+  ChanceFirstStation: "Du Hành Đến Nhà Ga Đầu Tiên",
+  ChanceNextStation: "Đến Nhà Ga Kế Tiếp",
+  ChanceFreeEscape: "Ra Tù Miễn Phí",
+  ChanceBackThree: "Lùi Lại 3 Ô",
+  ChanceGoToJail: "Vào Tù Ngay Lập Tức",
+  ChancePropertyRepair: "Sửa Chữa Toàn Bộ Nhà Cửa",
+  ChanceSpeedFine: "Phạt Chạy Quá Tốc Độ",
+  ChanceBankDividend: "Ngân Hàng Chia Cổ Tức",
+  ChanceChairman: "Đắc Cử Chủ Tịch Hội Đồng",
+  ChanceLoanMatures: "Khoản Vay Xây Dựng Đáo Hạn",
+  FortuneAdvanceStart: "Tiến đến ô Bắt Đầu",
+  FortuneBankInterest: "Lỗi Ngân Hàng Có Lợi Cho Bạn",
+  FortuneDoctorFee: "Phí Khám Bác Sĩ",
+  FortuneStockSale: "Bán Cổ Phiếu Có Lãi",
+  FortuneFreeEscape: "Ra Tù Miễn Phí",
+  FortuneGoToJail: "Vào Tù Ngay Lập Tức",
+  FortuneHolidayFund: "Quỹ Nghỉ Lễ Đáo Hạn",
+  FortuneTaxRefund: "Hoàn Thuế Thu Nhập",
+  FortuneBirthday: "Chúc Mừng Sinh Nhật",
+  FortuneLifeInsurance: "Bảo Hiểm Nhân Thọ Đáo Hạn",
+  FortuneHospitalFee: "Thanh Toán Viện Phí",
+  FortuneSchoolFee: "Đóng Học Phí",
+  FortuneConsultFee: "Nhận Phí Tư Vấn",
+  FortuneStreetRepair: "Đóng Phí Sửa Chữa Đường Phố",
+  FortuneBeautyPrize: "Giải Nhì Cuộc Thi Sắc Đẹp",
+  FortuneInheritance: "Nhận Tiền Thừa Kế",
+};
+export function cardName(card: ChanceCard): string {
+  return t(
+    CARD_NAMES[card],
+    ENGLISH_CARD_NAMES[card],
+    VIETNAMESE_CARD_NAMES[card],
+  );
+}
+
+/** Extra rules for reference browsing, without exposing the private deck order. */
+export function describeChanceCardDetails(
+  card: ChanceCard,
+  config: GameConfig,
+): readonly string[] {
+  const rules = ruleEconomy(economyRule(config));
+  const sale = config.sellBackPercent ?? rules.sellBackPercent;
+  const shielded = t(
+    "Un bouclier sur la propriété choisie bloque l’attaque et se brise.",
+    "A shield on the chosen property blocks the attack and breaks.",
+  );
+  const noTarget = t(
+    "Sans cible éligible, la carte est défaussée sans effet.",
+    "If there is no eligible target, the card is discarded without effect.",
+  );
+  const gifts =
+    config.giftCanBankrupt === false
+      ? t(
+          "Dans cette salle, chaque cadeau est limité au cash disponible du joueur qui paie : il ne provoque ni vente ni faillite.",
+          "In this room, each gift is capped at the payer’s available cash: it cannot force a sale or bankruptcy.",
+        )
+      : t(
+          "Dans cette salle, ce paiement peut obliger le joueur à vendre des propriétés ou entraîner sa faillite.",
+          "In this room, this payment can force the payer to sell properties or go bankrupt.",
+        );
+  switch (card) {
+    case "Grand Tour":
+      return [
+        t(
+          "Le trajet suit le plateau dans le sens du jeu et compte un tour complet. Il ne donne pas de lancer supplémentaire sur un double.",
+          "Move clockwise and complete a lap. This move does not grant another roll for doubles.",
+        ),
+      ];
+    case "Stranded":
+      return [
+        t(
+          `Ce transfert termine votre tour, sans salaire ni tour complet. La traversée coûte ${money(rules.islandReleaseFee)} ; vous êtes aussi libéré après ${rules.islandMaxFailedEscapes} tentatives de double ratées.${config.escapeCard === true ? " Une carte d’évasion permet aussi de repartir sans payer." : ""}`,
+          `This transfer ends your turn, without salary or lap credit. The fare is ${money(rules.islandReleaseFee)}; you are also released after ${rules.islandMaxFailedEscapes} failed doubles attempts.${config.escapeCard === true ? " An escape card also lets you leave without paying." : ""}`,
+        ),
+      ];
+    case "Jet Set":
+      return [
+        t(
+          `Le trajet suit le sens du jeu : franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Au prochain tour, un vol coûte ${money(ECONOMY.worldTourFee)} ; vous pouvez aussi lancer les dés normalement.`,
+          `Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. On your next turn, a flight costs ${money(ECONOMY.worldTourFee)}; you may also roll normally.`,
+        ),
+        rules.travelToFreeProperties
+          ? worldTourRule(config) === "free-and-own"
+            ? t(
+                "Le vol vise une propriété libre ou l’une des vôtres.",
+                "Fly to an unowned property or one of your own.",
+              )
+            : t(
+                "Le vol vise une propriété libre. S’il n’en reste aucune, choisissez une de vos propriétés.",
+                "Fly to an unowned property. If none remain, choose one of your own properties.",
+              )
+          : t(
+              "Le vol peut viser toute autre case du plateau.",
+              "Fly to any other space on the board.",
+            ),
+      ];
+    case "Stadium Call":
+      return [
+        t(
+          `Le trajet suit le sens du jeu ; franchir le départ rapporte ${money(config.startSalary)} et compte un tour.`,
+          `Move clockwise; passing Start pays ${money(config.startSalary)} and counts a lap.`,
+        ),
+        rules.championshipPersists
+          ? t(
+              "Vous pouvez refuser d’organiser le championnat. Son multiplicateur continue d’augmenter lorsqu’il change de ville et reste attaché à sa case si elle change de propriétaire.",
+              "You may decline to host. Its multiplier keeps increasing when it moves to another city and stays on its space if ownership changes.",
+            )
+          : t(
+              `Organisez gratuitement le championnat si vous avez une ville éligible. Le déplacer remet le multiplicateur à ×${CHANCE_AMOUNTS.initialHostMultiplier} ; un changement de propriétaire l’annule.`,
+              `Host for free if you have an eligible city. Moving it resets the multiplier to ×${CHANCE_AMOUNTS.initialHostMultiplier}; an ownership change clears it.`,
+            ),
+        t(
+          "Sans ville éligible, vous rejoignez tout de même le championnat, mais ne pouvez pas l’organiser.",
+          "If you have no eligible city, you still move to the Championship but cannot host it.",
+        ),
+      ];
+    case "Windfall":
+      return [
+        t(
+          "Le versement est immédiat. Cette carte ne se conserve pas.",
+          "The payment is immediate. You do not keep this card.",
+        ),
+      ];
+    case "Parking Fine":
+      return [
+        t(
+          "Si votre cash ne suffit pas, vendez des propriétés pour régler la dette. Une dette impossible à couvrir entraîne la faillite.",
+          "If you lack cash, sell properties to cover the debt. A debt you cannot cover causes bankruptcy.",
+        ),
+      ];
+    case "Birthday":
+      return [gifts];
+    case "Audit":
+      return chanceRule(config) === "reworked"
+        ? [
+            t(
+              `Le trajet suit le sens du jeu : franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Le centre des impôts prélève ensuite ${ECONOMY.taxPercent} % de la valeur de vos propriétés.`,
+              `Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. The Tax office then charges ${ECONOMY.taxPercent}% of your properties’ value.`,
+            ),
+          ]
+        : [
+            t(
+              "Le montant est arrondi à l’unité supérieure. Un cash nul ou négatif ne produit aucun paiement.",
+              "The amount is rounded up to a whole unit. Zero or negative cash produces no charge.",
+            ),
+          ];
+    case "Guardian Angel":
+    case "Coupon":
+      return [
+        t(
+          "Vous choisissez de la jouer lorsqu’un loyer est dû. Une seule carte peut être utilisée par paiement ; elle est ensuite défaussée. Vous ne pouvez garder qu’un exemplaire de chaque protection.",
+          "Choose whether to play it when rent is due. Use at most one card per payment, then discard it. You may hold only one of each protection.",
+        ),
+        ...(card === "Coupon"
+          ? [
+              t(
+                "Le loyer réduit est arrondi à l’unité supérieure.",
+                "The reduced rent is rounded up to a whole unit.",
+              ),
+            ]
+          : []),
+      ];
+    case "Earthquake":
+      return [
+        t(
+          "Choisissez une ville adverse construite, hôtels compris. Les terrains nus et les plages sont exclus. Le niveau retiré n’est pas remboursé.",
+          "Choose an opponent’s built city, including Hotels. Bare land and beaches are excluded. The removed level is not refunded.",
+        ),
+        shielded,
+        noTarget,
+      ];
+    case "Forced Sale":
+      return [
+        t(
+          `Choisissez une propriété adverse, plages comprises. Son propriétaire la revend à la banque pour ${sale} % de sa valeur. Un hôtel perd seulement son dernier niveau, remboursé de la même façon.`,
+          `Choose an opponent’s property, beaches included. Its owner sells it to the bank for ${sale}% of its value. A Hotel only loses its top level, refunded the same way.`,
+        ),
+        shielded,
+        noTarget,
+      ];
+    case "Shield":
+      return [
+        t(
+          "Choisissez une de vos propriétés. La prochaine attaque visée sur elle (tremblement de terre, coupure de courant, vente forcée, échange de terrain) est bloquée et brise le bouclier. Les rachats ne sont pas bloqués, et un nouveau propriétaire perd le bouclier.",
+          "Choose one of your properties. The next attack aimed at it (earthquake, power cut, forced sale, land swap) is blocked and breaks the shield. Buyouts are not blocked, and a new owner loses the shield.",
+        ),
+        noTarget,
+      ];
+    case "Patron":
+      return [
+        t(
+          "Choisissez une de vos villes, avec les mêmes limites que Coup de pouce. L’adversaire qui a le plus de cash paie ce niveau à la banque ; en cas d’égalité, le premier dans l’ordre des tours.",
+          "Choose one of your cities, with the same limits as Contractor. The opponent with the most cash pays the bank for that level; if tied, the first in turn order.",
+        ),
+        gifts,
+        noTarget,
+      ];
+    case "Fan Trip":
+      return [
+        t(
+          `Le trajet suit le sens du jeu ; franchir le départ rapporte ${money(config.startSalary)}. Payez le loyer de la ville hôte si elle ne vous appartient pas. Sans championnat organisé, la carte n’a aucun effet. Cette carte est rare.`,
+          `Move clockwise; passing Start pays ${money(config.startSalary)}. Pay the host city’s rent unless you own it. With no championship hosted, the card has no effect. This card is rare.`,
+        ),
+      ];
+    case "Gift":
+      return [
+        t(
+          "Choisissez une de vos villes, hors hôtels et plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.",
+          "Choose one of your cities, except Hotels and beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.",
+        ),
+        noTarget,
+      ];
+    case "Roll Again":
+      return [
+        t(
+          "Vous relancez les dés après cette carte. Si un double vous donne déjà un lancer, il n’y en a pas un deuxième.",
+          "You roll the dice again after this card. If doubles already give you a roll, you do not get a second one.",
+        ),
+      ];
+    case "Land Swap":
+      return [
+        t(
+          "Votre ville est choisie automatiquement selon le prix du terrain, sans ses bâtiments. Vous pouvez refuser l’échange. Les deux villes conservent leurs bâtiments ; les plages sont exclues.",
+          "Your city is selected automatically by land price, excluding buildings. You may decline the swap. Both cities keep their buildings; beaches are excluded.",
+        ),
+        shielded,
+        noTarget,
+      ];
+    case "Detour":
+      return [
+        ...(chanceRule(config) === "reworked"
+          ? [
+              t(
+                "Un dé décide du nombre de cases, de 1 à 6.",
+                "A die decides how many spaces, from 1 to 6.",
+              ),
+            ]
+          : []),
+        t(
+          "Même si vous traversez le départ à reculons, vous ne recevez pas de salaire et ne comptez pas de tour complet. Ce déplacement ne donne pas de lancer supplémentaire sur un double.",
+          "Crossing Start backwards pays no salary and does not count a lap. This move does not grant another roll for doubles.",
+        ),
+      ];
+    case "Tailwind":
+      return [
+        t(
+          `Un dé décide du nombre de cases, de 1 à 6. Franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Ce déplacement ne donne pas de lancer supplémentaire sur un double.`,
+          `A die decides how many spaces, from 1 to 6. Passing Start pays ${money(config.startSalary)} and counts a lap. This move does not grant another roll for doubles.`,
+        ),
+      ];
+    case "Power Cut":
+      return [
+        t(
+          `Choisissez une ville adverse, hôtels compris. Elle ne rapporte aucun loyer tant que son propriétaire n’a pas franchi le départ ${CHANCE_AMOUNTS.powerCutLaps} fois. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
+          `Choose an opponent’s city, Hotels included. It earns no rent until its owner has passed Start ${CHANCE_AMOUNTS.powerCutLaps} times. A new owner restores the power; beaches are excluded.`,
+        ),
+        shielded,
+        noTarget,
+      ];
+    case "Contractor":
+      return [
+        config.hotelsDirectly === true
+          ? t(
+              "Le réglage hôtels directs autorise cette carte à construire jusqu’à l’hôtel, même avant votre premier tour complet.",
+              "The direct Hotels setting lets this card build up to a Hotel, even before your first completed lap.",
+            )
+          : t(
+              `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Après un tour complet, cette carte peut offrir l’hôtel sans attendre un retour sur la ville.`,
+              `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After a lap, this card can grant a Hotel without waiting to revisit the city.`,
+            ),
+        t(
+          "Les plages, les hôtels et les monuments ne sont pas des cibles éligibles.",
+          "Beaches, Hotels and Landmarks are not eligible targets.",
+        ),
+        noTarget,
+      ];
+    case "Rescue Boat":
+      return [
+        t(
+          "Les pions restent sur place. Sans joueur bloqué sur l’île, la carte n’a aucun effet.",
+          "Pawns stay in place. If nobody is on the Island, the card has no effect.",
+        ),
+      ];
+    case "Escape":
+    case "ChanceFreeEscape":
+    case "FortuneFreeEscape":
+      return [
+        t(
+          "Gardez cette carte jusqu’au début d’un de vos tours sur l’île. Elle vous libère sans payer ; lancez ensuite les dés normalement. Elle est défaussée après usage. Vous ne pouvez en garder qu’un exemplaire.",
+          "Keep this card until the start of one of your turns on the Island. Leave without paying, then roll normally. Discard it after use. You may hold only one escape card.",
+          "Giữ thẻ này đến đầu lượt khi bạn đang bị giam trên Đảo Hoang để ra tù miễn phí, rồi tung xúc xắc đi bình thường. Dùng xong thẻ trả về cuối xấp bài.",
+        ),
+      ];
+    case "Charity":
+      return [
+        t(
+          "En cas d’égalité, le premier adversaire dans l’ordre des tours reçoit le cadeau.",
+          "If cash balances are tied, the first opponent in turn order receives the gift.",
+        ),
+        gifts,
+      ];
+    case "ChanceAdvanceStart":
+    case "FortuneAdvanceStart":
+      return [
+        t(
+          `Vous rejoignez immédiatement la case Départ dans le sens du jeu et touchez ${money(200_000)}.`,
+          `Move clockwise directly to Start and collect ${money(200_000)}.`,
+          `Di chuyển theo chiều kim đồng hồ về thẳng ô Bắt Đầu và nhận ngay ${money(200_000)}.`,
+        ),
+      ];
+    case "ChanceTopEstate":
+      return [
+        t(
+          "Déplacement direct vers la propriété la plus prestigieuse du plateau, sans salaire de passage au Départ.",
+          "Move straight to the highest-value estate on the board without collecting Start salary.",
+          "Đi thẳng tới địa danh đắt giá nhất bàn cờ; không nhận lương qua ô Bắt Đầu.",
+        ),
+      ];
+    case "ChanceMidAvenue":
+    case "ChanceEarlyAvenue":
+    case "ChanceFirstStation":
+      return [
+        t(
+          `Le trajet suit le sens du jeu : si vous passez par le Départ, vous touchez ${money(200_000)} et comptez un tour complet.`,
+          `Move clockwise: passing Start collects ${money(200_000)} and counts a completed lap.`,
+          `Di chuyển theo chiều kim đồng hồ: nếu đi qua ô Bắt Đầu bạn nhận thêm ${money(200_000)} và được tính 1 vòng.`,
+        ),
+      ];
+    case "ChanceNearestStation":
+    case "ChanceNextStation":
+      return [
+        t(
+          "Avancez jusqu’à la prochaine gare / station balnéaire dans le sens du jeu. Si elle est libre, vous pouvez l’acheter ; si elle appartient à un adversaire, payez le double du loyer.",
+          "Move clockwise to the next station / resort. If unowned, you may buy it; if owned by an opponent, pay twice the normal rent.",
+          "Tiến theo chiều kim đồng hồ tới trạm / khu nghỉ dưỡng gần nhất. Nếu chưa có chủ bạn có thể mua; nếu đã có chủ, trả gấp đôi tiền thuê.",
+        ),
+      ];
+    case "ChanceNearestUtility":
+      return [
+        t(
+          "Avancez jusqu’au prochain service / station dans le sens du jeu. S’il est libre, vous pouvez l’acheter ; s’il appartient à un adversaire, lancez deux dés et payez 10 k par point.",
+          "Move clockwise to the next utility / resort. If unowned, you may buy it; if owned by an opponent, roll two dice and pay 10 k times the total.",
+          "Tiến tới trạm / khu nghỉ dưỡng gần nhất. Nếu chưa có chủ bạn có thể mua; nếu đã có chủ, tung 2 xúc xắc và trả 10 k nhân tổng số điểm.",
+        ),
+      ];
+    case "ChanceBackThree":
+      return [
+        t(
+          "Reculez de 3 cases puis appliquez l’effet de la nouvelle case. Traverser le Départ à reculons ne rapporte aucun salaire.",
+          "Move back 3 spaces and resolve the new space. Crossing Start backwards pays no salary.",
+          "Lùi lại 3 ô và thực hiện luật của ô mới. Lùi qua ô Bắt Đầu không được nhận lương.",
+        ),
+      ];
+    case "ChanceGoToJail":
+    case "FortuneGoToJail":
+      return [
+        t(
+          `Vous partez directement en prison (Île) et terminez votre tour sans passer par le Départ. Libération contre ${money(rules.islandReleaseFee)}, un double ou une carte Ra Tù Miễn Phí.`,
+          `Go straight to Jail (Island) and end your turn without passing Start. Leave by paying ${money(rules.islandReleaseFee)}, rolling doubles, or using a Get Out of Jail Free card.`,
+          `Vào thẳng Đảo Hoang và kết thúc lượt ngay, không qua ô Bắt Đầu và không nhận 200 k. Rời đảo bằng cách trả ${money(rules.islandReleaseFee)}, tung đôi hoặc dùng thẻ Ra Tù Miễn Phí.`,
+        ),
+      ];
+    case "ChancePropertyRepair":
+      return [
+        t(
+          `Payez ${money(25_000)} par maison et ${money(100_000)} par hôtel que vous possédez. Si votre cash est insuffisant, vendez des propriétés.`,
+          `Pay ${money(25_000)} per house and ${money(100_000)} per hotel you own. If you lack cash, sell properties to settle the bill.`,
+          `Trả ${money(25_000)} cho mỗi ngôi nhà và ${money(100_000)} cho mỗi khách sạn đang sở hữu. Nếu thiếu tiền mặt, bạn phải bán tài sản để trả nợ.`,
+        ),
+      ];
+    case "FortuneStreetRepair":
+      return [
+        t(
+          `Payez ${money(40_000)} par maison et ${money(115_000)} par hôtel que vous possédez. Si votre cash est insuffisant, vendez des propriétés.`,
+          `Pay ${money(40_000)} per house and ${money(115_000)} per hotel you own. If you lack cash, sell properties to settle the bill.`,
+          `Đóng ${money(40_000)} cho mỗi ngôi nhà và ${money(115_000)} cho mỗi khách sạn đang sở hữu. Nếu thiếu tiền mặt, bạn phải bán tài sản để trả nợ.`,
+        ),
+      ];
+    case "ChanceSpeedFine":
+    case "FortuneDoctorFee":
+    case "FortuneHospitalFee":
+    case "FortuneSchoolFee":
+      return [
+        t(
+          "Paiement immédiat à la banque. Si votre cash est insuffisant, vous devrez vendre des propriétés.",
+          "Paid immediately to the bank. If you lack cash, you must sell properties to cover the debt.",
+          "Thanh toán trực tiếp cho ngân hàng. Nếu không đủ tiền mặt, bạn phải bán tài sản để trả nợ.",
+        ),
+      ];
+    case "ChanceBankDividend":
+    case "ChanceLoanMatures":
+    case "FortuneBankInterest":
+    case "FortuneStockSale":
+    case "FortuneHolidayFund":
+    case "FortuneTaxRefund":
+    case "FortuneLifeInsurance":
+    case "FortuneConsultFee":
+    case "FortuneBeautyPrize":
+    case "FortuneInheritance":
+      return [
+        t(
+          "Versement immédiat de la banque. La carte retourne ensuite dans la défausse.",
+          "Paid immediately by the bank. The card is then discarded.",
+          "Ngân hàng cộng tiền trực tiếp vào số dư của bạn ngay lập tức.",
+        ),
+      ];
+    case "ChanceChairman":
+      return [
+        t(
+          `Payez ${money(50_000)} à chaque autre joueur encore en lice. Ce paiement peut déclencher une vente forcée ou une faillite.`,
+          `Pay ${money(50_000)} to every other active player. This payment can force property sales or bankruptcy.`,
+          `Bạn phải trả ${money(50_000)} cho mỗi người chơi khác chưa phá sản. Nếu thiếu tiền mặt, bạn phải bán tài sản.`,
+        ),
+      ];
+    case "FortuneBirthday":
+      return [
+        t(
+          `Chaque autre joueur encore en lice vous verse ${money(10_000)}.`,
+          `Every other active player pays you ${money(10_000)}.`,
+          `Mỗi người chơi khác chưa phá sản sẽ mừng sinh nhật bạn ${money(10_000)}.`,
+        ),
+      ];
+  }
+}
+export type CardDraw = Extract<GameEvent, { type: "CardDrawn" }>;
+export type CardPresentation = {
+  title: string;
+  /** How to play: the full description beside the badge and notes. */
+  text: string;
+  badge: string;
+  /** In game: one short sentence under the card's drawing. */
+  short: string;
+  tone: "gain" | "cost" | "travel" | "keep";
+};
+
+/** Card copy reads the same amounts as the engine; it never applies an effect. */
+export function describeCard(
+  event: CardDraw,
+  state: PublicState,
+): CardPresentation {
+  const card = describeChanceCard(event.card, state.config, event.roll);
+  if (
+    (event.card === "Guardian Angel" ||
+      event.card === "Coupon" ||
+      isEscapeCard(event.card)) &&
+    !event.kept
+  ) {
+    return {
+      ...card,
+      badge: t(
+        "Déjà dans votre main",
+        "Already in your hand",
+        "Đã có trên tay",
+      ),
+      short: t(
+        "Déjà dans votre main.",
+        "Already in your hand.",
+        "Bạn đã có thẻ này trên tay.",
+      ),
+      text:
+        event.card === "Guardian Angel"
+          ? t(
+              "Vous possédez déjà cette protection. Ce doublon ne rejoint pas votre main.",
+              "You already have this protection. The duplicate is not added to your hand.",
+              "Bạn đã có thẻ bảo vệ này. Thẻ trùng lặp sẽ được trả về xấp bài.",
+            )
+          : event.card === "Coupon"
+            ? t(
+                "Vous possédez déjà ce bon. Ce doublon ne rejoint pas votre main.",
+                "You already have this coupon. The duplicate is not added to your hand.",
+                "Bạn đã có phiếu giảm giá này. Thẻ trùng lặp sẽ được trả về xấp bài.",
+              )
+            : t(
+                "Vous possédez déjà une carte d’évasion. Ce doublon ne rejoint pas votre main.",
+                "You already have an escape card. The duplicate is not added to your hand.",
+                "Bạn đã giữ sẵn một thẻ Ra Tù Miễn Phí. Thẻ trùng lặp được trả về xấp bài.",
+              ),
+    };
+  }
+  return card;
+}
+
+/** The catalogue and drawn cards share the room's frozen rules and amounts. */
+export function describeChanceCard(
+  card: ChanceCard,
+  config: GameConfig,
+  /** The die a drawn Detour or Tailwind rolled; absent in the catalogue. */
+  roll?: number,
+): CardPresentation {
+  const base = { title: cardName(card), tone: "gain" as const };
+  const steps = roll === undefined ? "1-6" : `${roll}`;
+  const rules = ruleEconomy(economyRule(config));
+  // Landmarks guard prototype rooms; Hotels guard reference rooms from transfers.
+  const reference = rules.topLevel === 4;
+  switch (card) {
+    case "Grand Tour":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Retour au départ", "Back to Start"),
+        short: t(
+          "Allez au Départ et touchez votre salaire.",
+          "Go to Start and collect your salary.",
+        ),
+        text: t(
+          `Rejoignez le Départ. Vous vous y arrêtez, donc le salaire versé est de ${money(arrivalSalary(config))}.`,
+          `Move to Start. You land on it, so the salary paid is ${money(arrivalSalary(config))}.`,
+        ),
+      };
+    case "Stranded":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Escale sur l’île", "Go to the Island"),
+        short: t("Allez sur l’île.", "Go to the Island."),
+        text: t(
+          `Rejoignez l’Île paisible. Repartez avec un double, en payant la traversée${config.escapeCard === true ? ", avec une carte d’évasion" : ""} ou grâce au bateau de secours.`,
+          `Move to the Island. Leave by rolling doubles, paying the fare${config.escapeCard === true ? ", using an escape card" : ""} or when the rescue boat calls.`,
+        ),
+      };
+    case "Jet Set":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Tour du monde", "World tour"),
+        short: t("Allez au Tour du monde.", "Go to World tour."),
+        text: t(
+          "Rejoignez le Tour du monde. À votre prochain tour, choisissez une destination.",
+          "Move to World tour. On your next turn, choose a destination.",
+        ),
+      };
+    case "Stadium Call":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Direction le championnat", "Go to the Championship"),
+        short: t("Allez au Championnat.", "Go to the Championship."),
+        text: reference
+          ? t(
+              `Rejoignez le Championnat. Organisez-le dans une de vos villes : ${money(rules.championshipFee)} pour le déplacer, gratuit pour le renouveler. Chaque édition ajoute ×1 au loyer, jusqu’à ×${rules.maxHostMultiplier}.`,
+              `Move to the Championship. Host it in one of your cities: ${money(rules.championshipFee)} to move it, free to renew it. Each edition adds ×1 to the rent, up to ×${rules.maxHostMultiplier}.`,
+            )
+          : t(
+              `Rejoignez le Championnat. Une ville éligible, hors monuments, peut l’accueillir : son loyer sera multiplié jusqu’à ×${rules.maxHostMultiplier}.`,
+              `Move to the Championship. An eligible city without a landmark can host it, multiplying its rent up to ×${rules.maxHostMultiplier}.`,
+            ),
+      };
+    case "Windfall":
+      return {
+        ...base,
+        badge: `+ ${money(CHANCE_AMOUNTS.windfall)}`,
+        short: t(
+          `Recevez ${money(CHANCE_AMOUNTS.windfall)} de la banque.`,
+          `Collect ${money(CHANCE_AMOUNTS.windfall)} from the bank.`,
+        ),
+        text: t(
+          "La banque vous verse cette somme.",
+          "Collect this amount from the bank.",
+        ),
+      };
+    case "Parking Fine":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(CHANCE_AMOUNTS.fine)}`,
+        short: t(
+          `Payez ${money(CHANCE_AMOUNTS.fine)}.`,
+          `Pay ${money(CHANCE_AMOUNTS.fine)}.`,
+        ),
+        text: t(
+          "Réglez cette amende de stationnement à la banque.",
+          "Pay this parking fine to the bank.",
+        ),
+      };
+    case "Birthday":
+      return {
+        ...base,
+        badge: t(
+          `${money(CHANCE_AMOUNTS.birthday)} par adversaire`,
+          `${money(CHANCE_AMOUNTS.birthday)} from each opponent`,
+        ),
+        short: t(
+          `Recevez ${money(CHANCE_AMOUNTS.birthday)} de chaque adversaire.`,
+          `Collect ${money(CHANCE_AMOUNTS.birthday)} from each opponent.`,
+        ),
+        text: t(
+          "Chaque adversaire encore en jeu vous offre cette somme, selon les règles de cadeaux de la salle.",
+          "Each opponent still in the game gives you this amount, subject to the room’s gift rules.",
+        ),
+      };
+    case "Audit":
+      if (chanceRule(config) === "reworked")
+        return {
+          ...base,
+          tone: "cost",
+          badge: t("Direction les impôts", "Go to the Tax office"),
+          short: t("Allez au centre des impôts.", "Go to the Tax office."),
+          text: t(
+            "Rejoignez le centre des impôts et payez-y l’impôt sur vos propriétés.",
+            "Move to the Tax office and pay the tax on your properties there.",
+          ),
+        };
+      return {
+        ...base,
+        tone: "cost",
+        short: t(
+          `Payez ${CHANCE_AMOUNTS.auditPercent} % de votre cash.`,
+          `Pay ${CHANCE_AMOUNTS.auditPercent}% of your cash.`,
+        ),
+        badge: t(
+          `${CHANCE_AMOUNTS.auditPercent} % de votre cash`,
+          `${CHANCE_AMOUNTS.auditPercent}% of your cash`,
+        ),
+        text: t(
+          "Payez à la banque cette part de votre trésorerie positive.",
+          "Pay this share of your positive cash balance to the bank.",
+        ),
+      };
+    case "Guardian Angel":
+      return {
+        ...base,
+        tone: "keep",
+        badge: t("Gardez cette carte", "Keep this card"),
+        short: t("Gardez-la : un loyer offert.", "Keep it: skip one rent."),
+        text: t(
+          "Au prochain loyer, vous pourrez jouer cette carte pour ne rien payer.",
+          "Play this card when rent is due to pay nothing.",
+        ),
+      };
+    case "Coupon":
+      return {
+        ...base,
+        tone: "keep",
+        badge: t("Loyer réduit de moitié", "Half-price rent"),
+        short: t(
+          "Gardez-le : un loyer à moitié prix.",
+          "Keep it: pay half of one rent.",
+        ),
+        text: t(
+          "Gardez ce bon : vous pourrez l’utiliser pour diviser un futur loyer par deux.",
+          "Keep this coupon to halve a future rent payment.",
+        ),
+      };
+    case "Earthquake":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Un bâtiment en moins", "Remove one building level"),
+        short: t(
+          "Détruisez un bâtiment adverse.",
+          "Knock down an opponent’s building.",
+        ),
+        text: reference
+          ? t(
+              "Choisissez une ville adverse construite pour lui retirer un niveau, hôtels compris.",
+              "Choose an opponent’s built city to remove one building level, Hotels included.",
+            )
+          : t(
+              "Si une ville adverse est éligible, choisissez-la pour retirer un niveau de construction. Les monuments sont protégés.",
+              "Choose an eligible opponent’s city to remove one building level. Landmarks are protected.",
+            ),
+      };
+    case "Land Swap":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Échange de propriétés", "Swap properties"),
+        short: t(
+          "Échangez une ville avec un adversaire.",
+          "Swap a city with an opponent.",
+        ),
+        text: reference
+          ? t(
+              "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors hôtels.",
+              "Swap your cheapest eligible city for an opponent’s city of equal or lower land price. Hotels are excluded.",
+            )
+          : t(
+              "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors monuments.",
+              "Swap your cheapest eligible city for an opponent’s city of equal or lower land price. Landmarks are excluded.",
+            ),
+      };
+    case "Detour": {
+      const back =
+        chanceRule(config) === "reworked"
+          ? steps
+          : `${CHANCE_AMOUNTS.detourSteps}`;
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Reculez de ${back} cases`, `Move back ${back} spaces`),
+        short: t(`Reculez de ${back} cases.`, `Move back ${back} spaces.`),
+        text: t(
+          "Reculez, puis appliquez l’effet de votre nouvelle case.",
+          "Move back, then resolve the space you land on.",
+        ),
+      };
+    }
+    case "Tailwind":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Avancez de ${steps} cases`, `Move forward ${steps} spaces`),
+        short: t(`Avancez de ${steps} cases.`, `Move forward ${steps} spaces.`),
+        text: t(
+          "Avancez, puis appliquez l’effet de votre nouvelle case.",
+          "Move forward, then resolve the space you land on.",
+        ),
+      };
+    case "Forced Sale":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Vente forcée adverse", "Force an opponent to sell"),
+        short: t(
+          "Forcez un adversaire à vendre une propriété.",
+          "Force an opponent to sell a property.",
+        ),
+        text: t(
+          "Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé. Un hôtel perd seulement un niveau.",
+          "Choose an opponent’s property: it returns to the bank and its owner is refunded. A Hotel only loses one level.",
+        ),
+      };
+    case "Shield":
+      return {
+        ...base,
+        tone: "keep",
+        badge: t("Protège une propriété", "Protect a property"),
+        short: t(
+          "Protégez une de vos propriétés.",
+          "Protect one of your properties.",
+        ),
+        text: t(
+          "Un bouclier flotte sur la propriété choisie et bloque la prochaine attaque.",
+          "A shield floats over the chosen property and blocks the next attack.",
+        ),
+      };
+    case "Patron":
+      return {
+        ...base,
+        badge: t(
+          "Un niveau payé par le plus riche",
+          "A level paid by the richest",
+        ),
+        short: t(
+          "Le plus riche paie un niveau de votre ville.",
+          "The richest opponent pays for a level in your city.",
+        ),
+        text: t(
+          "Choisissez une de vos villes : elle gagne un niveau, payé à la banque par l’adversaire le plus riche.",
+          "Choose one of your cities: it gains a level, paid to the bank by the richest opponent.",
+        ),
+      };
+    case "Fan Trip":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Direction la ville hôte", "Go to the host city"),
+        short: t(
+          "Allez dans la ville du championnat.",
+          "Go to the championship’s host city.",
+        ),
+        text: t(
+          "Rejoignez la ville qui organise le championnat et payez-y le loyer.",
+          "Move to the city hosting the championship and pay its rent there.",
+        ),
+      };
+    case "Gift":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Offrez une ville", "Give away a city"),
+        short: t(
+          "Offrez une ville à l’adversaire le plus pauvre.",
+          "Give a city to the poorest opponent.",
+        ),
+        text: t(
+          "Choisissez une de vos villes : elle revient, avec ses bâtiments, à l’adversaire qui a le moins de cash.",
+          "Choose one of your cities: it goes, with its buildings, to the opponent with the least cash.",
+        ),
+      };
+    case "Roll Again":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Un lancer de plus", "One more roll"),
+        short: t("Relancez les dés.", "Roll the dice again."),
+        text: t(
+          "Après cette carte, vous relancez les dés.",
+          "After this card, you roll the dice again.",
+        ),
+      };
+    case "Power Cut":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t(
+          `Aucun loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours`,
+          `No rent for ${CHANCE_AMOUNTS.powerCutLaps} laps`,
+        ),
+        short: t(
+          "Coupez le courant d’une ville adverse.",
+          "Cut the power of an opponent’s city.",
+        ),
+        text: t(
+          `Choisissez une ville adverse : elle ne rapporte plus de loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours de son propriétaire.`,
+          `Choose an opponent’s city: it earns no rent for its owner’s next ${CHANCE_AMOUNTS.powerCutLaps} laps.`,
+        ),
+      };
+    case "Contractor":
+      return {
+        ...base,
+        badge: t("Une construction offerte", "One free building level"),
+        short: t(
+          "Construisez gratuitement dans une de vos villes.",
+          "Build for free in one of your cities.",
+        ),
+        text: t(
+          "Si une de vos villes est éligible, choisissez-la pour recevoir un niveau de construction gratuit.",
+          "Choose one of your eligible cities to add one building level for free.",
+        ),
+      };
+    case "Rescue Boat":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Tout le monde embarque", "Everyone boards"),
+        short: t("Tout le monde quitte l’île.", "Everyone leaves the Island."),
+        text: t(
+          "Un bateau de secours accoste sur l’Île paisible : tous les joueurs qui y sont bloqués rentrent. Ils repartent à leur tour.",
+          "A rescue boat calls at the Island: everyone stuck there leaves. They move again on their next turn.",
+        ),
+      };
+    case "Escape":
+      return {
+        ...base,
+        tone: "keep",
+        badge: t("Gardez cette carte", "Keep this card"),
+        short: t(
+          "Gardez-la : quittez l’île sans payer.",
+          "Keep it: leave the Island for free.",
+        ),
+        text: t(
+          "Au début d’un de vos tours sur l’île, utilisez cette carte pour repartir sans payer. Lancez ensuite les dés normalement.",
+          "At the start of one of your turns on the Island, use this card to leave without paying. Then roll normally.",
+        ),
+      };
+    case "Charity":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(CHANCE_AMOUNTS.charity)}`,
+        short: t(
+          `Donnez ${money(CHANCE_AMOUNTS.charity)} à l’adversaire le plus pauvre.`,
+          `Give ${money(CHANCE_AMOUNTS.charity)} to the poorest opponent.`,
+        ),
+        text: t(
+          "Vous offrez cette somme à l’adversaire encore en jeu qui possède le moins de cash, selon les règles de cadeaux de la salle.",
+          "Give this amount to the opponent still in the game with the least cash, subject to the room’s gift rules.",
+        ),
+      };
+    case "ChanceAdvanceStart":
+    case "FortuneAdvanceStart":
+      return {
+        ...base,
+        tone: "travel",
+        badge: `+ ${money(200_000)}`,
+        short: t(
+          `Allez au Départ et recevez ${money(200_000)}.`,
+          `Advance to Start and collect ${money(200_000)}.`,
+          `Tiến thẳng đến ô Bắt Đầu và nhận ${money(200_000)}.`,
+        ),
+        text: t(
+          `Avancez directement jusqu’à la case Départ (GO) et recevez ${money(200_000)}.`,
+          `Advance straight to Start (GO) and collect ${money(200_000)}.`,
+          `Tiến thẳng đến ô Bắt Đầu (GO) và nhận ngay ${money(200_000)}.`,
+        ),
+      };
+    case "ChanceTopEstate": {
+      const cities = getBoard(config).filter(isCityTile);
+      const top = cities[cities.length - 1];
+      const place = top
+        ? tileName(top.index, config)
+        : t(
+            "le quartier le plus cher",
+            "the top estate",
+            "đặc khu đắt giá nhất",
+          );
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Vers ${place}`, `Go to ${place}`, `Đi tới ${place}`),
+        short: t(
+          `Rendez-vous directement à ${place}.`,
+          `Advance directly to ${place}.`,
+          `Đi thẳng đến ${place}.`,
+        ),
+        text: t(
+          `Avancez jusqu’à ${place} (la propriété la plus prestigieuse du plateau).`,
+          `Advance directly to ${place}, the highest-value city on the board.`,
+          `Đi thẳng tới ${place} (địa danh đắt giá nhất trên bàn cờ).`,
+        ),
+      };
+    }
+    case "ChanceMidAvenue": {
+      const target = getBoard(config).find(
+        (tile) => isCityTile(tile) && tile.country === "F" && tile.city === 1,
+      );
+      const place = target
+        ? tileName(target.index, config)
+        : t("l’avenue centrale", "Central Avenue", "Đại lộ miền Trung");
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Vers ${place}`, `Go to ${place}`, `Đi tới ${place}`),
+        short: t(
+          `Allez à ${place} (+${money(200_000)} si vous passez le Départ).`,
+          `Advance to ${place} (+${money(200_000)} if you pass Start).`,
+          `Tiến tới ${place} (nhận ${money(200_000)} nếu qua ô Bắt Đầu).`,
+        ),
+        text: t(
+          `Avancez jusqu’à ${place}. Si vous passez par le Départ, recevez ${money(200_000)}.`,
+          `Advance to ${place}. If you pass Start, collect ${money(200_000)}.`,
+          `Tiến theo chiều kim đồng hồ tới ${place}. Nếu đi qua ô Bắt Đầu, bạn nhận ${money(200_000)}.`,
+        ),
+      };
+    }
+    case "ChanceEarlyAvenue": {
+      const target = getBoard(config).find(
+        (tile) => isCityTile(tile) && tile.country === "C" && tile.city === 1,
+      );
+      const place = target
+        ? tileName(target.index, config)
+        : t("la rue voisine", "Early Avenue", "Khu phố đầu");
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Vers ${place}`, `Go to ${place}`, `Đi tới ${place}`),
+        short: t(
+          `Allez à ${place} (+${money(200_000)} si vous passez le Départ).`,
+          `Advance to ${place} (+${money(200_000)} if you pass Start).`,
+          `Tiến tới ${place} (nhận ${money(200_000)} nếu qua ô Bắt Đầu).`,
+        ),
+        text: t(
+          `Avancez jusqu’à ${place}. Si vous passez par le Départ, recevez ${money(200_000)}.`,
+          `Advance to ${place}. If you pass Start, collect ${money(200_000)}.`,
+          `Tiến theo chiều kim đồng hồ tới ${place}. Nếu đi qua ô Bắt Đầu, bạn nhận ${money(200_000)}.`,
+        ),
+      };
+    }
+    case "ChanceFirstStation": {
+      const target = getBoard(config).find(
+        (tile) => isResortTile(tile) && tile.resort === 1,
+      );
+      const place = target
+        ? tileName(target.index, config)
+        : t("la première gare", "First Station", "Nhà ga đầu tiên");
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(`Vers ${place}`, `Go to ${place}`, `Đi tới ${place}`),
+        short: t(
+          `Voyagez jusqu’à ${place} (+${money(200_000)} au Départ).`,
+          `Take a trip to ${place} (+${money(200_000)} if passing Start).`,
+          `Du hành tới ${place} (nhận ${money(200_000)} nếu qua Bắt Đầu).`,
+        ),
+        text: t(
+          `Rendez-vous à ${place}. Si vous passez par la case Départ, recevez ${money(200_000)}.`,
+          `Take a trip to ${place}. If you pass Start, collect ${money(200_000)}.`,
+          `Di chuyển tới ${place}. Nếu đi qua ô Bắt Đầu, bạn nhận ${money(200_000)}.`,
+        ),
+      };
+    }
+    case "ChanceNearestStation":
+    case "ChanceNextStation":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t(
+          "Gare la plus proche (×2)",
+          "Nearest station (×2)",
+          "Nhà ga gần nhất (×2)",
+        ),
+        short: t(
+          "Avancez à la prochaine gare ; loyer doublé si occupée.",
+          "Advance to the next station; pay double rent if owned.",
+          "Tiến tới trạm/nhà ga gần nhất; trả gấp đôi tiền thuê nếu đã có chủ.",
+        ),
+        text: t(
+          "Avancez jusqu’à la gare / station la plus proche. Si elle appartient déjà à un joueur, payez le double du loyer normal.",
+          "Advance to the nearest station / resort. If unowned, you may buy it; if owned, pay twice the normal rent.",
+          "Tiến theo chiều kim đồng hồ tới nhà ga / khu nghỉ dưỡng gần nhất. Nếu chưa có chủ bạn có thể mua; nếu đã có chủ, trả gấp đôi tiền thuê.",
+        ),
+      };
+    case "ChanceNearestUtility": {
+      const rollCharge =
+        roll !== undefined
+          ? t(
+              `Dés : ${roll} (${money(roll * 10_000)})`,
+              `Roll: ${roll} (${money(roll * 10_000)})`,
+              `Xúc xắc: ${roll} (${money(roll * 10_000)})`,
+            )
+          : t("10 k × 2 dés", "10 k × 2 dice", "10 k × 2 xúc xắc");
+      return {
+        ...base,
+        tone: "travel",
+        badge: rollCharge,
+        short: t(
+          "Avancez au prochain service ; payez 10 k × 2 dés s’il a un propriétaire.",
+          "Advance to the nearest utility; pay 10 k × 2 dice if owned.",
+          "Tiến tới trạm tiện ích gần nhất; nếu đã có chủ, trả 10 k × tổng 2 xúc xắc.",
+        ),
+        text: t(
+          "Avancez jusqu’au prochain service / station. S’il est libre, vous pouvez l’acheter ; s’il a un propriétaire, lancez deux dés et payez 10 k fois le résultat.",
+          "Advance to the nearest utility / resort. If unowned, you may buy it; if owned, throw dice and pay the owner 10 k times the amount thrown.",
+          "Tiến tới trạm tiện ích / khu nghỉ dưỡng gần nhất. Nếu chưa có chủ bạn có thể mua; nếu đã có chủ, tung 2 xúc xắc và trả 10 k × tổng điểm.",
+        ),
+      };
+    }
+    case "ChanceFreeEscape":
+    case "FortuneFreeEscape":
+      return {
+        ...base,
+        tone: "keep",
+        badge: t("Gardez cette carte", "Keep this card", "Giữ lại thẻ này"),
+        short: t(
+          "Gardez-la : sortez de prison gratuitement.",
+          "Keep it: get out of Jail free.",
+          "Giữ thẻ để rời Đảo Hoang miễn phí.",
+        ),
+        text: t(
+          "Gardez cette carte jusqu’à son utilisation pour quitter la prison (Île) sans payer.",
+          "Keep this card until needed to leave Jail (Island) without paying the fare.",
+          "Giữ lá bài này để ra khỏi Đảo Hoang miễn phí ở lượt tới, rồi tung xúc xắc bình thường.",
+        ),
+      };
+    case "ChanceBackThree":
+      return {
+        ...base,
+        tone: "travel",
+        badge: t("Reculez de 3 cases", "Back 3 spaces", "Lùi lại 3 ô"),
+        short: t(
+          "Reculez de 3 cases.",
+          "Go back 3 spaces.",
+          "Lùi lại 3 ô và thực hiện hiệu ứng ô mới.",
+        ),
+        text: t(
+          "Reculez de 3 cases puis appliquez l’effet de la case d’arrivée.",
+          "Move back 3 spaces, then resolve the space you land on.",
+          "Lùi lại 3 ô trên bàn cờ và thực hiện hiệu ứng tại vị trí mới.",
+        ),
+      };
+    case "ChanceGoToJail":
+    case "FortuneGoToJail":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t("Direction la prison", "Go to Jail", "Vào Đảo Hoang"),
+        short: t(
+          "Allez directement en prison, sans passer par le Départ.",
+          "Go straight to Jail without passing Start.",
+          "Vào thẳng Đảo Hoang, không qua ô Bắt Đầu và không nhận 200 k.",
+        ),
+        text: t(
+          "Allez directement en prison (Île). Ne passez pas par le Départ et ne recevez pas 200 k.",
+          "Go directly to Jail (Island). Do not pass Start and do not collect 200 k.",
+          "Đi thẳng vào Đảo Hoang và kết thúc lượt. Không đi qua ô Bắt Đầu, không nhận 200 k.",
+        ),
+      };
+    case "ChancePropertyRepair":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t(
+          `${money(25_000)} / maison · ${money(100_000)} / hôtel`,
+          `${money(25_000)} / house · ${money(100_000)} / hotel`,
+          `${money(25_000)} / nhà · ${money(100_000)} / khách sạn`,
+        ),
+        short: t(
+          `Réparations : ${money(25_000)} par maison, ${money(100_000)} par hôtel.`,
+          `Repairs: ${money(25_000)} per house, ${money(100_000)} per hotel.`,
+          `Trả ${money(25_000)} mỗi nhà và ${money(100_000)} mỗi khách sạn.`,
+        ),
+        text: t(
+          `Effectuez des réparations générales sur toutes vos propriétés : payez ${money(25_000)} par maison et ${money(100_000)} par hôtel.`,
+          `Make general repairs on all your property: pay ${money(25_000)} for each house and ${money(100_000)} for each hotel.`,
+          `Sửa chữa toàn bộ bất động sản của bạn: trả ${money(25_000)} cho mỗi ngôi nhà và ${money(100_000)} cho mỗi khách sạn.`,
+        ),
+      };
+    case "ChanceSpeedFine":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(15_000)}`,
+        short: t(
+          `Payez une amende de ${money(15_000)}.`,
+          `Pay a speeding fine of ${money(15_000)}.`,
+          `Nộp phạt chạy quá tốc độ ${money(15_000)}.`,
+        ),
+        text: t(
+          `Amende pour excès de vitesse : versez ${money(15_000)} à la banque.`,
+          `Speeding fine: pay ${money(15_000)} to the bank.`,
+          `Bạn bị phạt chạy quá tốc độ: nộp ${money(15_000)} vào ngân hàng.`,
+        ),
+      };
+    case "ChanceBankDividend":
+      return {
+        ...base,
+        badge: `+ ${money(50_000)}`,
+        short: t(
+          `La banque vous verse un dividende de ${money(50_000)}.`,
+          `Bank pays you a dividend of ${money(50_000)}.`,
+          `Ngân hàng chia cổ tức cho bạn ${money(50_000)}.`,
+        ),
+        text: t(
+          `La banque vous verse un dividende de ${money(50_000)}.`,
+          `The bank pays you a dividend of ${money(50_000)}.`,
+          `Ngân hàng chia cổ tức đợt này: bạn nhận ngay ${money(50_000)}.`,
+        ),
+      };
+    case "ChanceChairman":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t(
+          `- ${money(50_000)} par joueur`,
+          `- ${money(50_000)} per player`,
+          `- ${money(50_000)} mỗi người chơi`,
+        ),
+        short: t(
+          `Payez ${money(50_000)} à chaque autre joueur.`,
+          `Pay each other player ${money(50_000)}.`,
+          `Trả ${money(50_000)} cho mỗi người chơi khác.`,
+        ),
+        text: t(
+          `Vous avez été élu président du conseil d’administration : payez ${money(50_000)} à chaque autre joueur.`,
+          `You have been elected Chairman of the Board: pay each other player ${money(50_000)}.`,
+          `Bạn vừa đắc cử Chủ tịch Hội đồng Quản trị: chi trả ${money(50_000)} cho mỗi người chơi khác.`,
+        ),
+      };
+    case "ChanceLoanMatures":
+      return {
+        ...base,
+        badge: `+ ${money(150_000)}`,
+        short: t(
+          `Votre prêt immobilier arrive à terme : recevez ${money(150_000)}.`,
+          `Your building loan matures: collect ${money(150_000)}.`,
+          `Khoản vay xây dựng đáo hạn: nhận ${money(150_000)}.`,
+        ),
+        text: t(
+          `Votre prêt immobilier arrive à échéance : encaissez ${money(150_000)} auprès de la banque.`,
+          `Your building loan matures: collect ${money(150_000)} from the bank.`,
+          `Khoản vay xây dựng của bạn đã đáo hạn: ngân hàng thanh toán cho bạn ${money(150_000)}.`,
+        ),
+      };
+    case "FortuneBankInterest":
+      return {
+        ...base,
+        badge: `+ ${money(200_000)}`,
+        short: t(
+          `Erreur de la banque en votre faveur : recevez ${money(200_000)}.`,
+          `Bank error in your favor: collect ${money(200_000)}.`,
+          `Lỗi ngân hàng có lợi cho bạn: nhận ${money(200_000)}.`,
+        ),
+        text: t(
+          `Erreur de la banque en votre faveur : encaissez ${money(200_000)}.`,
+          `Bank error in your favor: collect ${money(200_000)} from the bank.`,
+          `Lỗi hạch toán của ngân hàng có lợi cho bạn: nhận ngay ${money(200_000)}.`,
+        ),
+      };
+    case "FortuneDoctorFee":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(50_000)}`,
+        short: t(
+          `Payez ${money(50_000)} de frais de médecin.`,
+          `Pay doctor's fee of ${money(50_000)}.`,
+          `Trả phí khám bác sĩ ${money(50_000)}.`,
+        ),
+        text: t(
+          `Frais de médecin : payez ${money(50_000)} à la banque.`,
+          `Doctor's fee: pay ${money(50_000)} to the bank.`,
+          `Thanh toán phí khám bác sĩ ${money(50_000)} cho ngân hàng.`,
+        ),
+      };
+    case "FortuneStockSale":
+      return {
+        ...base,
+        badge: `+ ${money(50_000)}`,
+        short: t(
+          `La vente d’actions vous rapporte ${money(50_000)}.`,
+          `From sale of stock you get ${money(50_000)}.`,
+          `Bán cổ phiếu thu lời ${money(50_000)}.`,
+        ),
+        text: t(
+          `Votre vente d’actions vous rapporte ${money(50_000)}.`,
+          `From sale of stock you collect ${money(50_000)} from the bank.`,
+          `Giao dịch bán cổ phiếu thành công: bạn nhận ${money(50_000)} từ ngân hàng.`,
+        ),
+      };
+    case "FortuneHolidayFund":
+      return {
+        ...base,
+        badge: `+ ${money(100_000)}`,
+        short: t(
+          `Fonds de vacances arrivé à terme : recevez ${money(100_000)}.`,
+          `Holiday fund matures: receive ${money(100_000)}.`,
+          `Quỹ nghỉ lễ đáo hạn: nhận ${money(100_000)}.`,
+        ),
+        text: t(
+          `Votre fonds de vacances arrive à terme : recevez ${money(100_000)}.`,
+          `Holiday fund matures: receive ${money(100_000)} from the bank.`,
+          `Quỹ tiết kiệm nghỉ lễ đáo hạn: nhận ngay ${money(100_000)} từ ngân hàng.`,
+        ),
+      };
+    case "FortuneTaxRefund":
+      return {
+        ...base,
+        badge: `+ ${money(20_000)}`,
+        short: t(
+          `Remboursement d’impôts : recevez ${money(20_000)}.`,
+          `Income tax refund: collect ${money(20_000)}.`,
+          `Hoàn thuế thu nhập: nhận ${money(20_000)}.`,
+        ),
+        text: t(
+          `Remboursement d’impôt sur le revenu : encaissez ${money(20_000)}.`,
+          `Income tax refund: collect ${money(20_000)} from the bank.`,
+          `Bạn được hoàn thuế thu nhập cá nhân: nhận ${money(20_000)}.`,
+        ),
+      };
+    case "FortuneBirthday":
+      return {
+        ...base,
+        badge: t(
+          `+ ${money(10_000)} par joueur`,
+          `+ ${money(10_000)} from each player`,
+          `+ ${money(10_000)} mỗi người chơi`,
+        ),
+        short: t(
+          `Recevez ${money(10_000)} de chaque autre joueur.`,
+          `Collect ${money(10_000)} from every other player.`,
+          `Mỗi người chơi khác mừng sinh nhật bạn ${money(10_000)}.`,
+        ),
+        text: t(
+          `C’est votre anniversaire : recevez ${money(10_000)} de chaque autre joueur.`,
+          `It is your birthday: collect ${money(10_000)} from every other player.`,
+          `Chúc mừng sinh nhật bạn! Thu ${money(10_000)} từ mỗi người chơi khác.`,
+        ),
+      };
+    case "FortuneLifeInsurance":
+      return {
+        ...base,
+        badge: `+ ${money(100_000)}`,
+        short: t(
+          `Assurance-vie arrivée à terme : recevez ${money(100_000)}.`,
+          `Life insurance matures: collect ${money(100_000)}.`,
+          `Bảo hiểm nhân thọ đáo hạn: nhận ${money(100_000)}.`,
+        ),
+        text: t(
+          `Votre assurance-vie arrive à échéance : encaissez ${money(100_000)}.`,
+          `Life insurance matures: collect ${money(100_000)} from the bank.`,
+          `Hợp đồng bảo hiểm nhân thọ đáo hạn: nhận ${money(100_000)} từ ngân hàng.`,
+        ),
+      };
+    case "FortuneHospitalFee":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(100_000)}`,
+        short: t(
+          `Payez ${money(100_000)} de frais d’hôpital.`,
+          `Pay hospital fees of ${money(100_000)}.`,
+          `Thanh toán viện phí ${money(100_000)}.`,
+        ),
+        text: t(
+          `Frais d’hôpital : payez ${money(100_000)} à la banque.`,
+          `Pay hospital fees of ${money(100_000)} to the bank.`,
+          `Thanh toán hóa đơn viện phí ${money(100_000)} cho ngân hàng.`,
+        ),
+      };
+    case "FortuneSchoolFee":
+      return {
+        ...base,
+        tone: "cost",
+        badge: `- ${money(50_000)}`,
+        short: t(
+          `Payez ${money(50_000)} de frais de scolarité.`,
+          `Pay school fees of ${money(50_000)}.`,
+          `Đóng học phí ${money(50_000)}.`,
+        ),
+        text: t(
+          `Frais de scolarité : payez ${money(50_000)} à la banque.`,
+          `Pay school fees of ${money(50_000)} to the bank.`,
+          `Đóng học phí ${money(50_000)} vào ngân hàng.`,
+        ),
+      };
+    case "FortuneConsultFee":
+      return {
+        ...base,
+        badge: `+ ${money(25_000)}`,
+        short: t(
+          `Recevez ${money(25_000)} d’honoraires de conseil.`,
+          `Receive ${money(25_000)} consultancy fee.`,
+          `Nhận phí tư vấn ${money(25_000)}.`,
+        ),
+        text: t(
+          `Vous recevez ${money(25_000)} d’honoraires de conseil.`,
+          `Receive ${money(25_000)} consultancy fee from the bank.`,
+          `Nhận thù lao tư vấn ${money(25_000)} từ ngân hàng.`,
+        ),
+      };
+    case "FortuneStreetRepair":
+      return {
+        ...base,
+        tone: "cost",
+        badge: t(
+          `${money(40_000)} / maison · ${money(115_000)} / hôtel`,
+          `${money(40_000)} / house · ${money(115_000)} / hotel`,
+          `${money(40_000)} / nhà · ${money(115_000)} / khách sạn`,
+        ),
+        short: t(
+          `Voirie : ${money(40_000)} par maison, ${money(115_000)} par hôtel.`,
+          `Street repair: ${money(40_000)} per house, ${money(115_000)} per hotel.`,
+          `Tu sửa đường phố: ${money(40_000)} mỗi nhà, ${money(115_000)} mỗi khách sạn.`,
+        ),
+        text: t(
+          `Vous participez aux réparations de voirie : payez ${money(40_000)} par maison et ${money(115_000)} par hôtel.`,
+          `You are assessed for street repair: pay ${money(40_000)} per house and ${money(115_000)} per hotel.`,
+          `Đóng góp phí sửa chữa đường phố: trả ${money(40_000)} cho mỗi ngôi nhà và ${money(115_000)} cho mỗi khách sạn.`,
+        ),
+      };
+    case "FortuneBeautyPrize":
+      return {
+        ...base,
+        badge: `+ ${money(10_000)}`,
+        short: t(
+          `Deuxième prix de beauté : recevez ${money(10_000)}.`,
+          `Second prize in a beauty contest: collect ${money(10_000)}.`,
+          `Giải nhì cuộc thi sắc đẹp: nhận ${money(10_000)}.`,
+        ),
+        text: t(
+          `Vous remportez le deuxième prix d’un concours de beauté : recevez ${money(10_000)}.`,
+          `You have won second prize in a beauty contest: collect ${money(10_000)}.`,
+          `Bạn đạt giải nhì cuộc thi sắc đẹp: nhận phần thưởng ${money(10_000)}.`,
+        ),
+      };
+    case "FortuneInheritance":
+      return {
+        ...base,
+        badge: `+ ${money(100_000)}`,
+        short: t(
+          `Vous héritez de ${money(100_000)}.`,
+          `You inherit ${money(100_000)}.`,
+          `Nhận tiền thừa kế ${money(100_000)}.`,
+        ),
+        text: t(
+          `Vous héritez de ${money(100_000)}, versés par la banque.`,
+          `You inherit ${money(100_000)}, paid by the bank.`,
+          `Bạn nhận được khoản thừa kế ${money(100_000)} từ ngân hàng.`,
+        ),
+      };
+  }
+}

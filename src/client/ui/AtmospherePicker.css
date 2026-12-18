@@ -1,0 +1,64 @@
+.atmosphere-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 6px rgba(15, 45, 65, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.atmosphere-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #204654;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background 140ms,
+    color 140ms,
+    box-shadow 140ms;
+}
+
+.atmosphere-pill:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.atmosphere-pill.active[data-mode="day"] {
+  background: #ffcf4d;
+  color: #3d2800;
+  box-shadow: 0 2px 4px rgba(196, 134, 15, 0.25);
+}
+
+.atmosphere-pill.active[data-mode="sunset"] {
+  background: #eb6a47;
+  color: #fffaf0;
+  box-shadow: 0 2px 4px rgba(168, 56, 26, 0.28);
+}
+
+.atmosphere-pill.active[data-mode="night"] {
+  background: #1c3461;
+  color: #ffe38e;
+  box-shadow: 0 2px 4px rgba(10, 20, 46, 0.35);
+}
+
+.atmosphere-compact-button[data-atmosphere="sunset"] {
+  background: #ffe0c4;
+  color: #a63d1f;
+}
+
+.atmosphere-compact-button[data-atmosphere="night"] {
+  background: #1c3461;
+  color: #ffe38e;
+  box-shadow: 0 2px 0 #0d1c38;
+}

@@ -1,0 +1,332 @@
+import {
+  BOARD_SIZES,
+  type BoardSize,
+  boardLandmarkCount,
+  COUNTRY_MAP_IDS,
+  COUNTRY_MAPS,
+  type CountryMapId,
+  DEFAULT_BOARD_SIZE,
+  DEFAULT_COUNTRY_MAP,
+  recommendedBoardSize,
+} from "../../shared/board/index.js";
+import { useLocale } from "../i18n.js";
+import "./CountryPicker.css";
+
+function CountryFlag({ id }: { id: CountryMapId }) {
+  switch (id) {
+    case "vn":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#da251d" />
+          <polygon
+            points="18,4.8 19.7,10 25.2,10 20.8,13.2 22.4,18.4 18,15.2 13.6,18.4 15.2,13.2 10.8,10 16.3,10"
+            fill="#ffcd00"
+          />
+        </svg>
+      );
+    case "us":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          {[0, 2, 4, 6, 8, 10, 12].map((i) => (
+            <rect
+              key={i}
+              y={(i * 24) / 13}
+              width="36"
+              height={24 / 13}
+              fill="#c82333"
+            />
+          ))}
+          <rect width="15.5" height="12.9" rx="1.5" fill="#1e3a6e" />
+          {[3, 7.5, 12].flatMap((x) =>
+            [3.2, 6.5, 9.8].map((y) => (
+              <circle key={`${x}:${y}`} cx={x} cy={y} r="0.9" fill="#fff" />
+            )),
+          )}
+        </svg>
+      );
+    case "jp":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect
+            width="36"
+            height="24"
+            rx="3"
+            fill="#fffaf5"
+            stroke="#e4ddd2"
+            strokeWidth="1"
+          />
+          <circle cx="18" cy="12" r="6.2" fill="#bc002d" />
+        </svg>
+      );
+    case "kr":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect
+            width="36"
+            height="24"
+            rx="3"
+            fill="#fffaf5"
+            stroke="#e4ddd2"
+            strokeWidth="1"
+          />
+          <circle cx="18" cy="12" r="5.5" fill="#0047a0" />
+          <path
+            d="M12.5 12a5.5 5.5 0 0 1 11 0a2.75 2.75 0 0 1-5.5 0a2.75 2.75 0 0 0-5.5 0Z"
+            fill="#cd2e3a"
+          />
+          <g stroke="#1b2730" strokeWidth="1.2" strokeLinecap="round">
+            <line x1="6.5" y1="6.5" x2="9.5" y2="4.2" />
+            <line x1="7.5" y1="8" x2="10.5" y2="5.7" />
+            <line x1="26.5" y1="4.2" x2="29.5" y2="6.5" />
+            <line x1="25.5" y1="5.7" x2="28.5" y2="8" />
+            <line x1="6.5" y1="17.5" x2="9.5" y2="19.8" />
+            <line x1="7.5" y1="16" x2="10.5" y2="18.3" />
+            <line x1="26.5" y1="19.8" x2="29.5" y2="17.5" />
+            <line x1="25.5" y1="18.3" x2="28.5" y2="16" />
+          </g>
+        </svg>
+      );
+    case "cn":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#de2910" />
+          <polygon
+            points="7.5,4.2 8.4,7 11.4,7 9,8.7 9.9,11.5 7.5,9.8 5.1,11.5 6,8.7 3.6,7 6.6,7"
+            fill="#ffde00"
+          />
+          {[
+            [13.5, 4.2],
+            [15.4, 6.4],
+            [15.4, 9.2],
+            [13.5, 11.4],
+          ].map(([cx, cy]) => (
+            <circle
+              key={`${cx}:${cy}`}
+              cx={cx}
+              cy={cy}
+              r="1.15"
+              fill="#ffde00"
+            />
+          ))}
+        </svg>
+      );
+    default:
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#1d6fa3" />
+          <circle
+            cx="18"
+            cy="12"
+            r="7.5"
+            fill="#32a8d4"
+            stroke="#fffaf0"
+            strokeWidth="1.2"
+          />
+          <ellipse
+            cx="18"
+            cy="12"
+            rx="3.8"
+            ry="7.5"
+            fill="none"
+            stroke="#fffaf0"
+            strokeWidth="1"
+          />
+          <line
+            x1="10.5"
+            y1="12"
+            x2="25.5"
+            y2="12"
+            stroke="#fffaf0"
+            strokeWidth="1"
+          />
+          <path
+            d="M12.5 8.2 Q18 10 23.5 8.2 M12.5 15.8 Q18 14 23.5 15.8"
+            fill="none"
+            stroke="#fffaf0"
+            strokeWidth="0.9"
+          />
+        </svg>
+      );
+  }
+}
+
+const COMPACT_COUNTRY_LABELS: Readonly<
+  Record<CountryMapId, Readonly<{ vi: string; en: string; fr: string }>>
+> = {
+  world: { vi: "Thế Giới", en: "World", fr: "Monde" },
+  vn: { vi: "Việt Nam", en: "Vietnam", fr: "Vietnam" },
+  us: { vi: "Mỹ", en: "USA", fr: "États-Unis" },
+  jp: { vi: "Nhật Bản", en: "Japan", fr: "Japon" },
+  kr: { vi: "Hàn Quốc", en: "Korea", fr: "Corée" },
+  cn: { vi: "Trung Quốc", en: "China", fr: "Chine" },
+};
+
+export function CountryPicker({
+  value = DEFAULT_COUNTRY_MAP,
+  onChange,
+  disabled = false,
+  compact = false,
+}: {
+  value?: CountryMapId;
+  onChange: (countryMap: CountryMapId) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  const { locale, t } = useLocale();
+  return (
+    <fieldset
+      className={`country-picker${compact ? " country-picker--compact" : ""}`}
+      disabled={disabled}
+    >
+      <legend>
+        {t("Choisir un pays", "Choose a country map", "Chọn bản đồ quốc gia")}
+      </legend>
+      <div className="country-picker-grid">
+        {COUNTRY_MAP_IDS.map((id) => {
+          const map = COUNTRY_MAPS[id];
+          const selected = value === id;
+          const title = compact
+            ? COMPACT_COUNTRY_LABELS[id][locale]
+            : map.label[locale];
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              disabled={disabled}
+              className={`country-card${selected ? " selected" : ""}`}
+              data-country={id}
+              title={`${map.label[locale]} - ${map.subtitle[locale]}`}
+              onClick={() => onChange(id)}
+            >
+              <CountryFlag id={id} />
+              <span className="country-card-copy">
+                <strong>{title}</strong>
+                {!compact && <small>{map.landmarkTitle[locale]}</small>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+const PLAYER_COUNTS = [2, 3, 4, 5, 6, 7, 8] as const;
+
+export function PlayerCountPicker({
+  value = 4,
+  min = 2,
+  onChange,
+  disabled = false,
+  compact = false,
+}: {
+  value?: number;
+  min?: number;
+  onChange: (maxPlayers: number) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  const { t } = useLocale();
+  return (
+    <fieldset
+      className={`player-count-picker${compact ? " player-count-picker--compact" : ""}`}
+      disabled={disabled}
+    >
+      <legend>
+        <span>
+          {t("Nombre de joueurs", "Player count", "Số lượng người chơi")}
+        </span>
+        <strong>
+          {value} {t("places", "seats", "người")}
+        </strong>
+      </legend>
+      <div className="player-count-pills">
+        {PLAYER_COUNTS.map((count) => {
+          const selected = value === count;
+          const blocked = disabled || count < min;
+          return (
+            <button
+              key={count}
+              type="button"
+              aria-pressed={selected}
+              disabled={blocked}
+              className={`player-count-pill${selected ? " selected" : ""}`}
+              data-count={count}
+              onClick={() => onChange(count)}
+            >
+              {count}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+const BOARD_SIZE_HINTS: Readonly<
+  Record<BoardSize, Readonly<{ vi: string; en: string; fr: string }>>
+> = {
+  32: { vi: "Chuẩn · 2-4p", en: "Classic · 2-4p", fr: "Standard · 2-4j" },
+  40: { vi: "Mở rộng · 5-6p", en: "Expanded · 5-6p", fr: "Étendu · 5-6j" },
+  48: { vi: "Đại đô thị · 7-8p", en: "Grand · 7-8p", fr: "Géant · 7-8j" },
+};
+
+export function BoardSizePicker({
+  value = DEFAULT_BOARD_SIZE,
+  maxPlayers = 4,
+  onChange,
+  disabled = false,
+  compact = false,
+}: {
+  value?: BoardSize;
+  maxPlayers?: number;
+  onChange: (boardSize: BoardSize) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  const { locale, t } = useLocale();
+  const recommended = recommendedBoardSize(maxPlayers);
+  const landmarks = boardLandmarkCount(value);
+  return (
+    <fieldset
+      className={`board-size-picker${compact ? " board-size-picker--compact" : ""}`}
+      disabled={disabled}
+    >
+      <legend>
+        <span>
+          {t("Nombre de lieux", "Board landmarks", "Số lượng địa danh")}
+        </span>
+        <strong className="board-size-summary">
+          {landmarks} {t("lieux", "places", "địa danh")} · {value}{" "}
+          {t("cases", "spaces", "ô")}
+        </strong>
+      </legend>
+      <div className="board-size-pills">
+        {BOARD_SIZES.map((size) => {
+          const selected = value === size;
+          const isSuggested = size === recommended && !selected;
+          const count = boardLandmarkCount(size);
+          return (
+            <button
+              key={size}
+              type="button"
+              aria-pressed={selected}
+              disabled={disabled}
+              className={`board-size-pill${selected ? " selected" : ""}${isSuggested ? " suggested" : ""}`}
+              data-board-size={size}
+              title={BOARD_SIZE_HINTS[size][locale]}
+              onClick={() => onChange(size)}
+            >
+              <span className="board-size-main">
+                {count} {t("lieux", "places", "địa danh")}
+              </span>
+              <small>{BOARD_SIZE_HINTS[size][locale]}</small>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
