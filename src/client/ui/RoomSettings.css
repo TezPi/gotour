@@ -428,7 +428,8 @@
   border-radius: 7px;
   cursor: pointer;
 }
-.room-rule-preview:hover, .room-rule-preview:focus-visible {
+.room-rule-preview:hover,
+.room-rule-preview:focus-visible {
   background: #15533f;
   color: #fff3cc;
 }

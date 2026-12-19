@@ -92,8 +92,7 @@ export function assertInvariants(state: GameState, expectedCash: number): void {
       player.laps < player.extras.protectedUntilLap;
     // A debtor may wait on a reverse auction of their own property.
     const auctioning =
-      state.pending?.kind === "auction" &&
-      state.pending.seller === player.seat;
+      state.pending?.kind === "auction" && state.pending.seller === player.seat;
     if (
       player.cash < 0 &&
       !shielded &&

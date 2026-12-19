@@ -1,48 +1,44 @@
 import type { ExtraRule } from "../../shared/engine/index.js";
 
-export type RuleKey =
-  | ExtraRule
-  | "constructionLoans"
-  | "creditRating"
-  | "refinance"
-  | "choiHui";
+export type RuleKey = ExtraRule | "constructionLoans" | "creditRating" | "refinance" | "choiHui";
 
-// Original card prints. Missing prints use the rule text, never an unrelated card.
-const PRINTS: Record<RuleKey, string | null> = {
-  constructionLoans: "construction-loan",
-  creditRating: "credit-rating",
-  refinance: "refinance",
-  p2pLending: "peer-loan",
-  foreclosureAuction: "debt-auction",
-  cycles: "cycles",
-  bubbles: "bubbles",
-  infrastructure: "infrastructure",
-  inflation: "inflation",
-  bonds: "bonds",
-  mall: null,
-  jointVenture: "joint-venture",
-  zoning: null,
-  eminentDomain: "eminent-domain",
-  sublease: "sublease",
-  maintenance: "maintenance",
-  takeover: "takeover",
-  insurance: "insurance",
-  reverseAuction: "reverse-auction",
-  alliances: "alliance",
-  communityService: "community-service",
-  tolls: "tolls",
-  progressiveTax: "progressive-tax",
-  vacantTax: "vacant-tax",
-  inheritance: "inheritance",
-  communityFund: "community-fund",
-  deposits: "deposits",
-  venture: "venture",
-  chapter11: "chapter-11",
-  careers: "careers",
-  choiHui: "choi-hui",
+// The numbers identify the owner's files, independently of display order.
+const PRINTS: Record<RuleKey, number> = {
+  constructionLoans: 1,
+  creditRating: 2,
+  refinance: 3,
+  p2pLending: 4,
+  foreclosureAuction: 5,
+  cycles: 6,
+  bubbles: 7,
+  infrastructure: 8,
+  inflation: 9,
+  bonds: 10,
+  mall: 11,
+  jointVenture: 12,
+  zoning: 13,
+  eminentDomain: 14,
+  sublease: 15,
+  maintenance: 16,
+  takeover: 17,
+  insurance: 18,
+  reverseAuction: 19,
+  alliances: 20,
+  communityService: 21,
+  tolls: 22,
+  progressiveTax: 23,
+  vacantTax: 24,
+  inheritance: 25,
+  communityFund: 26,
+  deposits: 27,
+  venture: 28,
+  chapter11: 29,
+  careers: 30,
+  choiHui: 31,
 };
 
+const localPrints: Record<string, string> = import.meta.env.LOCAL_RULE_PRINTS ?? {};
+
 export function ruleImage(key: RuleKey): string | null {
-  const print = PRINTS[key];
-  return print ? `/assets/playground/${print}.png` : null;
+  return localPrints[PRINTS[key]] ?? null;
 }

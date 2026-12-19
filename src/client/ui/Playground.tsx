@@ -1,12 +1,13 @@
-import {motion,useReducedMotion} from "motion/react";
+import {motion} from "motion/react";
+import {useResolvedReducedMotion} from "../settings/store.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LOAN_RULES } from "../../shared/board/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import Icon from "./Icon.js";
+import { type RuleKey, ruleImage } from "./playground-art.js";
 import RulePrint from "./RulePrint.js";
-import {ruleImage,type RuleKey} from "./playground-art.js";
 import "./Playground.css";
 
 // "Sân Chơi": the expanded rule book. Each of the 30 rules says whether it can
@@ -460,13 +461,19 @@ export default function Playground({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function RuleBook({ start = "constructionLoans", onClose }: {start?: RuleKey; onClose: () => void}) {
+export function RuleBook({
+  start = "constructionLoans",
+  onClose,
+}: {
+  start?: RuleKey;
+  onClose: () => void;
+}) {
   const { t } = useLocale();
   const id = useId();
   const [selected, setSelected] = useState(start);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useResolvedReducedMotion();
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -477,77 +484,182 @@ export function RuleBook({ start = "constructionLoans", onClose }: {start?: Rule
   const index = DECK.findIndex((item) => item.key === selected);
   const rule = DECK[index];
   const bonus = rule === BONUS;
-  const section = bonus ? GROUPS.length - 1 : GROUPS.findIndex(group => group.rules.includes(rule));
+  const section = bonus
+    ? GROUPS.length - 1
+    : GROUPS.findIndex((group) => group.rules.includes(rule));
   const group = GROUPS[section];
   const title = t(...rule.title);
-  const description = t(rule.text[0],rule.text[0],rule.text[1]);
+  const description = t(rule.text[0], rule.text[0], rule.text[1]);
   const print = ruleImage(rule.key);
   const step = (direction: number) => {
     setSelected(DECK[(index + direction + DECK.length) % DECK.length].key);
   };
-  const status = bonus ? t("Aperçu","Preview","Xem trước") : rule.live ? t("Jouable", "Playable", "Đã chơi được") : t("Bientôt", "Coming soon", "Sắp ra mắt");
+  const status = bonus
+    ? t("Aperçu", "Preview", "Xem trước")
+    : rule.live
+      ? t("Jouable", "Playable", "Đã chơi được")
+      : t("Bientôt", "Coming soon", "Sắp ra mắt");
 
   return createPortal(
     <dialog
-      ref={dialog} className="playground-dialog" aria-labelledby={id}
+      ref={dialog}
+      className="playground-dialog"
+      aria-labelledby={id}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
           step(event.key === "ArrowLeft" ? -1 : 1);
-          if (event.target instanceof HTMLElement && event.target.closest(".playground-list")) heading.current?.focus();
+          if (
+            event.target instanceof HTMLElement &&
+            event.target.closest(".playground-list")
+          )
+            heading.current?.focus();
         }
       }}
-      onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }}
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <header className="playground-header">
-        <Icon name="book" size={26}/>
-        <h2 ref={heading} id={id} tabIndex={-1}>{t("Terrain de jeu", "Playground", "Sân Chơi")}</h2>
-        <span>{t(`${RULES.length} règles`, `${RULES.length} rules`, `${RULES.length} luật`)} · {t(`${GROUPS.length} thèmes`, `${GROUPS.length} categories`, `${GROUPS.length} nhóm`)}</span>
-        <button type="button" aria-label={t("Fermer", "Close", "Đóng")} onClick={onClose}><Icon name="close" size={22}/></button>
+        <Icon name="book" size={26} />
+        <h2 ref={heading} id={id} tabIndex={-1}>
+          {t("Terrain de jeu", "Playground", "Sân Chơi")}
+        </h2>
+        <span>
+          {t(
+            `${RULES.length} règles`,
+            `${RULES.length} rules`,
+            `${RULES.length} luật`,
+          )}{" "}
+          ·{" "}
+          {t(
+            `${GROUPS.length} thèmes`,
+            `${GROUPS.length} categories`,
+            `${GROUPS.length} nhóm`,
+          )}
+        </span>
+        <button
+          type="button"
+          aria-label={t("Fermer", "Close", "Đóng")}
+          onClick={onClose}
+        >
+          <Icon name="close" size={22} />
+        </button>
       </header>
       <div className="playground-body">
         <div className="playground-stage">
-          <motion.div key={rule.key} className="playground-sheet"
-            initial={reduced ? false : {opacity:0.5,y:6}} animate={{opacity:1,y:0}} transition={{duration:reduced ? 0 : 0.16}}>
-            {print ? <RulePrint rule={rule.key} title={title}/> : (
+          <motion.div
+            key={rule.key}
+            className="playground-sheet"
+            initial={reduced ? false : { opacity: 0.5, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduced ? 0 : 0.16 }}
+          >
+            {print ? (
+              <RulePrint rule={rule.key} title={title} />
+            ) : (
               <div className="playground-plain">
-                <Icon name="book" size={32}/>
+                <Icon name="book" size={32} />
                 <h3>{title}</h3>
                 <p>{description}</p>
               </div>
             )}
           </motion.div>
           <div className="playground-pager">
-            <button type="button" aria-label={t("Précédente", "Previous card", "Thẻ trước")} onClick={() => step(-1)}><Icon name="arrow" size={20} /></button>
-            <span>{bonus ? t("Bonus","Bonus","Thẻ thêm") : `${String(index+1).padStart(2,"0")} / ${RULES.length}`}</span>
-            <button type="button" aria-label={t("Suivante", "Next card", "Thẻ sau")} onClick={() => step(1)}><Icon name="arrow" size={20}/></button>
+            <button
+              type="button"
+              aria-label={t("Précédente", "Previous card", "Thẻ trước")}
+              onClick={() => step(-1)}
+            >
+              <Icon name="arrow" size={20} />
+            </button>
+            <span>
+              {bonus
+                ? t("Bonus", "Bonus", "Thẻ thêm")
+                : `${String(index + 1).padStart(2, "0")} / ${RULES.length}`}
+            </span>
+            <button
+              type="button"
+              aria-label={t("Suivante", "Next card", "Thẻ sau")}
+              onClick={() => step(1)}
+            >
+              <Icon name="arrow" size={20} />
+            </button>
           </div>
         </div>
         <div className="playground-index">
-          <nav className="playground-sections" aria-label={t("Thèmes","Categories","Nhóm luật")}>
+          <nav
+            className="playground-sections"
+            aria-label={t("Thèmes", "Categories", "Nhóm luật")}
+          >
             {GROUPS.map((item, i) => (
-              <button type="button" key={item.title[1]} aria-pressed={i === section} onClick={() => setSelected(item.rules[0].key)}>{t(...SECTIONS[i])}</button>
+              <button
+                type="button"
+                key={item.title[1]}
+                aria-pressed={i === section}
+                onClick={() => setSelected(item.rules[0].key)}
+              >
+                {t(...SECTIONS[i])}
+              </button>
             ))}
           </nav>
           <h3>{t(...group.title)}</h3>
           <div className="playground-list">
-            {(section === GROUPS.length - 1 ? [...group.rules,BONUS] : group.rules).map((item) => (
-              <button key={item.key} type="button" aria-pressed={item === rule} onClick={() => setSelected(item.key)}>
-                <span>{item === BONUS ? "+" : String(RULES.indexOf(item)+1).padStart(2,"0")}</span>
+            {(section === GROUPS.length - 1
+              ? [...group.rules, BONUS]
+              : group.rules
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={item === rule}
+                onClick={() => setSelected(item.key)}
+              >
+                <span>
+                  {item === BONUS
+                    ? "+"
+                    : String(RULES.indexOf(item) + 1).padStart(2, "0")}
+                </span>
                 <strong>{t(...item.title)}</strong>
-                {!item.live && <small>{item === BONUS ? t("Aperçu","Preview","Xem trước") : t("Bientôt","Coming soon","Sắp ra mắt")}</small>}
-                {item === rule && <Icon name="check" size={18}/>}
+                {!item.live && (
+                  <small>
+                    {item === BONUS
+                      ? t("Aperçu", "Preview", "Xem trước")
+                      : t("Bientôt", "Coming soon", "Sắp ra mắt")}
+                  </small>
+                )}
+                {item === rule && <Icon name="check" size={18} />}
               </button>
             ))}
           </div>
-          <section className="playground-description" aria-live="polite" aria-atomic="true">
-            <h4>{bonus ? title : t("Règle du jeu","In-game rule","Luật trong game")}<span data-live={!!rule.live}>{status}</span></h4>
+          <section
+            className="playground-description"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <h4>
+              {bonus
+                ? title
+                : t("Règle du jeu", "In-game rule", "Luật trong game")}
+              <span data-live={!!rule.live}>{status}</span>
+            </h4>
             {print && <p>{description}</p>}
-            {rule.live && <small>{t("À activer dans les réglages de la salle.","Enable in room settings.", "Bật luật này trong Cài đặt phòng.")}</small>}
+            {rule.live && (
+              <small>
+                {t(
+                  "À activer dans les réglages de la salle.",
+                  "Enable in room settings.",
+                  "Bật luật này trong Cài đặt phòng.",
+                )}
+              </small>
+            )}
           </section>
         </div>
       </div>
-    </dialog>, document.body,
+    </dialog>,
+    document.body,
   );
 }

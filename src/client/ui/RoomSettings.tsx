@@ -1,5 +1,12 @@
 import type { CSSProperties } from "react";
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { recommendedBoardSize } from "../../shared/board/index.js";
 import {
   type BotDifficulty,
@@ -23,16 +30,30 @@ const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
 
-function RulePreview({rule, label}: { rule: RuleKey; label: string }) {
-  const {t} = useLocale();
+function RulePreview({ rule, label }: { rule: RuleKey; label: string }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const preview = t("Voir la carte", "View card", "Xem thẻ");
-  return <>
-    <button type="button" className="room-rule-preview" title={preview}
-      aria-label={`${preview} - ${label}`} aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => setOpen(true)}><Icon name="book" size={17}/></button>
-    {open && <Suspense fallback={null}><RuleBook start={rule} onClose={() => setOpen(false)} /></Suspense>}
-  </>;
+  return (
+    <>
+      <button
+        type="button"
+        className="room-rule-preview"
+        title={preview}
+        aria-label={`${preview} - ${label}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="book" size={17} />
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <RuleBook start={rule} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 export type RoomSettingsProps = {
@@ -433,7 +454,7 @@ function ExtraRulesSetting({
               />
               <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
             </label>
-            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])}/>
+            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
           </div>
         ))}
       </div>
@@ -817,7 +838,9 @@ export function RoomSettings({
                 />
                 <span>{t(fr, en)}</span>
               </label>
-              {key === "constructionLoans" && <RulePreview rule={key} label={t(fr, en)}/>}
+              {key === "constructionLoans" && (
+                <RulePreview rule={key} label={t(fr, en)} />
+              )}
             </div>
           ))}
         </div>
