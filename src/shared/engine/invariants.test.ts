@@ -6,6 +6,7 @@ import {
   simulateGame,
 } from "../../../tools/sim/simulation.js";
 import type { Seat } from "./index.js";
+import { EXTRA_RULES } from "./index.js";
 
 describe("rules invariants for generated matches", () => {
   it("replays arbitrary legal decisions, conserves every cash movement and card, and always terminates", () => {
@@ -28,6 +29,77 @@ describe("rules invariants for generated matches", () => {
       { numRuns: 100, seed: 20261001 },
     );
   });
+  it("keeps them with the Cờ Tỷ Phú Cơ Hội and Khí Vận decks", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0x7fff_ffff }),
+        fc.integer({ min: 1, max: 20 }),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 100 }),
+        (seed, roundLimit, selections) => {
+          const result = simulateGame(
+            seed,
+            { ...SIM_CONFIG, cardDeck: "cotyphu", roundLimit },
+            (_state, actions, index) =>
+              actions[selections[index % selections.length] % actions.length],
+          );
+          expect(result.rounds).toBeLessThanOrEqual(roundLimit);
+        },
+      ),
+      { numRuns: 50, seed: 20261219 },
+    );
+    for (let seed = 0; seed < 10; seed++)
+      expect(
+        simulateGame(seed, { ...SIM_CONFIG, cardDeck: "cotyphu" }).rounds,
+      ).toBeLessThanOrEqual(SIM_CONFIG.roundLimit);
+  }, 60_000);
+  it("keeps them with construction loans, refinancing and foreclosure", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0x7fff_ffff }),
+        fc.integer({ min: 1, max: 20 }),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 100 }),
+        (seed, roundLimit, selections) => {
+          const result = simulateGame(
+            seed,
+            { ...SIM_CONFIG, constructionLoans: true, roundLimit },
+            (_state, actions, index) =>
+              actions[selections[index % selections.length] % actions.length],
+          );
+          expect(result.rounds).toBeLessThanOrEqual(roundLimit);
+        },
+      ),
+      { numRuns: 50, seed: 20261220 },
+    );
+  }, 60_000);
+  it("keeps them with every expanded Sân Chơi rule on at once", () => {
+    const config = {
+      ...SIM_CONFIG,
+      cardDeck: "cotyphu" as const,
+      constructionLoans: true,
+      extraRules: EXTRA_RULES,
+    };
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0x7fff_ffff }),
+        fc.integer({ min: 1, max: 30 }),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 100 }),
+        (seed, roundLimit, selections) => {
+          const result = simulateGame(
+            seed,
+            { ...config, roundLimit },
+            (_state, actions, index) =>
+              actions[selections[index % selections.length] % actions.length],
+          );
+          expect(result.rounds).toBeLessThanOrEqual(roundLimit);
+        },
+      ),
+      { numRuns: 50, seed: 20261221 },
+    );
+    for (let seed = 0; seed < 10; seed++)
+      expect(simulateGame(seed, config).rounds).toBeLessThanOrEqual(
+        SIM_CONFIG.roundLimit,
+      );
+  }, 60_000);
   it("keeps the same guarantees for saved prototype rooms", () => {
     fc.assert(
       fc.property(

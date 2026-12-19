@@ -6,7 +6,7 @@ import { DECISION_TIMING } from "../../shared/board/index.js";
 import {
   BAD_CHANCE_CARDS,
   type GameEvent,
-  isClassicFortuneCard,
+  isFortuneDeckCard,
   type Seat,
 } from "../../shared/engine/index.js";
 import {
@@ -150,7 +150,7 @@ export default function CardMoment({
   const deckKind =
     event.type === "CardDrawn"
       ? (event.deckKind ??
-        (isClassicFortuneCard(event.card) ? "fortune" : "chance"))
+        (isFortuneDeckCard(event.card) ? "fortune" : "chance"))
       : undefined;
   const isFortune = deckKind === "fortune";
   return createPortal(

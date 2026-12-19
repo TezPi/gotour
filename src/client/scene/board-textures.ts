@@ -34,6 +34,7 @@ import {
   AVENUE_START,
   avenuePoint,
   CAROUSEL,
+  CENTERPIECE,
   cornerDirection,
   FERRIS_WHEEL,
   HELIPAD,
@@ -669,9 +670,9 @@ export function lotTexture(index: number, print: LotPrint) {
   const ground = height - strip;
   const labelPadding = Math.max(14, Math.round(width * 0.08));
   // Type follows the lot, so a larger board keeps the same proportions.
-  const titleSize = Math.round(width * 0.16);
-  const chanceSize = Math.round(width * 0.17);
-  const priceSize = Math.round(width * 0.3);
+  const titleSize = Math.round(width * (boardSize > 32 ? 0.222 : 0.2));
+  const chanceSize = Math.round(width * 0.19);
+  const priceSize = Math.round(width * 0.32);
   return canvasTexture(width, height, (context) => {
     const tile = getBoard({ boardRule, boardSize })[index];
     const name = tileName(index, {
@@ -728,17 +729,68 @@ export function lotTexture(index: number, print: LotPrint) {
         countryMap,
         boardSize,
       );
+    // A quiet strip keeps the names readable over paving, sand and shadows.
+    context.fillStyle = beach ? "#fff3d1c9" : "#fffffacc";
+    context.fillRect(0, band, width, ground - band);
     context.fillStyle = INK;
-    fitText(
-      context,
-      name,
-      width / 2,
-      (band + ground) / 2 + 4,
-      width - labelPadding,
-      titleSize,
-      800,
-      LABEL_FONT,
-    );
+    const center = (band + ground) / 2 + 2;
+    const span = width - labelPadding;
+    // On the two denser boards let canvas condense wide words horizontally
+    // before accents and short letters get too small to read.
+    const dense = boardSize > 32;
+    context.font = `800 ${width * (dense ? 0.18 : 0.16)}px ${LABEL_FONT}`;
+    const lines = name.split(" ");
+    if (lines.length > 1 && context.measureText(name).width > span) {
+      // Split near the middle, keeping Vietnamese place names on word boundaries.
+      let split = 1;
+      let widest = Number.POSITIVE_INFINITY;
+      for (let i = 1; i < lines.length; i++) {
+        const length = Math.max(
+          context.measureText(lines.slice(0, i).join(" ")).width,
+          context.measureText(lines.slice(i).join(" ")).width,
+        );
+        if (length < widest) {
+          widest = length;
+          split = i;
+        }
+      }
+      const size = Math.floor(width * (dense ? 0.171 : 0.158));
+      const step = (ground - band) * 0.226;
+      fitText(
+        context,
+        lines.slice(0, split).join(" "),
+        width / 2,
+        center - step,
+        span,
+        size,
+        800,
+        LABEL_FONT,
+        size * 0.88,
+      );
+      fitText(
+        context,
+        lines.slice(split).join(" "),
+        width / 2,
+        center + step,
+        span,
+        size,
+        800,
+        LABEL_FONT,
+        size * 0.88,
+      );
+    } else {
+      fitText(
+        context,
+        name,
+        width / 2,
+        center,
+        span,
+        titleSize,
+        800,
+        LABEL_FONT,
+        titleSize * 0.8,
+      );
+    }
     if (!beach) {
       // A dark seam and the strip's lit edge part it from the ground; a shade
       // along its far edge finishes the slab.
@@ -1209,17 +1261,19 @@ export function lawnTexture(
     } else {
       disc(0, 0, 0.12, theme.plazaRing);
     }
-    // Decorative stone courtyard halo beneath the 3D CountryCenterpiece at [-0.74, -0.74]
-    disc(-0.74, -0.74, 0.5, mix(theme.plazaRing, "#ffffff", 0.3));
-    if (countryMap === "vn") {
-      // Hoan Kiem emerald lake halo beneath Thap Rua & Cau The Huc
-      disc(-0.74, -0.74, 0.44, mix(theme.waterColor, "#4ca68a", 0.35));
-    }
-    context.strokeStyle = mix(theme.boardRimLight, "#d9b04a", 0.55);
-    context.lineWidth = 0.025;
+    // Match the monument base in its local camera-facing frame.
+    const { offset, width, depth, radius } = CENTERPIECE;
+    context.save();
+    context.translate(offset, offset);
+    context.rotate(-Math.PI / 4);
+    context.scale(width, depth);
+    disc(0, 0, radius, mix(theme.plazaRing, "#ffffff", 0.3));
+    context.strokeStyle = mix(theme.plazaRing, "#ffda79", 0.6);
+    context.lineWidth = 0.02;
     context.beginPath();
-    context.arc(-0.74, -0.74, 0.48, 0, Math.PI * 2);
+    context.arc(0, 0, radius - 0.01, 0, Math.PI * 2);
     context.stroke();
+    context.restore();
     // Two dedicated center card-deck bays: left = Khí Vận (Fortune), right = Cơ Hội (Chance)
     const deckSlot = (
       x: number,

@@ -123,7 +123,7 @@ export function frameBoard(
     ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
     : {
         top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-        bottom: THREE.MathUtils.clamp(height * 0.125, 86 * ui, 134 * ui),
+        bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
         side: width * 0.04,
       };
   const bounds = new THREE.Box3();
@@ -147,7 +147,7 @@ export function frameBoard(
       add(x, LOT_TOP, z);
     }
   // Building tops, sampled where the classic board's tile centers stood so
-  // square tiles keep the same framing.
+  // the deeper lots keep the same framing.
   const inward =
     (BOARD_HALF - CLASSIC_CORNER / 2) / (BOARD_HALF - lotDepth() / 2);
   for (let tile = 0; tile < BOARD_SIZE; tile++) {

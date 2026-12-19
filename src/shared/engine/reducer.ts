@@ -6,7 +6,7 @@ import type {
   PublicState,
   Seat,
 } from "./types.js";
-import { isEscapeCard } from "./types.js";
+import { isKeepCard } from "./types.js";
 
 export function toPublic(state: GameState): PublicState {
   const {
@@ -66,7 +66,14 @@ function changeOwner(
     properties: state.properties.map((property) => {
       if (property.tile !== tile) return property;
       // A new owner, or the bank, restores power and drops the shield.
-      const { powerCutUntilLap: _cut, shielded: _shield, ...rest } = property;
+      const {
+        powerCutUntilLap: _cut,
+        shielded: _shield,
+        fever: _fever,
+        foreclosedDebt: _foreclosed,
+        extras: _extras,
+        ...rest
+      } = property;
       return { ...rest, owner, level: owner === null ? 0 : property.level };
     }),
     players: state.players.map((player) => ({
@@ -230,10 +237,7 @@ export function applyEvent(state: PublicState, event: GameEvent): PublicState {
         ...updatePlayer(state, event.seat, (player) => ({
           ...player,
           heldCards:
-            event.kept &&
-            (event.card === "Guardian Angel" ||
-              event.card === "Coupon" ||
-              isEscapeCard(event.card))
+            event.kept && isKeepCard(event.card)
               ? [...player.heldCards, event.card]
               : player.heldCards,
         })),
@@ -291,7 +295,7 @@ export function applyEvent(state: PublicState, event: GameEvent): PublicState {
       for (const property of state.properties)
         if (property.owner === event.seat)
           next = changeOwner(next, property.tile, null);
-      next = updatePlayer(next, event.seat, (player) => ({
+      next = updatePlayer(next, event.seat, ({ buildLoan: _l, ...player }) => ({
         ...player,
         cash: 0,
         bankrupt: true,
@@ -308,6 +312,62 @@ export function applyEvent(state: PublicState, event: GameEvent): PublicState {
         eliminated: [...state.eliminated, event.seat],
       };
     }
+    case "RentFever":
+      return {
+        ...state,
+        properties: state.properties.map((property) => {
+          if (property.tile !== event.tile) return property;
+          const { fever: _fever, ...rest } = property;
+          return event.active ? { ...rest, fever: true } : rest;
+        }),
+      };
+    case "FreeRentChanged":
+      return updatePlayer(state, event.seat, (player) => {
+        const { freeRent: _free, ...rest } = player;
+        return event.active ? { ...rest, freeRent: true } : rest;
+      });
+    case "EconomyChanged":
+      return { ...state, economy: event.economy };
+    case "PlayerExtrasChanged":
+      return updatePlayer(state, event.seat, (player) => ({
+        ...player,
+        extras: event.extras,
+      }));
+    case "PropertyExtrasChanged":
+      return {
+        ...state,
+        properties: state.properties.map((property) =>
+          property.tile === event.tile
+            ? { ...property, extras: event.extras }
+            : property,
+        ),
+      };
+    case "BuildLoanChanged":
+      return updatePlayer(state, event.seat, (player) => {
+        const { buildLoan: _loan, ...rest } = player;
+        return event.loan ? { ...rest, buildLoan: event.loan } : rest;
+      });
+    case "CreditChanged":
+      return updatePlayer(state, event.seat, (player) => ({
+        ...player,
+        credit: { tier: event.tier, onTime: event.onTime },
+      }));
+    case "ForeclosureChanged":
+      return {
+        ...state,
+        properties: state.properties.map((property) => {
+          if (property.tile !== event.tile) return property;
+          const { foreclosedDebt: _debt, ...rest } = property;
+          return event.debt === null
+            ? rest
+            : { ...rest, foreclosedDebt: event.debt };
+        }),
+      };
+    case "LoanChanged":
+      return updatePlayer(state, event.seat, (player) => {
+        const { loan: _loan, ...rest } = player;
+        return event.amount > 0 ? { ...rest, loan: event.amount } : rest;
+      });
     case "PlayerControlChanged":
       return updatePlayer(state, event.seat, (player) => {
         const { botDifficulty, ...person } = player;

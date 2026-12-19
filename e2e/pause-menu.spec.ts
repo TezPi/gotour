@@ -338,80 +338,6 @@ async function setDocumentVisibility(page: Page, visible: boolean) {
   }, visible);
 }
 
-for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
-  test(`home network status opens shared Debug without a room at ${viewport.width}`, async ({
-    page,
-  }) => {
-    const roomRequests: string[] = [];
-    const sockets: string[] = [];
-    let probes = 0;
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname.startsWith("/api/rooms"))
-        roomRequests.push(request.url());
-    });
-    page.on("websocket", (socket) => {
-      if (new URL(socket.url()).pathname.startsWith("/ws/room/"))
-        sockets.push(socket.url());
-    });
-    await page.route("**/connection-probe.txt**", (route) => {
-      probes += 1;
-      return route.fulfill(FRANKFURT_PROBE);
-    });
-    await page.setViewportSize(viewport);
-    await page.clock.install({ time: Date.now() });
-    await page.goto("/?debug");
-    const badge = page.locator(".lobby-network");
-    await expect(badge).toHaveAccessibleName("Débogage réseau");
-    await expect(badge).toHaveText(/^FRA · \d+ ms$/);
-    await expect(page.locator(".lobby-credit")).toContainText(
-      "Crée par Poli & GJJS",
-    );
-    await freezeClock(page);
-    const beforeOpening = probes;
-    await badge.press("Enter");
-    const modal = page.locator(".pause-dialog");
-    const panel = modal.locator(".pause-debug");
-    await expect(
-      modal.getByRole("tab", { name: "Débogage", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
-    await expectSharedPing(panel, "FRA", ".lobby-network");
-    expect(probes).toBe(beforeOpening);
-    await page.screenshot({
-      path: `.local/verification/home-network-${viewport.width}.png`,
-    });
-    await expect(
-      diagnosticValue(panel, "Point d’entrée Cloudflare"),
-    ).toContainText("Frankfurt, Germany");
-    await expect(diagnosticValue(panel, "Région")).toHaveText("Europe");
-    await expect(diagnosticValue(panel, "Hôte")).toHaveText("127.0.0.1");
-    await expect(
-      modal.locator(
-        ".pause-menu-actions, .pause-request, .pause-vote, .pause-note, .pause-debug-bank, .room-debug-route",
-      ),
-    ).toHaveCount(0);
-    await expect(modal).not.toHaveAttribute("aria-describedby", /.+/);
-    await expect(
-      panel.getByText("Connexion de la partie", { exact: true }),
-    ).toHaveCount(0);
-    await completeProbe(page, () => page.clock.runFor(5000));
-    expect(probes).toBe(beforeOpening + 1);
-    await expectSharedPing(panel, "FRA", ".lobby-network");
-    await modal.getByLabel("Langue", { exact: true }).selectOption("en");
-    await modal.getByRole("tab", { name: "Debug", exact: true }).click();
-    await expect(badge).toHaveAccessibleName("Network debug");
-    await expectSharedPing(panel, "FRA", ".lobby-network");
-    await page.keyboard.press("Escape");
-    await expect(modal).toHaveCount(0);
-    await expect(badge).toBeFocused();
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    expect(roomRequests).toEqual([]);
-    expect(sockets).toEqual([]);
-    expect(
-      await page.evaluate(() => sessionStorage.getItem("polytour-room-v1")),
-    ).toBeNull();
-  });
-}
-
 test("the match network button opens Debug directly without requesting a multiplayer pause", async ({
   page,
 }) => {
@@ -844,12 +770,10 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
     page.getByRole("button", { name: "Jouer", exact: true }),
   ).toBeVisible();
   await expect.poll(aborts).toBe(beforeClosing + 3);
-  await expect(page.locator(".lobby-network")).toHaveText(/^FRA · \d+ ms$/);
   await expect.poll(() => requests).toBe(beforeLeaving + 1);
   const afterLeaving = requests;
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(afterLeaving + 1);
-  await expect(page.locator(".lobby-network")).toHaveText(/^FRA · \d+ ms$/);
   expect(match.connections()).toBe(1);
   expect(
     match.messages.map((raw) =>

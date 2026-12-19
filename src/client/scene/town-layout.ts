@@ -165,6 +165,15 @@ export type TownFeature = {
 // Scale each landmark around its own base, independently of the lawn.
 // Leave the middle of the front two streets clear of the Roll button.
 export const COUNTRY_LANDMARK_SCALE = 1.12;
+// Face the camera and use the width between the streets. The short axis
+// keeps the back edge inside the roundabout.
+export const CENTERPIECE = {
+  offset: -0.62,
+  width: 1.45,
+  height: 1.55,
+  depth: 0.93,
+  radius: 0.49,
+};
 export const FERRIS_WHEEL_RADIUS = 0.36 * COUNTRY_LANDMARK_SCALE;
 export const FERRIS_WHEEL: TownFeature = {
   position: avenuePoint(0, 2.1, 1.46),

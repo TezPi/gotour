@@ -117,7 +117,7 @@ flowchart LR
 | --- | --- | --- |
 | `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then holds the result and clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
-| `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
+| `PlayerMoved` | Walk continuously along the road, turning into each corner. | 0.3 s per tile, up to 3.6 s |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
 | `PropertyBought` | Ownership flag/tile border sweeps in the player's color; land plot "unfolds". | 0.7 s |
 | `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease), dust puff particles, a thunk + sparkle sound. | 0.9 s |
@@ -126,13 +126,13 @@ flowchart LR
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
 | `ChampionshipHosted` | Stadium lights sweep the board, spotlight locks on the host city, multiplier badge (×2, ×3…) slams onto it and stays floating. | 1.5 s |
 | `CardDrawn` | Card flies out of the Chance deck, flips in 3D in front of the camera, holds for reading, then flies to its effect. | 1.4 s |
-| `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
+| `SentToIsland` | Follow the shorter route along the road to the island. | 0.7 s |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, corner HUD marks bankruptcy while preserving player identity. | 1.8 s |
 | `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
-**≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
+**≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.3 s steps + 1.0–1.6 s rent ≈ 4.2–4.8 s).
 Anything longer gets boring by round 10.
 
 ## Current construction feedback
@@ -192,15 +192,15 @@ The dice take the roller's color, shake briefly on the roller's side of the
 board, then fly high across the town, tumbling, and bounce to the server's values
 on the central plaza. A small scoreboard then pops up with their total (gold for a
 double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s and
-bounce on the last; a corner they only pass counts as a hop but is turned on the
-road, never climbed. World Tour and card moves walk the same clockwise road, past
-Start when their route crosses it; a move longer than twelve tiles hops faster and
-lower so no walk takes more than 3.6 s, the longest dice walk. A World Tour
+and reveal fit the shared 1.7 s dice budget. Pawns walk one tile per 0.3 s. The Director advances a single walking
+cycle across the route, with alternating foot contact, opposite arm swing
+and a turn on each passing corner. The stand recedes during the walk.
+Passing Start still settles the salary on that tile. Routes longer than
+twelve tiles fit the same 3.6 s budget as the longest dice walk. A World Tour
 destination chosen at the airport is flown instead: the traveller shrinks into a
 jet, which climbs, banks across the board and drops them at the chosen space
-with a bounce (salary on landing when the route passes Start). The flight lasts
-the walk's budget, but at least 1.6 s, so a very short hop can trail the server by
+(salary on landing when the route passes Start). The flight lasts
+the walk's budget, but at least 1.6 s, so a very short flight can trail the server by
 about a second and the Director catches up. A pawn that walks onto the airport is
 greeted by a second jet that swoops low and rocks its wings; that flyover runs
 alongside play and never holds the event queue. Reduced motion and
@@ -214,7 +214,7 @@ keep their original IDs. The first eight double as defaults by seat.
 Each mesh name pairs the model ID with a part, such as `calico_armL`.
 Blender object origins are the pivots. Each player gets independent transforms
 for the head, eyelids, arms, legs and optional tail while sharing geometry.
-GSAP drives the steps, turns, landing and cheers in the Director's timeline.
+GSAP drives the steps, turns and cheers in the Director's timeline.
 The championship cup flies to the host city alongside play. A reset cancels
 the flight and restores the resting pose.
 
@@ -222,6 +222,13 @@ the flight and restores the resting pose.
 a deck chair and jet. The town and lots instance the same facades and tint
 the trim by owner. Wave crests use one instanced surface with a different
 phase per beach. Reduced motion holds the surf, palms and idle poses still.
+
+The 20 designs in `houses.glb` each have a body, owner-coloured trim and
+glass. Lots and downtown use the same style by city order and country map.
+The three material batches reuse instances across a build, sale or reconnect.
+To rebuild just the houses, append `-- --houses-only` to the Blender command
+and `--houses-only` to the contact sheet command. This writes an editable
+`.local/miniatures/Houses-NNN.blend` and a `houses-sheet.png` preview.
 
 To rebuild from the repository root, use Blender 5.2 and Playwright Chromium.
 
@@ -316,7 +323,7 @@ The server decides the dice. The client must *show* those exact values.
 | Things appearing (buildings, cards) | GSAP | `back.out(1.7)` / `elastic.out(1, 0.5)` | 0.4–0.7 s |
 | Things leaving | GSAP | `power2.in` | 0.2–0.3 s |
 | Camera moves | GSAP | `power3.inOut` (or `expo.inOut` for big pushes) | 0.6–1.2 s |
-| Pawn hops | GSAP | custom hop ease; squash 0.85/1.15 on land | 0.28 s |
+| Pawn walk | GSAP | Continuous stride, alternating feet and smooth turns | 0.3 s per tile |
 | HUD money counters | Motion (`animate()`) | `easeOut`, duration scales with log(amount) | 0.4–1.0 s |
 | UI panels | Motion | spring, `stiffness 400, damping 30` | - |
 

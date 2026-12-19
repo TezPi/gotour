@@ -7,7 +7,10 @@ import {
   buildingBandZ,
   faceRotation,
   innerHalf,
+  isCorner,
+  LOT_ASPECT,
   LOT_TOP,
+  lotDepth,
   lotWidth,
   passingSpot,
   pawnSpot,
@@ -102,12 +105,18 @@ describe("board layout", () => {
     expect(area).toBeCloseTo(4 * BOARD_HALF ** 2 - 4 * innerHalf() ** 2, 9);
   });
 
-  it("makes every tile a square, wide enough to read on the largest board", () => {
+  it("makes lots deeper than wide with square corners and room for labels at every size", () => {
     for (const boardSize of [32, 40, 48] as const)
       for (let index = 0; index < boardSize; index++) {
         const [along, depth] = tileSize(index, boardSize);
-        expect(along).toBe(depth);
-        expect(along).toBeGreaterThan(0.75);
+        expect(depth).toBeCloseTo(lotDepth(boardSize));
+        expect(depth / along).toBeCloseTo(
+          isCorner(index, boardSize) ? 1 : LOT_ASPECT,
+        );
+        expect(
+          depth - buildingBand(boardSize) - priceBand(boardSize),
+        ).toBeGreaterThan(lotWidth(boardSize) * 0.39);
+        expect(along).toBeGreaterThan(0.73);
       }
   });
 
@@ -129,7 +138,7 @@ describe("board layout", () => {
       const print = tilePoint(
         tile.index,
         0,
-        -screenTop(tile.index) * (lotWidth() / 2 - buildingBand()),
+        -screenTop(tile.index) * (lotDepth() / 2 - buildingBand()),
       );
       expect(screenPoint(band[0], LOT_TOP, band[1])[1]).toBeGreaterThan(
         screenPoint(print[0], LOT_TOP, print[1])[1],
@@ -139,8 +148,8 @@ describe("board layout", () => {
 
   it("prints the price strip below the city ground, clear of its buildings", () => {
     // The name sits on the ground between the building plot and the strip.
-    expect(lotWidth() - buildingBand() - priceBand()).toBeGreaterThan(
-      lotWidth() * 0.25,
+    expect(lotDepth() - buildingBand() - priceBand()).toBeGreaterThan(
+      lotDepth() * 0.29,
     );
     for (const tile of BOARD) {
       if (tile.index % 8 === 0) continue;
@@ -155,7 +164,7 @@ describe("board layout", () => {
       );
       // The strip ends exactly at the lot's screen-bottom edge.
       expect(Math.abs(priceBandZ(tile.index)) + priceBand() / 2).toBeCloseTo(
-        lotWidth() / 2,
+        lotDepth() / 2,
         9,
       );
     }

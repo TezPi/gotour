@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, DEFAULT_GAME_CONFIG } from "../../shared/engine/index.js";
-import { RoomConfigSchema } from "../../shared/protocol/index.js";
+import { ActionSchema, RoomConfigSchema } from "../../shared/protocol/index.js";
 import type { RoomDiagnostics } from "../../shared/protocol/room-diagnostics.js";
 import { parseServerMessage } from "./server-message.js";
 
@@ -326,6 +326,60 @@ describe("room debug server envelopes", () => {
         }),
       ),
     ).toThrow();
+  });
+  it("accepts the Cờ Tỷ Phú decks, choices and their events", () => {
+    expect(RoomConfigSchema.parse({ cardDeck: "cotyphu" }).cardDeck).toBe(
+      "cotyphu",
+    );
+    expect(ActionSchema.parse({ type: "ChoosePlayer", seat: 2 })).toMatchObject(
+      { seat: 2 },
+    );
+    expect(ActionSchema.parse({ type: "ChooseCard", index: 1 })).toMatchObject({
+      index: 1,
+    });
+    expect(() =>
+      ActionSchema.parse({ type: "ChooseCard", index: 2 }),
+    ).toThrow();
+    const events = [
+      { type: "CardDrawn", seat: 1, card: "CtpGamble", kept: false, roll: 9 },
+      { type: "RentFever", tile: 3, active: true },
+      { type: "FreeRentChanged", seat: 0, active: true },
+      { type: "LoanChanged", seat: 0, amount: 150_000 },
+    ];
+    expect(
+      parseServerMessage(
+        JSON.stringify({ type: "events", fromSeq: 1, toSeq: 4, events }),
+      ),
+    ).toMatchObject({ events });
+    const state = createGame(
+      { ...DEFAULT_GAME_CONFIG, cardDeck: "cotyphu" },
+      [0, 1].map((seat) => ({
+        playerId: `p${seat}`,
+        name: `P${seat}`,
+        control: "human" as const,
+      })),
+      7,
+      { now: 0 },
+    ).state;
+    const {
+      deck: _d,
+      discard: _x,
+      fortuneDeck: _f,
+      fortuneDiscard: _g,
+      ...rest
+    } = state;
+    const snapshot = {
+      ...rest,
+      pending: {
+        kind: "card-choice",
+        seat: 0,
+        deadline: 1,
+        cards: ["CtpGamble", "CtpViral"],
+      },
+    };
+    expect(
+      parseServerMessage(JSON.stringify({ ...welcome, snapshot })),
+    ).toMatchObject({ type: "welcome" });
   });
   it.each([false, true])(
     "retains the frozen resort festival marker %s",

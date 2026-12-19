@@ -88,6 +88,22 @@ debug socket has been removed; `/api/health` remains.
   is dressed. Seats without one show the client's default for that seat.
   Original outfits retain indices 0-49. The nine additional models occupy 50-58.
   Older clients ignore unfamiliar appearances and show a default character.
+- Protocol 12 adds the Cờ Tỷ Phú decks. `config.cardDeck` accepts
+  `"cotyphu"` beside `"classic"` and `"reworked"`; it deals separate 21-card
+  Cơ Hội and Khí Vận piles whose card ids start with `Ctp`. Two decisions are
+  new: `card-player {card, targets: Seat[]}`, answered with
+  `ChoosePlayer {seat}`, and `card-choice {cards}` (Golden Chance), answered
+  with `ChooseCard {index}`. A `buy` decision may carry `discountPercent`
+  (Black Friday). `UseRentCard` also accepts `CtpInsurance`. New events:
+  `RentFever {tile, active}`, `FreeRentChanged {seat, active}` and
+  `LoanChanged {seat, amount}`; players may carry `freeRent` and `loan`, and
+  properties `fever`. Older clients reload on the version mismatch.
+- Protocol 13 adds construction loans (`config.constructionLoans`). `Build`
+  may carry `loan: true`; `Refinance` answers the new `loan-due {tile, owed,
+  interest}` decision, and `Decline` there lets the bank foreclose. Players may
+  carry `buildLoan {tile, principal, owed, rate, dueLap}` and `credit {tier,
+  onTime}`; properties `foreclosedDebt`. New events: `BuildLoanChanged`,
+  `CreditChanged` and `ForeclosureChanged`.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,

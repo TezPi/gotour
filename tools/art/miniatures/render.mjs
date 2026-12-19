@@ -25,12 +25,20 @@ try {
       body: '<!doctype html><body style="background:#e7edf3;margin:0;display:grid;grid-template-columns:repeat(3,360px)"></body>',
     }),
   );
-  for (const mode of ["cast", "scenery"]) {
+  for (const mode of process.argv.includes("--houses-only")
+    ? ["houses"]
+    : ["cast", "scenery", "houses"]) {
+    await page.setViewportSize({
+      width: mode === "houses" ? 1440 : 1080,
+      height: 640,
+    });
     await page.goto(
       new URL("contact-sheet", server.resolvedUrls.local[0]).href,
     );
     const portraits = await page.evaluate(
       async ({ mode, angle }) => {
+        if (mode === "houses")
+          document.body.style.gridTemplateColumns = "repeat(4,360px)";
         const T = await import("/node_modules/three/build/three.module.js");
         const { GLTFLoader } = await import(
           "/node_modules/three/examples/jsm/loaders/GLTFLoader.js"
@@ -63,11 +71,11 @@ try {
         const names = [
           ...new Set(gltf.scene.children.map((c) => c.name.split("_")[0])),
         ];
-        if (names.length !== (mode === "cast" ? 9 : 6))
+        if (names.length !== { cast: 9, scenery: 6, houses: 20 }[mode])
           throw new Error("Unexpected miniature count");
         const out = {};
         ren.setClearColor(0, 0);
-        for (const name of names) {
+        for (const [index, name] of names.entries()) {
           const group = new T.Group();
           for (const m of gltf.scene.children)
             if (m.name.startsWith(`${name}_`)) {
@@ -77,7 +85,11 @@ try {
                 color: m.name.endsWith("glass")
                   ? 0x358ec4
                   : m.name.endsWith("trim")
-                    ? 0xe44030
+                    ? mode === "houses"
+                      ? [0xb94431, 0x257876, 0x374f87, 0xb35824, 0x69569d][
+                          index % 5
+                        ]
+                      : 0xe44030
                     : 0xffffff,
               });
               group
@@ -91,7 +103,12 @@ try {
             ext = bounds.getSize(new T.Vector3());
           camera.left = -0.355;
           camera.right = 0.355;
-          const k = mode === "cast" ? 1 : Math.max(ext.x, ext.y, ext.z) * 1.95;
+          const k =
+            mode === "houses"
+              ? 0.765
+              : mode === "cast"
+                ? 1
+                : Math.max(ext.x, ext.y, ext.z) * 1.95;
           camera.position.set(0, c.y + (mode === "cast" ? 0.12 : 0.85), 1.8);
           camera.lookAt(0, c.y, 0);
           camera.zoom = 1 / k;

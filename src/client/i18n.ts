@@ -77,6 +77,19 @@ const VI_DICT: Readonly<Record<string, string>> = {
   Championship: "Đại Hội",
   "Choose a city": "Chọn một thành phố",
   "Pay rent": "Trả tiền thuê",
+  "Construction loans and credit": "Vay vốn xây nhà và tín dụng",
+  "Choose a player": "Chọn người chơi",
+  "Choose the player your card applies to.":
+    "Chọn người chơi chịu tác dụng của thẻ.",
+  "Choose a card": "Chọn một lá",
+  "Keep one card; the other is discarded.":
+    "Giữ 1 lá, lá còn lại bị bỏ xuống xấp bài.",
+  "Construction loan due": "Khoản vay xây nhà đến hạn",
+  "You cannot repay it in full. Refinance for two more laps, or the bank forecloses.":
+    "Bạn không đủ tiền trả hết. Đảo nợ thêm 2 vòng, hoặc ngân hàng sẽ siết nợ.",
+  "Let the bank foreclose": "Để ngân hàng siết nợ",
+  Player: "Người chơi",
+  Card: "Lá bài",
   "Who starts?": "Ai đi trước?",
   "Turn order": "Thứ tự lượt chơi",
   "Start playing": "Bắt đầu chơi",

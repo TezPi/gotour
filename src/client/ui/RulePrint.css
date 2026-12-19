@@ -1,0 +1,109 @@
+.rule-print {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.rule-print img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  align-self: center;
+  box-shadow:
+    0 10px 24px #071e1952,
+    0 2px 3px #071e1936;
+}
+.rule-print span,
+.print-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font:
+    700 14px / 1.3 "Segoe UI",
+    sans-serif;
+}
+.rule-print:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.print-viewer {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.print-viewer::backdrop {
+  background: #031713f5;
+}
+.print-scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 86px;
+  display: grid;
+}
+.print-scroll img {
+  margin: auto;
+  display: block;
+  max-height: calc(100dvh - 20px);
+  max-width: 100%;
+  object-fit: contain;
+}
+.print-scroll[data-original="true"] img {
+  max-height: none;
+  max-width: none;
+}
+.print-controls {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 22px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: end;
+  gap: 10px;
+}
+.print-controls button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #f5d68caa;
+  border-radius: 9px;
+  color: #fff3cc;
+  background: #124437;
+  cursor: pointer;
+}
+.print-controls button:hover {
+  background: #216753;
+}
+@media (max-width: 850px) {
+  .print-controls {
+    top: 6px;
+    right: 10px;
+    flex-direction: row;
+  }
+  .print-scroll {
+    padding: 56px 4px 4px;
+    display: block;
+  }
+  .print-scroll img {
+    max-height: calc(100dvh - 60px);
+  }
+}

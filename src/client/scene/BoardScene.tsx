@@ -92,6 +92,7 @@ import {
   tileRotation,
   tileSize,
   townScale,
+  type Vec3,
   visibleFaces,
 } from "./board-layout.js";
 import {
@@ -109,10 +110,11 @@ import {
   woodRimTexture,
 } from "./board-textures.js";
 import { Coast } from "./Coast.js";
-import { heading, steerJet, stride } from "./choreography.js";
+import { restPose, steerJet, walkRoute } from "./choreography.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { FestivalParty } from "./festival-party.js";
 import { HousePlates } from "./house-plates.js";
+import { useHouseRows, windowLight } from "./house-rows.js";
 import {
   fitCorner,
   goldMatcap,
@@ -120,7 +122,6 @@ import {
   STADIUM_ANCHOR,
   trophyGeometry,
 } from "./Landmarks.js";
-import { restPose } from "./Mascot.js";
 import { useScenery } from "./miniatures.js";
 import {
   CenterCardDecks,
@@ -233,6 +234,29 @@ function passingPosition(
 ): [number, number, number] {
   const [x, z] = passingSpot(seat, tile, boardSize);
   return [x, ROAD_TOP + PAWN_LIFT, z];
+}
+
+function walkingPath(
+  seat: Seat,
+  from: number,
+  to: number,
+  size: BoardSize,
+  steps = 0,
+) {
+  const forward = (to - from + size) % size;
+  const distance = steps || (forward > size / 2 ? forward - size : forward);
+  const path: Vec3[] = [];
+  let startIndex = -1;
+  for (let i = 1; i <= Math.abs(distance); i++) {
+    const tile = (from + i * Math.sign(distance) + size) % size;
+    if (tile === 0 && startIndex === -1) startIndex = i - 1;
+    path.push(
+      i === Math.abs(distance)
+        ? pawnPosition(seat, to, size)
+        : passingPosition(seat, tile, size),
+    );
+  }
+  return { path, startIndex };
 }
 
 function BoardBase({
@@ -652,7 +676,6 @@ const GROWTH_STAGGER = 0.16;
 const GROWTH_SPAN = 0.6;
 const growthEase = gsap.parseEase("back.out(2.2)");
 /** Every small house on the lots, at most three on each of up to 48 spaces. */
-const HOUSE_CAPACITY = 144;
 const HOTEL_CAPACITY = 48;
 const RESORT_CAPACITY = 8;
 
@@ -676,9 +699,6 @@ function Towns({
     boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
 
   const details = useRef<THREE.InstancedMesh>(null);
-  const houseBodies = useRef<THREE.InstancedMesh>(null);
-  const houseTrims = useRef<THREE.InstancedMesh>(null);
-  const houseGlass = useRef<THREE.InstancedMesh>(null);
   const hotelBodies = useRef<THREE.InstancedMesh>(null);
   const hotelTrims = useRef<THREE.InstancedMesh>(null);
   const hotelGlass = useRef<THREE.InstancedMesh>(null);
@@ -691,16 +711,14 @@ function Towns({
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const { house, hotel, resortVilla } = useScenery();
+  const { hotel, resortVilla } = useScenery();
+  const houses = useHouseRows(atmosphere, board, countryMap);
   const landmark = useMemo(detailedLandmarkGeometry, []);
 
   const draw = useCallback(
     (view: PublicState | null, growth: Growth | null) => {
       if (
         !details.current ||
-        !houseBodies.current ||
-        !houseTrims.current ||
-        !houseGlass.current ||
         !hotelBodies.current ||
         !hotelTrims.current ||
         !hotelGlass.current ||
@@ -714,7 +732,7 @@ function Towns({
         return;
 
       let detailCount = 0;
-      let houseCount = 0;
+      houses.reset();
       let hotelCount = 0;
       let landmarkCount = 0;
       let resortCount = 0;
@@ -807,14 +825,7 @@ function Towns({
           ];
         };
 
-        const placePiece = (
-          plotX: number,
-          bodies: THREE.InstancedMesh,
-          trims: THREE.InstancedMesh,
-          glasses: THREE.InstancedMesh,
-          slot: number,
-          scaleMult = 1,
-        ) => {
+        const positionPiece = (plotX: number, scaleMult: number) => {
           const scale = stage();
           if (!scale) return false;
           const [x, z] = tilePoint(
@@ -823,7 +834,7 @@ function Towns({
             bandZ,
             size,
           );
-          // Buildings grow with the square lot, but their footprint never
+          // Buildings grow with the lot, but their footprint never
           // spills far past the plot onto the printed name.
           const grow = scaleMult * lotScale * BUILDING_GROWTH;
           const fit = Math.min(grow, (plot * 1.1) / BUILDING_DEPTH);
@@ -831,6 +842,17 @@ function Towns({
           dummy.position.set(x, LOT_TOP, z);
           dummy.scale.set(scale[0] * fit, scale[1] * grow, scale[0] * fit);
           dummy.updateMatrix();
+          return true;
+        };
+        const placePiece = (
+          plotX: number,
+          bodies: THREE.InstancedMesh,
+          trims: THREE.InstancedMesh,
+          glasses: THREE.InstancedMesh,
+          slot: number,
+          scaleMult = 1,
+        ) => {
+          if (!positionPiece(plotX, scaleMult)) return false;
           bodies.setMatrixAt(slot, dummy.matrix);
           trims.setMatrixAt(slot, dummy.matrix);
           trims.setColorAt(slot, color.set(roofColor));
@@ -854,17 +876,8 @@ function Towns({
           const offsets =
             level === 1 ? [0] : level === 2 ? [-0.21, 0.21] : [-0.31, 0, 0.31];
           for (const x of offsets) {
-            if (
-              placePiece(
-                x,
-                houseBodies.current,
-                houseTrims.current,
-                houseGlass.current,
-                houseCount,
-                level === 1 ? 1.32 : level === 2 ? 1.16 : 1,
-              )
-            )
-              houseCount += 1;
+            if (positionPiece(x, level === 1 ? 1.32 : level === 2 ? 1.16 : 1))
+              houses.add(tile.index, dummy.matrix, color.set(roofColor));
           }
         } else if (level === 4) {
           if (
@@ -894,10 +907,7 @@ function Towns({
       }
 
       details.current.count = detailCount;
-      houseBodies.current.count =
-        houseTrims.current.count =
-        houseGlass.current.count =
-          houseCount;
+      houses.finish();
       hotelBodies.current.count =
         hotelTrims.current.count =
         hotelGlass.current.count =
@@ -913,9 +923,6 @@ function Towns({
 
       for (const object of [
         details.current,
-        houseBodies.current,
-        houseTrims.current,
-        houseGlass.current,
         hotelBodies.current,
         hotelTrims.current,
         hotelGlass.current,
@@ -931,7 +938,18 @@ function Towns({
         object.computeBoundingSphere();
       }
     },
-    [preview, dummy, color, board, rule, size, lotScale, countryMap, maxLevel],
+    [
+      preview,
+      dummy,
+      color,
+      board,
+      rule,
+      size,
+      lotScale,
+      countryMap,
+      maxLevel,
+      houses,
+    ],
   );
 
   useEffect(() => {
@@ -951,21 +969,7 @@ function Towns({
     [landmark],
   );
 
-  const glassColor =
-    atmosphere === "night"
-      ? "#ffeb9c"
-      : atmosphere === "sunset"
-        ? "#ffd88a"
-        : "#4c88ad";
-  const glassEmissive =
-    atmosphere === "night"
-      ? "#ffbf47"
-      : atmosphere === "sunset"
-        ? "#ffaa3d"
-        : "#1d3d52";
-  const glassIntensity =
-    atmosphere === "night" ? 1.4 : atmosphere === "sunset" ? 0.65 : 0.08;
-
+  const glass = windowLight(atmosphere);
   const renderGroup = (
     key: string,
     geoms: {
@@ -996,28 +1000,14 @@ function Towns({
         <meshStandardMaterial vertexColors roughness={0.55} metalness={0.14} />
       </instancedMesh>
       <instancedMesh ref={glassRef} args={[geoms.glass, undefined, capacity]}>
-        <meshStandardMaterial
-          color={glassColor}
-          emissive={glassEmissive}
-          emissiveIntensity={glassIntensity}
-          roughness={0.2}
-          metalness={atmosphere === "day" ? 0.45 : 0.1}
-          toneMapped={atmosphere === "day"}
-        />
+        <meshStandardMaterial {...glass} />
       </instancedMesh>
     </group>
   );
 
   return (
     <>
-      {renderGroup(
-        "houses",
-        house,
-        HOUSE_CAPACITY,
-        houseBodies,
-        houseTrims,
-        houseGlass,
-      )}
+      <primitive object={houses.group} dispose={null} />
       {renderGroup(
         "hotels",
         hotel,
@@ -2663,106 +2653,29 @@ function SceneContent(props: BoardProps) {
             return;
           }
           await play((timeline) => {
-            const pose = poses[event.seat];
-            if (steps === 0) {
-              // A move without a route: one long leap to the destination.
-              const [x, y, z] = pawnPosition(
-                event.seat,
-                event.position,
-                boardSize,
-              );
-              const half = DECISION_TIMING.jumpAnimation / 2000;
-              stride(timeline, pose, 0, 1, true, 0, half * 2);
-              timeline.to(
-                pawn.position,
-                {
-                  x,
-                  z,
-                  duration: half * 2,
-                  ease: "power2.inOut",
-                },
-                0,
-              );
-              timeline.to(
-                pawn.position,
-                { y: y + 1.6, duration: half, ease: "power2.out" },
-                0,
-              );
-              timeline.to(
-                pawn.position,
-                { y, duration: half, ease: "bounce.out" },
-                half,
-              );
-              timeline.call(paySalary, [], half * 2);
-            } else {
-              // A board-game walk: one hop per tile, a settle on the last.
-              // Corners passed on the way are turned on the road. World Tour
-              // and card moves follow the same road past Start, hopping
-              // faster and lower to fit the longest dice walk.
-              const count = Math.abs(steps);
-              const pace =
-                Math.min(
-                  DECISION_TIMING.stepAnimation,
-                  DECISION_TIMING.walkAnimation / count,
-                ) / DECISION_TIMING.stepAnimation;
-              const duration = (DECISION_TIMING.stepAnimation / 1000) * pace;
-              const lift = 0.29 * pace;
-              let priorX = pawn.position.x;
-              let priorZ = pawn.position.z;
-              let yaw = 0;
-              for (let step = 1; step <= count; step++) {
-                const tile =
-                  (((from + step * Math.sign(steps)) % boardSize) + boardSize) %
-                  boardSize;
-                const last = step === count;
-                const [x, y, z] = last
-                  ? pawnPosition(event.seat, tile, boardSize)
-                  : passingPosition(event.seat, tile, boardSize);
-                const at = (step - 1) * duration;
-                yaw = heading(yaw, x - priorX, z - priorZ);
-                stride(
-                  timeline,
-                  pose,
-                  count === 1 ? yaw * 0.35 : yaw,
-                  step,
-                  last,
-                  at,
-                  duration,
-                );
-                priorX = x;
-                priorZ = z;
-                if (tile === 0)
-                  timeline.call(paySalary, [], at + duration * 0.9);
-                timeline.to(
-                  pawn.position,
-                  {
-                    x,
-                    z,
-                    duration: duration * 0.94,
-                    ease: last ? "sine.out" : "none",
-                  },
-                  at,
-                );
-                timeline.to(
-                  pawn.position,
-                  {
-                    y: y + lift,
-                    duration: duration * 0.4,
-                    ease: "power1.out",
-                  },
-                  at,
-                );
-                timeline.to(
-                  pawn.position,
-                  {
-                    y,
-                    duration: duration * 0.4,
-                    ease: "power1.in",
-                  },
-                  at + duration * 0.4,
-                );
-              }
-            }
+            const { path, startIndex } = walkingPath(
+              event.seat,
+              from,
+              event.position,
+              boardSize,
+              steps,
+            );
+            const duration =
+              steps === 0
+                ? DECISION_TIMING.jumpAnimation
+                : Math.min(
+                    DECISION_TIMING.stepAnimation * path.length,
+                    DECISION_TIMING.walkAnimation,
+                  );
+            walkRoute(
+              timeline,
+              pawn.position,
+              poses[event.seat],
+              path,
+              duration / 1000,
+              startIndex,
+              paySalary,
+            );
           }, context);
           if (generation !== moveGeneration) return;
           paySalary();
@@ -2785,17 +2698,26 @@ function SceneContent(props: BoardProps) {
               });
             }, context);
           else {
-            snap(context.next);
-            const landing = pawn.position.y;
+            const before = context.previous?.players.find(
+              (p) => p.seat === event.seat,
+            );
+            const after = context.next.players.find(
+              (p) => p.seat === event.seat,
+            );
+            if (!before || !after) return snap(context.next);
+            const { path } = walkingPath(
+              event.seat,
+              before.position,
+              after.position,
+              boardSize,
+            );
             await play((timeline) => {
-              timeline.fromTo(
+              walkRoute(
+                timeline,
                 pawn.position,
-                { y: landing + 1.6 },
-                {
-                  y: landing,
-                  duration: DECISION_TIMING.islandAnimation / 1000,
-                  ease: "bounce.out",
-                },
+                poses[event.seat],
+                path,
+                DECISION_TIMING.islandAnimation / 1000,
               );
             }, context);
           }

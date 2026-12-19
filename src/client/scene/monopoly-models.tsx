@@ -30,10 +30,11 @@ import {
   type Vec3,
 } from "./board-layout.js";
 import { deckCardBackTexture } from "./board-textures.js";
-import { buildCharacterGeometry } from "./character-models.js";
+import { buildCharacterGeometry, HIP, SHOULDER } from "./character-models.js";
+import { type PawnPose, stepLeg } from "./choreography.js";
 import { bake } from "./Landmarks.js";
-import { type FigureMotion, Mascot, type PawnPose } from "./Mascot.js";
-import { COUNTRY_LANDMARK_SCALE } from "./town-layout.js";
+import { type FigureMotion, Mascot } from "./Mascot.js";
+import { CENTERPIECE } from "./town-layout.js";
 
 // ── Procedural PBR Environment Map ───────────────────────────────────────────
 
@@ -259,25 +260,92 @@ export function CharacterFigure({
   return model ? (
     <Mascot model={model} {...motion} />
   ) : (
-    <ClassicFigure appearance={appearance} />
+    <ClassicFigure appearance={appearance} pose={motion.pose} />
   );
 }
 
-function ClassicFigure({ appearance }: { appearance: Appearance }) {
+function ClassicFigure({
+  appearance,
+  pose,
+}: {
+  appearance: Appearance;
+  pose?: PawnPose;
+}) {
+  const legL = useRef<THREE.Mesh>(null);
+  const legR = useRef<THREE.Mesh>(null);
+  const armL = useRef<THREE.Mesh>(null);
+  const armR = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (
+      !pose ||
+      !legL.current ||
+      !legR.current ||
+      !armL.current ||
+      !armR.current
+    )
+      return;
+    const stride = Math.sin(pose.phase) * pose.walk;
+    const lift = Math.cos(pose.phase) * pose.walk;
+    stepLeg(legL.current, HIP, 0, HIP - 0.07, stride, Math.max(0, lift));
+    stepLeg(legR.current, HIP, 0, HIP - 0.07, -stride, Math.max(0, -lift));
+    armL.current.rotation.x = 0.58 * stride;
+    armR.current.rotation.x = -0.27 * stride;
+  });
+  const articulated = !!pose;
   const character = useMemo(
-    () => buildCharacterGeometry(appearance),
-    [appearance],
+    () => buildCharacterGeometry(appearance, articulated),
+    [appearance, articulated],
   );
   useEffect(
     () => () => {
+      if (character.limbs)
+        for (const part of Object.values(character.limbs)) part?.dispose();
       character.body.dispose();
       character.metallic?.dispose();
       character.glow?.dispose();
     },
     [character],
   );
+  const limbs = character.limbs;
   return (
     <>
+      {limbs && (
+        <>
+          <mesh ref={legL} geometry={limbs.legL} position-y={HIP} castShadow>
+            <meshStandardMaterial vertexColors roughness={0.52} />
+          </mesh>
+          <mesh ref={legR} geometry={limbs.legR} position-y={HIP} castShadow>
+            <meshStandardMaterial vertexColors roughness={0.52} />
+          </mesh>
+          <mesh
+            ref={armL}
+            geometry={limbs.armL}
+            position-y={SHOULDER}
+            castShadow
+          >
+            <meshStandardMaterial vertexColors roughness={0.52} />
+          </mesh>
+          <group ref={armR} position-y={SHOULDER}>
+            <mesh geometry={limbs.armR} castShadow>
+              <meshStandardMaterial vertexColors roughness={0.52} />
+            </mesh>
+            {limbs.metal && (
+              <mesh geometry={limbs.metal} castShadow>
+                <meshStandardMaterial
+                  vertexColors
+                  roughness={0.2}
+                  metalness={0.85}
+                />
+              </mesh>
+            )}
+            {limbs.glow && (
+              <mesh geometry={limbs.glow}>
+                <meshBasicMaterial vertexColors toneMapped={false} />
+              </mesh>
+            )}
+          </group>
+        </>
+      )}
       {/* Glossy vinyl-toy finish: a clear coat over a soft base. */}
       <mesh geometry={character.body} castShadow receiveShadow>
         <meshPhysicalMaterial
@@ -323,24 +391,38 @@ export function MonopolyToken({
   const legendary = skinOf(appearance).rarity === "legendary";
   const modelRef = useRef<THREE.Group>(null);
   const figureRef = useRef<THREE.Group>(null);
+  const standRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
     const t = animated ? clock.elapsedTime + seat * 0.87 : 0;
     if (modelRef.current) {
       modelRef.current.rotation.y =
-        Math.PI / 4 + pose.yaw + Math.sin(t * 1.1) * (active ? 0.1 : 0.035);
+        Math.PI / 4 +
+        pose.yaw +
+        (1 - pose.walk) * Math.sin(t * 1.1) * (active ? 0.1 : 0.035);
     }
-    if (figureRef.current) {
-      const height =
-        pose.height * (1 + Math.sin(t * 2.35) * (active ? 0.019 : 0.011));
+    if (figureRef.current && standRef.current) {
+      const idle = 1 - pose.walk;
+      const height = 1 + idle * Math.sin(t * 2.35) * (active ? 0.019 : 0.011);
       const width = 1 / Math.sqrt(height);
+      const sway = Math.cos(pose.phase) * pose.walk;
+      standRef.current.scale.set(
+        1 - 0.46 * pose.walk,
+        1 - 0.97 * pose.walk,
+        1 - 0.46 * pose.walk,
+      );
+      standRef.current.visible = pose.walk < 0.98;
       figureRef.current.scale.set(width, height, width);
-      figureRef.current.position.y = 0.07 * (1 - height);
-      figureRef.current.rotation.set(
-        pose.lean,
+      figureRef.current.position.set(
+        0.012 * sway,
+        0.07 * (standRef.current.scale.y - height),
         0,
-        Math.sin(t * 1.5) * 0.016 + pose.stride * 0.065,
+      );
+      figureRef.current.rotation.set(
+        0.06 * pose.walk,
+        0,
+        idle * Math.sin(t * 1.5) * 0.016 - 0.038 * sway,
       );
     }
     if (ringRef.current) {
@@ -367,24 +449,26 @@ export function MonopolyToken({
         </mesh>
       )}
       <group ref={modelRef} rotation={[0, Math.PI / 4, 0]} scale={0.94}>
-        {/* Chamfered enameled character stand plinth in the player's color */}
-        <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.156, 0.178, 0.06, 24]} />
-          <meshStandardMaterial
-            color={color}
-            roughness={0.28}
-            metalness={0.18}
-          />
-        </mesh>
-        {/* Brushed gold trim collar */}
-        <mesh position={[0, 0.064, 0]}>
-          <cylinderGeometry args={[0.142, 0.15, 0.012, 24]} />
-          <meshStandardMaterial
-            color="#f5cb5c"
-            roughness={0.24}
-            metalness={0.82}
-          />
-        </mesh>
+        <group ref={standRef}>
+          {/* Chamfered enameled character stand plinth in the player's color */}
+          <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.156, 0.178, 0.06, 24]} />
+            <meshStandardMaterial
+              color={color}
+              roughness={0.28}
+              metalness={0.18}
+            />
+          </mesh>
+          {/* Brushed gold trim collar */}
+          <mesh position={[0, 0.064, 0]}>
+            <cylinderGeometry args={[0.142, 0.15, 0.012, 24]} />
+            <meshStandardMaterial
+              color="#f5cb5c"
+              roughness={0.24}
+              metalness={0.82}
+            />
+          </mesh>
+        </group>
         {/* Sculpted 3D stylized character figurine */}
         <group ref={figureRef}>
           <CharacterFigure
@@ -1019,10 +1103,34 @@ function buildCountryMonument(countryMap: CountryMapId): {
   const cyl = (rt: number, rb: number, h: number, s = 16) =>
     new THREE.CylinderGeometry(rt, rb, h, s);
 
+  const ring = (radius: number, y: number, color: string, tube = 0.009) => ({
+    geometry: new THREE.TorusGeometry(radius, tube, 6, 40).rotateX(Math.PI / 2),
+    position: [0, y, 0] as Vec3,
+    color,
+  });
+  const gold = "#f1bd55";
+  const terrace = () => [
+    {
+      geometry: cyl(0.48, CENTERPIECE.radius, 0.026, 40),
+      color: "#476060",
+      position: [0, 0.013, 0] as Vec3,
+    },
+    ring(0.48, 0.027, gold),
+    ...Array.from({ length: 16 }, (_, i) => ({
+      geometry: cyl(0.014, 0.018, 0.024, 8),
+      color: "#fff2cf",
+      position: [
+        0.469 * Math.cos((i * Math.PI) / 8),
+        0.036,
+        0.469 * Math.sin((i * Math.PI) / 8),
+      ] as Vec3,
+    })),
+  ];
   switch (countryMap) {
     case "vn": {
       // Việt Nam: Tháp Rùa Hồ Gươm (Turtle Tower on emerald lotus lake) + Lanterns
       const solid = bake([
+        ...terrace(),
         // Stone lake rim & emerald water disc
         {
           geometry: cyl(0.46, 0.48, 0.036, 28),
@@ -1040,6 +1148,46 @@ function buildCountryMonument(countryMap: CountryMapId): {
           color: "#5ba84c",
           position: [0, 0.068, 0],
         },
+        // Layered cornices and raised ridge ends frame the three storeys.
+        ...[
+          [0.28, 0.35, 0.27],
+          [0.46, 0.28, 0.21],
+          [0.603, 0.18, 0.17],
+        ].flatMap(([y, w, d]) => [
+          {
+            geometry: box(w, 0.023, d),
+            color: "#863820",
+            position: [0, y, 0] as Vec3,
+          },
+          {
+            geometry: box(w + 0.006, 0.009, d + 0.006),
+            color: gold,
+            position: [0, y + 0.012, 0] as Vec3,
+          },
+          ...[-1, 1].flatMap((side) =>
+            [-1, 1].map((front) => ({
+              geometry: box(0.06, 0.015, 0.019),
+              color: "#b34928",
+              position: [(side * w) / 2, y + 0.023, (front * d) / 2] as Vec3,
+              rotation: [0, 0, side * 0.6] as Vec3,
+            })),
+          ),
+        ]),
+        ...[-0.075, 0, 0.075].map((x) => ({
+          geometry: cyl(0.021, 0.021, 0.23, 16).rotateX(Math.PI / 2),
+          color: "#4d3826",
+          position: [x, 0.222, 0] as Vec3,
+        })),
+        {
+          geometry: box(0.038, 0.067, 0.113),
+          color: "#613e28",
+          position: [0, 0.55, 0],
+        },
+        ...[-0.36, 0.36].map((x) => ({
+          geometry: cyl(0.008, 0.011, 0.163, 8),
+          color: "#692e23",
+          position: [x, 0.092, 0.3] as Vec3,
+        })),
         // Tier 1 yellow-ochre heritage base
         {
           geometry: box(0.28, 0.18, 0.22),
@@ -1111,14 +1259,35 @@ function buildCountryMonument(countryMap: CountryMapId): {
             position: [x, 0.062, z] as Vec3,
           },
         ]),
-        // Iconic red curved Cầu Thê Húc arching onto the lake edge
-        {
-          geometry: new THREE.TorusGeometry(0.16, 0.02, 7, 16, Math.PI),
-          color: "#d93026",
-          position: [0.27, 0.032, 0.25],
-          rotation: [0, -Math.PI / 4, 0],
-          scale: [1, 0.65, 1.3],
-        },
+        // Arched footbridge with a pair of red rails and gold-capped posts.
+        ...Array.from({ length: 11 }, (_, i) => {
+          const x = (i - 5) * 0.032,
+            y = 0.058 + 0.048 * (1 - (x / 0.16) ** 2);
+          return [
+            {
+              geometry: box(0.034, 0.014, 0.068),
+              color: "#bd3929",
+              position: [x, y, 0.344] as Vec3,
+            },
+            ...[0.314, 0.374].flatMap((z) => [
+              {
+                geometry: box(0.035, 0.011, 0.01),
+                color: "#ef4a21",
+                position: [x, y + 0.041, z] as Vec3,
+                rotation: [0, 0, -x * 3] as Vec3,
+              },
+              ...(i % 2 === 0
+                ? [
+                    {
+                      geometry: cyl(0.006, 0.008, 0.053, 6),
+                      color: gold,
+                      position: [x, y + 0.025, z] as Vec3,
+                    },
+                  ]
+                : []),
+            ]),
+          ];
+        }).flat(),
       ]);
       const glow = bake([
         // Golden star pinnacle & festive Hoi An glowing lanterns on corners
@@ -1139,6 +1308,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
     case "us": {
       // Mỹ: Statue of Liberty on Star-Fort Granite Pedestal
       const solid = bake([
+        ...terrace(),
         // Star fort granite base
         {
           geometry: cyl(0.36, 0.4, 0.07, 10),
@@ -1155,6 +1325,23 @@ function buildCountryMonument(countryMap: CountryMapId): {
           color: "#e6e0d4",
           position: [0, 0.32, 0],
         },
+        ring(0.364, 0.071, gold),
+        ...[0.102, 0.253, 0.387].map((y) => ({
+          geometry: box(y < 0.3 ? 0.36 : 0.3, 0.023, y < 0.3 ? 0.36 : 0.3),
+          color: "#aa9174",
+          position: [0, y, 0] as Vec3,
+        })),
+        ...[-0.096, -0.032, 0.032, 0.096].map((x) => ({
+          geometry: box(0.034, 0.052, 0.016),
+          color: "#665846",
+          position: [x, 0.32, 0.133] as Vec3,
+        })),
+        ...[-0.08, -0.04, 0, 0.04, 0.08].map((x) => ({
+          geometry: cyl(0.009, 0.022, 0.254, 8),
+          color: "#469d8b",
+          position: [x, 0.516, 0.082] as Vec3,
+          rotation: [0, 0, 0.16] as Vec3,
+        })),
         // Oxidized copper patina robed body
         {
           geometry: cyl(0.085, 0.125, 0.34, 14),
@@ -1167,7 +1354,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
           color: "#7ad1ba",
           position: [0, 0.78, 0],
         },
-        ...[-0.6, -0.3, 0, 0.3, 0.6].map((ang) => ({
+        ...[-1.17, -0.78, -0.39, 0, 0.39, 0.78, 1.17].map((ang) => ({
           geometry: new THREE.ConeGeometry(0.012, 0.075, 5),
           color: "#8ce0c9",
           position: [
@@ -1215,6 +1402,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
     case "jp": {
       // Nhật Bản: Mount Fuji + Vermilion Torii Gate + Sakura Blossom Tree
       const solid = bake([
+        ...terrace(),
         // Zen garden gravel circular terrace
         {
           geometry: cyl(0.45, 0.48, 0.038, 28),
@@ -1231,6 +1419,49 @@ function buildCountryMonument(countryMap: CountryMapId): {
           geometry: cyl(0.055, 0.145, 0.18, 18),
           color: "#ffffff",
           position: [0, 0.52, -0.05],
+        },
+        ...[-1, 1].flatMap((side) => [
+          {
+            geometry: box(0.09, 0.024, 0.056),
+            color: "#232d38",
+            position: [side * 0.244, 0.411, 0.22] as Vec3,
+            rotation: [0, 0, side * 0.3] as Vec3,
+          },
+          {
+            geometry: cyl(0.032, 0.034, 0.063, 10),
+            color: "#343645",
+            position: [side * 0.14, 0.069, 0.22] as Vec3,
+          },
+          {
+            geometry: box(0.06, 0.012, 0.06),
+            color: "#555863",
+            position: [side * 0.24, 0.133, 0.3] as Vec3,
+          },
+          {
+            geometry: cyl(0.022, 0.029, 0.047, 8),
+            color: "#808391",
+            position: [side * 0.24, 0.058, 0.3] as Vec3,
+          },
+        ]),
+        {
+          geometry: box(0.047, 0.069, 0.02),
+          color: gold,
+          position: [0, 0.349, 0.248],
+        },
+        ...[
+          [-0.31, 0.284, 0.147],
+          [-0.208, 0.32, 0.108],
+          [0.316, 0.19, 0.161],
+          [0.292, 0.236, 0.112],
+        ].map(([x, y, z], i) => ({
+          geometry: new THREE.SphereGeometry(0.071, 10, 6),
+          color: i % 2 ? "#ffc9e0" : "#ff8fac",
+          position: [x, y, z] as Vec3,
+        })),
+        {
+          geometry: cyl(0.014, 0.023, 0.168, 8),
+          color: "#754537",
+          position: [0.305, 0.113, 0.141],
         },
         // Vermilion Torii Gate standing proudly in front of Fuji
         ...[-0.14, 0.14].map((x) => ({
@@ -1285,6 +1516,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
     case "kr": {
       // Hàn Quốc: N Seoul Tower + Hanok Pavilion on Namsan Terrace
       const solid = bake([
+        ...terrace(),
         // Stone hillside terrace
         {
           geometry: cyl(0.44, 0.48, 0.05, 24),
@@ -1317,6 +1549,26 @@ function buildCountryMonument(countryMap: CountryMapId): {
           geometry: cyl(0.12, 0.135, 0.055, 18),
           color: "#f6f8fa",
           position: [0.06, 0.81, -0.04],
+        },
+        {
+          geometry: cyl(0.13, 0.135, 0.035, 22),
+          color: "#17688c",
+          position: [0.06, 0.791, -0.04],
+        },
+        ...[0.86, 0.935, 1.011].map((y) => ({
+          geometry: cyl(0.025, 0.029, 0.032, 10),
+          color: "#faf5e6",
+          position: [0.06, y, -0.04] as Vec3,
+        })),
+        ...[-0.226, -0.16, -0.094].map((x) => ({
+          geometry: box(0.022, 0.08, 0.015),
+          color: "#973a2e",
+          position: [x, 0.173, 0.232] as Vec3,
+        })),
+        {
+          geometry: box(0.25, 0.022, 0.24),
+          color: "#245e60",
+          position: [-0.16, 0.21, 0.15],
         },
         // Red & white antenna spire
         {
@@ -1359,6 +1611,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
     case "cn": {
       // Trung Quốc: Temple of Heaven (Thiên Đàn) - Triple Blue-Roof Imperial Rotunda
       const solid = bake([
+        ...terrace(),
         // 3-tier circular white marble altar terrace
         {
           geometry: cyl(0.44, 0.47, 0.045, 28),
@@ -1381,6 +1634,28 @@ function buildCountryMonument(countryMap: CountryMapId): {
           color: "#c92922",
           position: [0, 0.21, 0],
         },
+        ...[
+          [0.295, 0.283],
+          [0.23, 0.46],
+          [0.168, 0.602],
+        ].map(([r, y]) => ring(r, y, gold)),
+        ...Array.from({ length: 16 }, (_, i) => {
+          const angle = (Math.PI * i) / 8;
+          return {
+            geometry: cyl(0.011, 0.014, 0.155, 8),
+            color: gold,
+            position: [
+              0.22 * Math.cos(angle),
+              0.21,
+              0.22 * Math.sin(angle),
+            ] as Vec3,
+          };
+        }),
+        ...[-0.36, 0.36].map((x) => ({
+          geometry: cyl(0.009, 0.013, 0.131, 8),
+          color: "#88492e",
+          position: [x, 0.075, 0.28] as Vec3,
+        })),
         // Tier 1 Royal Cobalt Blue Eaves
         {
           geometry: cyl(0.19, 0.295, 0.095, 24),
@@ -1430,6 +1705,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
     default: {
       // World Tour: Iconic Miniature Eiffel Tower & Grand Fountain Plaza
       const solid = bake([
+        ...terrace(),
         // Octagonal marble podium
         {
           geometry: cyl(0.4, 0.44, 0.05, 8),
@@ -1443,9 +1719,41 @@ function buildCountryMonument(countryMap: CountryMapId): {
             geometry: cyl(0.024, 0.052, 0.46, 6),
             color: "#877666",
             position: [Math.cos(a) * 0.145, 0.26, Math.sin(a) * 0.145] as Vec3,
-            rotation: [Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32] as Vec3,
+            rotation: [-Math.sin(a) * 0.38, 0, Math.cos(a) * 0.38] as Vec3,
           };
         }),
+        ...[0, 1, 2, 3].flatMap((side) => {
+          const a = (side * Math.PI) / 2;
+          return [
+            {
+              geometry: new THREE.TorusGeometry(
+                0.13,
+                0.016,
+                6,
+                18,
+                Math.PI,
+              ).rotateY(a),
+              color: "#826443",
+              position: [
+                0.125 * Math.sin(a),
+                0.065,
+                0.125 * Math.cos(a),
+              ] as Vec3,
+            },
+            ...[-1, 1].map((sign) => ({
+              geometry: box(0.017, 0.287, 0.018)
+                .rotateZ(sign * 0.637)
+                .rotateY(a),
+              color: "#755941",
+              position: [
+                Math.sin(a) * 0.072,
+                0.45,
+                Math.cos(a) * 0.072,
+              ] as Vec3,
+            })),
+          ];
+        }),
+        ring(0.38, 0.051, gold),
         // 1st observation deck
         {
           geometry: box(0.28, 0.036, 0.28),
@@ -1498,11 +1806,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
   }
 }
 
-/**
- * Iconic Country Centerpiece Monument standing on the north crest of the
- * central dice plaza ([-0.76, -0.76]): completely clear of dice, roads, and
- * back lots, giving every country board unmistakable 3D identity!
- */
+/** The north side of the dice plaza, facing the camera. */
 export function CountryCenterpiece({
   countryMap,
   atmosphere,
@@ -1545,7 +1849,7 @@ export function CountryCenterpiece({
     for (let i = 0; i < 16; i++) {
       const phase = (t * 0.16 + i / 16) % 1;
       const angle = i * 1.9 + t * 0.45;
-      const radius = 0.25 + (i % 5) * 0.18;
+      const radius = 0.2 + (i % 5) * 0.09;
       const y =
         countryMap === "jp" ? 1.05 * (1 - phase) + 0.08 : 0.15 + phase * 0.95;
       dummy.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -1563,9 +1867,9 @@ export function CountryCenterpiece({
 
   return (
     <group
-      position={[-0.74, LAWN_TOP, -0.74]}
+      position={[CENTERPIECE.offset, LAWN_TOP, CENTERPIECE.offset]}
       rotation={[0, Math.PI / 4, 0]}
-      scale={0.92 * COUNTRY_LANDMARK_SCALE}
+      scale={[CENTERPIECE.width, CENTERPIECE.height, CENTERPIECE.depth]}
       name={`country-centerpiece-${mapTheme.id}`}
     >
       <mesh geometry={solid} castShadow receiveShadow>

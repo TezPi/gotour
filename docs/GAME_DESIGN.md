@@ -450,6 +450,50 @@ lack Escape.
 "Keep" cards are held as described above; the engine prompts to use them only when
 they are legal and relevant.
 
+## Construction loans and credit (room option)
+
+With `constructionLoans`, a player short of cash for a build on their own city
+may borrow part of its cost (`LOAN_RULES` in `shared/board/timing.ts`):
+
+- One loan per player at a time, never on foreclosed land. Tier B starts with a
+  150,000 limit at 10%; two on-time repayments lift it to A (300,000, 5%), four
+  to S (500,000, 5%, the whole cost). A default drops it to C (50,000, 20%, no
+  Hotels) and resets the count. Tiers other than S borrow at most 70%.
+- Each pass of Start adds the rate on the principal. After three laps the loan
+  is repaid automatically when the cash covers it.
+- Otherwise a `loan-due` decision opens: refinance (pay the interest so far,
+  two more laps, rate +5) or decline and let the bank foreclose: the buildings
+  are seized without refund and the city earns no rent until its owner, passing
+  Start with enough cash, pays the debt plus 20%. A new owner clears it.
+- Bots never borrow. Bankruptcy writes the loan off.
+
+## Cờ Tỷ Phú decks (21 Cơ Hội + 21 Khí Vận)
+
+A room may choose `cardDeck: "cotyphu"`. Like the classic decks, Cơ Hội spaces
+draw from one pile and Khí Vận spaces from the other; held cards return to the
+pile they came from. Amounts live in `CTP_AMOUNTS` (`shared/board/timing.ts`).
+The card faces reuse the game's own flat drawings. Rules adapted to this board:
+
+- Stations become the nearest beach ahead (Express Ticket); jail is the Island,
+  visited without being stuck (Underworld Visit, Disputed Inheritance).
+- "The player on your left" is the next player in turn order (Market Shake-up),
+  "on your right" the previous one (Startup Partners).
+- Market Shake-up gives each player's cheapest city with no houses; Asset Swap
+  gives away the drawer's cheapest such city. Fire Sale and Asset Swap may be
+  declined.
+- Forced House Sale and Material Price Storm remove one building level from an
+  opponent city; the bank refunds 50% of that level. There is no auction.
+- Land Fever triples one of your properties' rent until your next turn starts.
+- Black Friday moves to the nearest free property ahead and offers it at 50%.
+- Golden Chance draws two more Cơ Hội cards; the drawer plays one and discards
+  the other.
+- Risk Insurance cancels one rent (like Guardian Angel). Appeal Bond is an
+  Island escape card. Interest-free Bailout lends 150,000 the moment cash falls
+  below zero, before any forced sale, and takes it back on the next pass of Start.
+- Farm Rescue makes the next stop free of rent, whatever that stop is.
+- Teleports (Position Swap, Ally Relief, Ride the Wind, Getaway, Underworld Visit)
+  neither pay salary nor count a lap; Storm Ride counts a lap but pays nothing.
+
 ## Dice
 
 - Uniform 2d6 from server-injected entropy. A double on a normal roll (including the roll
@@ -626,3 +670,59 @@ in a four-player run. See [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md) and
 - **Quick match** (2p / 4p, matchmaking) - Phase 4.
 - **Ranked** (rating per mode) - Phase 7.
 - **2v2 teams** (shared win conditions, can't pay rent to teammates) - Phase 7.
+
+## Sân Chơi rules (room option `extraRules`)
+
+Each expanded rule is off unless listed in `config.extraRules`; numbers live in
+`EXTRA_RULE_AMOUNTS` (`shared/board/timing.ts`). Playable now: 1-3 (construction
+loans, `constructionLoans`) and 4-30 through `extraRules`.
+
+- **Cycles (6):** three doubles in a row by anyone move the economy Stable →
+  Boom (rent +50%, construction -20%) → Recession (rent -50%) → Stable.
+- **Bubbles (7):** entering Recession bursts every country with three Hotels:
+  its rent falls to 30% for two rounds.
+- **Infrastructure (8):** a city next to its owner's beach earns +30% rent.
+- **Inflation (9):** every five rounds rent, prices and the salary rise by 10%
+  (salary +10,000 per step).
+- **Eminent domain (14):** every tenth round a random owned city returns to the
+  bank; its owner gets 150% of the land and the buildings at cost.
+- **Maintenance (16):** a third odd move total in a row costs 10,000 a house and
+  40,000 a Hotel, or the tallest building loses a level when unaffordable.
+- **Takeover (17):** an opponent's empty city can be bought out at 250% of its
+  land, never one of a complete set.
+- **Tolls (22):** passing a beach whose owner holds two or more costs 10,000.
+- **Progressive tax (23):** the Tax office takes nothing below 300,000 net worth,
+  10% of cash up to 700,000 and 20% above.
+- **Vacant land (24):** an empty city past three of its owner's laps costs 15,000
+  a lap.
+- **Community fund (26):** taxes, upkeep and fines fill a fund paid to the
+  poorest player when a round ends.
+- **Bonds (10), deposits (27), venture (28), insurance (18):** bank operations
+  before a roll, one per player per round: 100,000 bonds paying 15,000 a lap;
+  a 100,000 deposit returning 120% after two laps (85% early); a 50,000 venture
+  die paying 0/1×/1×/2×/2×/4×; disaster cover refunding 80% of a quake's damage
+  and default cover extending a due construction loan by two laps, each at
+  30,000 a lap.
+- **Mall (11):** a Hotel becomes a mall for 200% of its land: double rent and
+  10,000 from everyone walking past.
+- **Zoning (13):** a city not part of a complete set may join a neighbouring
+  city's country for its land price.
+- **Community service (21):** leave the Island by paying 10,000 to the poorest.
+- **Inheritance (25):** adds an Estate card: take an empty city from anyone else
+  or the bank for 30% of its land.
+- **Bankruptcy protection (29):** once a match, a debtor may freeze their debts
+  for two laps instead of selling; they buy and build nothing meanwhile.
+- **Careers (30):** chosen before the first roll: Contractor (construction -20%),
+  Banker (double loan limit), Broker (buyouts -15%), Lawyer (free Island exit).
+- **Offers (4, 12, 15, 20):** before rolling (one bank operation or offer per
+  round) a player proposes a deal; the other player gets an `offer` decision
+  to accept or decline, defaulting to decline. Loan: borrow 100,000, repay
+  130,000 after two laps or lose the cheapest property. Joint venture: the
+  partner pays half the invested value of the proposer's best city and takes
+  half its rent. Lease: the tenant builds on the proposer's cheapest empty city
+  for three rounds and takes 70% of its rent. Alliance: allies pay each other
+  50% rent; outsiders pay 120% on an allied property.
+- **Auctions (5, 19):** a foreclosure (rule 1) or a debtor's chosen property
+  opens at 50% of its invested value; bidders in turn order raise by 10% or
+  drop out until one remains. An unsold foreclosure returns to the bank; a
+  debtor short of cash goes back to selling. One reverse auction per round.

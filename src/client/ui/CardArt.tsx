@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
-import type {
-  ChanceCard,
-  ClassicCard,
-  PolytourChanceCard,
+import {
+  type ChanceCard,
+  type ClassicCard,
+  isCtpCard,
+  type PolytourChanceCard,
 } from "../../shared/engine/index.js";
+import { ctpCardArt } from "./ctp-cards.js";
 
 export const CLASSIC_CARD_IMAGES: Readonly<Record<ClassicCard, string>> = {
   ChanceAdvanceStart: "/assets/cards/chance-go-start.webp",
@@ -611,7 +613,10 @@ export default function CardArt({
       />
     );
   }
-  const [background, subject] = ART[card as PolytourChanceCard](roll);
+  // Cờ Tỷ Phú cards borrow a drawing; a die shows only a 1-6 roll.
+  const [background, subject] = isCtpCard(card)
+    ? ART[ctpCardArt(card)](roll !== undefined && roll <= 6 ? roll : undefined)
+    : ART[card as PolytourChanceCard](roll);
   return (
     <svg
       className={className}

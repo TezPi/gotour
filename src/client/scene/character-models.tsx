@@ -14,6 +14,14 @@ type Part = {
 
 /** Vinyl body, polished metal and unlit glowing accents, one mesh each. */
 export type CharacterMeshes = {
+  limbs?: {
+    legL: THREE.BufferGeometry;
+    legR: THREE.BufferGeometry;
+    armL: THREE.BufferGeometry;
+    armR: THREE.BufferGeometry;
+    metal: THREE.BufferGeometry | null;
+    glow: THREE.BufferGeometry | null;
+  };
   body: THREE.BufferGeometry;
   metallic: THREE.BufferGeometry | null;
   glow: THREE.BufferGeometry | null;
@@ -34,6 +42,8 @@ const dome = (r: number, theta: number, w = 22) =>
   new THREE.SphereGeometry(r, w, 12, 0, PI * 2, 0, theta);
 
 // Chibi proportions: a big head on a short body standing on the plinth collar.
+export const HIP = 0.155;
+export const SHOULDER = 0.252;
 const HEAD_Y = 0.372;
 const HEAD_R = 0.104;
 const HAT_Y = HEAD_Y + HEAD_R * 0.8;
@@ -47,6 +57,7 @@ function bakeOrNull(parts: readonly Part[]) {
 /** Builds one dressed character; the plinth in the seat colour is separate. */
 export function buildCharacterGeometry(
   appearance: Appearance,
+  articulate = false,
 ): CharacterMeshes {
   const skin = CLASSIC_SKINS[appearance.skin] ?? CLASSIC_SKINS[0];
   const female = appearance.gender === "female";
@@ -86,9 +97,44 @@ export function buildCharacterGeometry(
     hand[2] + z,
   ];
 
-  buildLowerBody(skin, female, b, m);
+  // Keep the flat portrait bake. On the board, pivot shoes at the hip
+  // and sleeves at the shoulder, including the prop in the right hand.
+  const legL: Part[] = [],
+    legR: Part[] = [],
+    armL: Part[] = [],
+    armR: Part[] = [],
+    propMetal: Part[] = [],
+    propGlow: Part[] = [];
+  const collect =
+    (pieces: Part[]): Add =>
+    (geometry, color, position, rotation, scale) => {
+      pieces.push({ geometry, color, position, rotation, scale });
+    };
+  const split = (left: Part[], right: Part[], fallback: Add): Add => {
+    if (!articulate) return fallback;
+    const l = collect(left),
+      r = collect(right);
+    return (geometry, color, position, rotation, scale) => {
+      const x = position?.[0] ?? 0;
+      (x === 0 ? fallback : x < 0 ? l : r)(
+        geometry,
+        color,
+        position,
+        rotation,
+        scale,
+      );
+    };
+  };
+  buildLowerBody(skin, female, split(legL, legR, b), split(legL, legR, m));
   buildTorso(skin, female, b, m, g);
-  buildArms(skin, female, shoulder, hand, b, m);
+  buildArms(
+    skin,
+    female,
+    shoulder,
+    hand,
+    split(armL, armR, b),
+    split(armL, armR, m),
+  );
   b(cyl(0.034, 0.038, 0.04, 12), c.skin, [0, HEAD_Y - 0.09, 0]);
   if (!coversHead) {
     buildHead(skin, female, b);
@@ -97,9 +143,21 @@ export function buildCharacterGeometry(
   }
   buildHat(skin, b, m, g);
   buildBack(skin, b, m, g);
-  buildProp(skin, at, b, m, g);
+  if (articulate)
+    buildProp(skin, at, collect(armR), collect(propMetal), collect(propGlow));
+  else buildProp(skin, at, b, m, g);
 
   return {
+    limbs: articulate
+      ? {
+          legL: bake(legL).translate(0, -HIP, 0),
+          legR: bake(legR).translate(0, -HIP, 0),
+          armL: bake(armL).translate(0, -SHOULDER, 0),
+          armR: bake(armR).translate(0, -SHOULDER, 0),
+          metal: bakeOrNull(propMetal)?.translate(0, -SHOULDER, 0) ?? null,
+          glow: bakeOrNull(propGlow)?.translate(0, -SHOULDER, 0) ?? null,
+        }
+      : undefined,
     body: bake(body),
     metallic: bakeOrNull(metal),
     glow: bakeOrNull(glow),
@@ -378,9 +436,10 @@ function buildLowerBody(skin: Skin, female: boolean, b: Add, m: Add) {
   };
   switch (skin.torso) {
     case "robe":
-      // Floor length for everyone, with a hem trim ring.
-      b(cyl(0.064, 0.122, 0.2, 22), c.main, [0, 0.172, 0]);
-      b(torus(0.118, 0.01, PI * 2, 24), c.trim, [0, 0.08, 0], [PI / 2, 0, 0]);
+      // Lift the hem just above the shoes so the stride reads at board scale.
+      legs(c.lower);
+      b(cyl(0.064, 0.114, 0.163, 22), c.main, [0, 0.191, 0]);
+      b(torus(0.111, 0.01, PI * 2, 24), c.trim, [0, 0.114, 0], [PI / 2, 0, 0]);
       return;
     case "aodai":
       legs(c.lower, "#3a2a20");

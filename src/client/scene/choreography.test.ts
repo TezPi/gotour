@@ -1,7 +1,13 @@
 import { gsap } from "gsap";
 import { Group } from "three";
 import { describe, expect, it } from "vitest";
-import { heading, steerJet, stride } from "./choreography.js";
+import {
+  heading,
+  restPose,
+  steerJet,
+  stepLeg,
+  walkRoute,
+} from "./choreography.js";
 
 describe("board movement", () => {
   it("turns towards the next tile without spinning at the angle boundary", () => {
@@ -12,20 +18,46 @@ describe("board movement", () => {
   });
 
   it("alternates steps and settles within the movement budget", () => {
-    const pose = { yaw: 0, stride: 0, lean: 0, height: 1, cheer: 0 };
+    const pose = restPose();
+    const pawn = new Group();
     const timeline = gsap.timeline({ paused: true });
-    stride(timeline, pose, 0.7, 1, false, 0, 0.3);
-    stride(timeline, pose, 2.3, 2, true, 0.3, 0.3);
-    expect(timeline.duration()).toBeCloseTo(0.6);
-    timeline.time(0.12);
-    expect(pose.stride).toBeGreaterThan(0);
-    expect(pose.height).toBeGreaterThan(1);
-    timeline.time(0.24);
-    expect(pose.height).toBeLessThan(1);
-    timeline.time(0.42);
-    expect(pose.stride).toBeLessThan(0);
+    let paid = 0;
+    walkRoute(
+      timeline,
+      pawn.position,
+      pose,
+      [
+        [1, 0, 0],
+        [1, 0, 1],
+        [1, 0, 2],
+      ],
+      0.9,
+      1,
+      () => {
+        paid++;
+      },
+    );
+    expect(timeline.duration()).toBeCloseTo(0.9);
+    const l = new Group(),
+      r = new Group();
+    let left = false,
+      right = false;
+    for (let frame = 1; frame < 90; frame++) {
+      timeline.time(frame / 100);
+      expect(pawn.position.y).toBe(0);
+      expect(paid).toBe(frame < 60 ? 0 : 1);
+      const swing = Math.sin(pose.phase) * pose.walk,
+        lift = Math.cos(pose.phase) * pose.walk;
+      stepLeg(l, 0.076, 0, 0.076, swing, Math.max(0, lift));
+      stepLeg(r, 0.076, 0, 0.076, -swing, Math.max(0, -lift));
+      expect(Math.min(l.position.y, r.position.y)).toBeLessThan(0.08);
+      left ||= l.position.y > 0.1;
+      right ||= r.position.y > 0.1;
+    }
+    expect(left && right).toBe(true);
     timeline.progress(1);
-    expect(pose).toMatchObject({ yaw: 0, stride: 0, lean: 0, height: 1 });
+    expect(pose).toMatchObject(restPose());
+    expect(pawn.position.toArray()).toEqual([1, 0, 2]);
     timeline.kill();
   });
 

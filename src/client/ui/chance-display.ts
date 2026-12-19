@@ -13,179 +13,24 @@ import {
   economyRule,
   type GameConfig,
   type GameEvent,
-  isEscapeCard,
+  isCtpCard,
+  isKeepCard,
   type PublicState,
   worldTourRule,
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
+import { cardName } from "./card-names.js";
+import { describeCtpCard } from "./ctp-cards.js";
 
-export const CARD_NAMES: Record<ChanceCard, string> = {
-  "Grand Tour": "Grand tour",
-  Stranded: "Naufrage",
-  "Jet Set": "Jet-set",
-  "Stadium Call": "Direction le championnat",
-  Windfall: "Bonne fortune",
-  "Parking Fine": "Stationnement",
-  Birthday: "Anniversaire",
-  Audit: "Contrôle fiscal",
-  "Guardian Angel": "Ange gardien",
-  Coupon: "Bon de réduction",
-  Earthquake: "Tremblement de terre",
-  "Land Swap": "Échange de terrain",
-  Detour: "Détour",
-  Contractor: "Coup de pouce",
-  "Rescue Boat": "Bateau de secours",
-  Escape: "Carte d’évasion",
-  Charity: "Solidarité",
-  Tailwind: "Vent arrière",
-  "Power Cut": "Coupure de courant",
-  "Forced Sale": "Vente forcée",
-  Shield: "Bouclier",
-  Patron: "Mécène",
-  "Fan Trip": "Supporters",
-  Gift: "Cadeau",
-  "Roll Again": "Rejouez",
-  ChanceAdvanceStart: "Avancez jusqu’au Départ",
-  ChanceTopEstate: "Direction le quartier prestigieux",
-  ChanceMidAvenue: "Direction l’avenue centrale",
-  ChanceEarlyAvenue: "Direction la rue voisine",
-  ChanceNearestUtility: "Service le plus proche",
-  ChanceNearestStation: "Gare la plus proche",
-  ChanceFirstStation: "Voyage à la première gare",
-  ChanceNextStation: "Gare suivante",
-  ChanceFreeEscape: "Sortie de prison gratuite",
-  ChanceBackThree: "Reculez de 3 cases",
-  ChanceGoToJail: "Allez en prison",
-  ChancePropertyRepair: "Réparations générales",
-  ChanceSpeedFine: "Amende pour excès de vitesse",
-  ChanceBankDividend: "Dividende de la banque",
-  ChanceChairman: "Président du conseil",
-  ChanceLoanMatures: "Prêt immobilier arrivé à terme",
-  FortuneAdvanceStart: "Avancez jusqu’au Départ",
-  FortuneBankInterest: "Erreur de la banque en votre faveur",
-  FortuneDoctorFee: "Frais de médecin",
-  FortuneStockSale: "Vente d’actions",
-  FortuneFreeEscape: "Sortie de prison gratuite",
-  FortuneGoToJail: "Allez en prison",
-  FortuneHolidayFund: "Fonds de vacances arrivé à terme",
-  FortuneTaxRefund: "Remboursement d’impôts",
-  FortuneBirthday: "C’est votre anniversaire",
-  FortuneLifeInsurance: "Assurance-vie arrivée à terme",
-  FortuneHospitalFee: "Frais d’hôpital",
-  FortuneSchoolFee: "Frais de scolarité",
-  FortuneConsultFee: "Honoraires de conseil",
-  FortuneStreetRepair: "Réparation de voirie",
-  FortuneBeautyPrize: "Deuxième prix de beauté",
-  FortuneInheritance: "Vous héritez",
-};
-const ENGLISH_CARD_NAMES: Record<ChanceCard, string> = {
-  "Grand Tour": "Grand Tour",
-  Stranded: "Stranded",
-  "Jet Set": "Jet Set",
-  "Stadium Call": "Championship call",
-  Windfall: "Windfall",
-  "Parking Fine": "Parking fine",
-  Birthday: "Birthday",
-  Audit: "Tax audit",
-  "Guardian Angel": "Guardian angel",
-  Coupon: "Rent coupon",
-  Earthquake: "Earthquake",
-  "Land Swap": "Land swap",
-  Detour: "Detour",
-  Contractor: "Contractor",
-  "Rescue Boat": "Rescue boat",
-  Escape: "Escape card",
-  Charity: "Charity",
-  Tailwind: "Tailwind",
-  "Power Cut": "Power cut",
-  "Forced Sale": "Forced sale",
-  Shield: "Shield",
-  Patron: "Patron",
-  "Fan Trip": "Fan trip",
-  Gift: "Gift",
-  "Roll Again": "Roll again",
-  ChanceAdvanceStart: "Advance to Start",
-  ChanceTopEstate: "Advance to Top Estate",
-  ChanceMidAvenue: "Advance to Central Avenue",
-  ChanceEarlyAvenue: "Advance to Early Avenue",
-  ChanceNearestUtility: "Advance to Nearest Utility",
-  ChanceNearestStation: "Advance to Nearest Station",
-  ChanceFirstStation: "Trip to First Station",
-  ChanceNextStation: "Advance to Next Station",
-  ChanceFreeEscape: "Get Out of Jail Free",
-  ChanceBackThree: "Go Back 3 Spaces",
-  ChanceGoToJail: "Go to Jail",
-  ChancePropertyRepair: "General Property Repairs",
-  ChanceSpeedFine: "Speeding Fine",
-  ChanceBankDividend: "Bank Pays Dividend",
-  ChanceChairman: "Chairman of the Board",
-  ChanceLoanMatures: "Building Loan Matures",
-  FortuneAdvanceStart: "Advance to Start",
-  FortuneBankInterest: "Bank Error in Your Favor",
-  FortuneDoctorFee: "Doctor's Fee",
-  FortuneStockSale: "From Sale of Stock",
-  FortuneFreeEscape: "Get Out of Jail Free",
-  FortuneGoToJail: "Go to Jail",
-  FortuneHolidayFund: "Holiday Fund Matures",
-  FortuneTaxRefund: "Income Tax Refund",
-  FortuneBirthday: "It Is Your Birthday",
-  FortuneLifeInsurance: "Life Insurance Matures",
-  FortuneHospitalFee: "Pay Hospital Fees",
-  FortuneSchoolFee: "Pay School Fees",
-  FortuneConsultFee: "Receive Consultancy Fee",
-  FortuneStreetRepair: "Street Repair Assessment",
-  FortuneBeautyPrize: "Second Prize in Beauty Contest",
-  FortuneInheritance: "You Inherit 100 k",
-};
-const VIETNAMESE_CARD_NAMES: Partial<Record<ChanceCard, string>> = {
-  Escape: "Thẻ Ra Tù Miễn Phí",
-  ChanceAdvanceStart: "Tiến đến ô Bắt Đầu",
-  ChanceTopEstate: "Đi đến Đặc Khu Đắt Giá",
-  ChanceMidAvenue: "Đi đến Đại Lộ Miền Trung",
-  ChanceEarlyAvenue: "Đi đến Khu Phố Đầu",
-  ChanceNearestUtility: "Đến Khu Tiện Ích Gần Nhất",
-  ChanceNearestStation: "Đến Nhà Ga Gần Nhất",
-  ChanceFirstStation: "Du Hành Đến Nhà Ga Đầu Tiên",
-  ChanceNextStation: "Đến Nhà Ga Kế Tiếp",
-  ChanceFreeEscape: "Ra Tù Miễn Phí",
-  ChanceBackThree: "Lùi Lại 3 Ô",
-  ChanceGoToJail: "Vào Tù Ngay Lập Tức",
-  ChancePropertyRepair: "Sửa Chữa Toàn Bộ Nhà Cửa",
-  ChanceSpeedFine: "Phạt Chạy Quá Tốc Độ",
-  ChanceBankDividend: "Ngân Hàng Chia Cổ Tức",
-  ChanceChairman: "Đắc Cử Chủ Tịch Hội Đồng",
-  ChanceLoanMatures: "Khoản Vay Xây Dựng Đáo Hạn",
-  FortuneAdvanceStart: "Tiến đến ô Bắt Đầu",
-  FortuneBankInterest: "Lỗi Ngân Hàng Có Lợi Cho Bạn",
-  FortuneDoctorFee: "Phí Khám Bác Sĩ",
-  FortuneStockSale: "Bán Cổ Phiếu Có Lãi",
-  FortuneFreeEscape: "Ra Tù Miễn Phí",
-  FortuneGoToJail: "Vào Tù Ngay Lập Tức",
-  FortuneHolidayFund: "Quỹ Nghỉ Lễ Đáo Hạn",
-  FortuneTaxRefund: "Hoàn Thuế Thu Nhập",
-  FortuneBirthday: "Chúc Mừng Sinh Nhật",
-  FortuneLifeInsurance: "Bảo Hiểm Nhân Thọ Đáo Hạn",
-  FortuneHospitalFee: "Thanh Toán Viện Phí",
-  FortuneSchoolFee: "Đóng Học Phí",
-  FortuneConsultFee: "Nhận Phí Tư Vấn",
-  FortuneStreetRepair: "Đóng Phí Sửa Chữa Đường Phố",
-  FortuneBeautyPrize: "Giải Nhì Cuộc Thi Sắc Đẹp",
-  FortuneInheritance: "Nhận Tiền Thừa Kế",
-};
-export function cardName(card: ChanceCard): string {
-  return t(
-    CARD_NAMES[card],
-    ENGLISH_CARD_NAMES[card],
-    VIETNAMESE_CARD_NAMES[card],
-  );
-}
+export { CARD_NAMES, cardName } from "./card-names.js";
 
 /** Extra rules for reference browsing, without exposing the private deck order. */
 export function describeChanceCardDetails(
   card: ChanceCard,
   config: GameConfig,
 ): readonly string[] {
+  if (isCtpCard(card)) return [];
   const rules = ruleEconomy(economyRule(config));
   const sale = config.sellBackPercent ?? rules.sellBackPercent;
   const shielded = t(
@@ -587,12 +432,7 @@ export function describeCard(
   state: PublicState,
 ): CardPresentation {
   const card = describeChanceCard(event.card, state.config, event.roll);
-  if (
-    (event.card === "Guardian Angel" ||
-      event.card === "Coupon" ||
-      isEscapeCard(event.card)) &&
-    !event.kept
-  ) {
+  if (isKeepCard(event.card) && !event.kept) {
     return {
       ...card,
       badge: t(
@@ -605,8 +445,13 @@ export function describeCard(
         "Already in your hand.",
         "Bạn đã có thẻ này trên tay.",
       ),
-      text:
-        event.card === "Guardian Angel"
+      text: isCtpCard(event.card)
+        ? t(
+            "Vous possédez déjà cette carte. Ce doublon ne rejoint pas votre main.",
+            "You already hold this card. The duplicate is not added to your hand.",
+            "Bạn đã giữ thẻ này. Thẻ trùng lặp được trả về xấp bài.",
+          )
+        : event.card === "Guardian Angel"
           ? t(
               "Vous possédez déjà cette protection. Ce doublon ne rejoint pas votre main.",
               "You already have this protection. The duplicate is not added to your hand.",
@@ -635,6 +480,13 @@ export function describeChanceCard(
   /** The die a drawn Detour or Tailwind rolled; absent in the catalogue. */
   roll?: number,
 ): CardPresentation {
+  if (isCtpCard(card)) {
+    const ctp = describeCtpCard(card);
+    // A drawn dice card shows what it rolled.
+    return roll === undefined
+      ? ctp
+      : { ...ctp, badge: `${ctp.badge} · ${roll}` };
+  }
   const base = { title: cardName(card), tone: "gain" as const };
   const steps = roll === undefined ? "1-6" : `${roll}`;
   const rules = ruleEconomy(economyRule(config));

@@ -15,6 +15,7 @@ import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
+import { useHouseRows } from "./house-rows.js";
 import { useScenery } from "./miniatures.js";
 import { CountryCenterpiece } from "./monopoly-models.js";
 import {
@@ -70,7 +71,7 @@ const growthEase = gsap.parseEase("back.out(2.2)");
 const TREES = 96;
 const TREE_PUFFS = TREES * 2;
 const LAYERS = ["body", "trim", "glass"] as const;
-const STYLES = ["house", "hotel", "resortVilla"] as const;
+const STYLES = ["hotel", "resortVilla"] as const;
 const PLOT_HEIGHT = [0, 0.25, 0.36, 0.4, 0.545, 0.65];
 
 function TownBuildings({
@@ -94,6 +95,7 @@ function TownBuildings({
   const scenery = useScenery();
   const plots = townPlots({ boardRule: rule, boardSize: size });
   const board = getBoard({ boardRule: rule, boardSize: size });
+  const houses = useHouseRows(atmosphere, board, countryMap);
   const meshes = useRef<Record<string, THREE.InstancedMesh | null>>({});
 
   const trunks = useRef<THREE.InstancedMesh>(null);
@@ -154,6 +156,7 @@ function TownBuildings({
       };
       for (const [index, tree] of TOWN_TREES.entries()) plantTree(tree, index);
       let craneAt: TownPlot | null = null;
+      houses.reset();
       for (const plot of plots) {
         // An unsold plot stays an empty outline; only purchases build here.
         const building = view ? getProperty(view, plot.tile) : null;
@@ -194,27 +197,25 @@ function TownBuildings({
           continue;
         }
         // Fit the same models inside the smaller street envelopes.
-        const style = beach ? "resortVilla" : level < 3 ? "house" : "hotel";
-        const width = beach
-          ? 0.79
-          : level === 1
-            ? 0.84
-            : level === 2
-              ? 1
-              : 0.54;
+        const style = beach ? "resortVilla" : level <= 3 ? "house" : "hotel";
+        const width = beach ? 0.79 : level === 1 ? 0.84 : level <= 3 ? 1 : 0.54;
         const height = beach
           ? 0.66
-          : PLOT_HEIGHT[level] / (level < 3 ? 0.347 : 0.67);
+          : PLOT_HEIGHT[level] / (level <= 3 ? 0.347 : 0.67);
         dummy.position.set(x, LAWN_TOP + 0.03, z);
         dummy.scale.set(
           w * width * spread,
           height * rise,
-          (beach ? 0.84 : level < 3 ? width : 0.72) * spread,
+          (beach ? 0.84 : level <= 3 ? width : 0.72) * spread,
         );
         dummy.updateMatrix();
-        for (const layer of LAYERS)
-          place(style + layer, layer === "trim" ? owner : undefined);
+        if (style === "house")
+          houses.add(plot.tile, dummy.matrix, color.set(owner));
+        else
+          for (const layer of LAYERS)
+            place(style + layer, layer === "trim" ? owner : undefined);
       }
+      houses.finish();
       for (const [key, batch] of Object.entries(instanced)) {
         if (!batch) continue;
         batch.count = counts[key] ?? 0;
@@ -252,7 +253,7 @@ function TownBuildings({
         }
       }
     },
-    [preview, dummy, color, plots, board, theme.treePalette, size],
+    [preview, dummy, color, plots, board, theme.treePalette, size, houses],
   );
   useEffect(() => {
     handle.current = { draw };
@@ -272,6 +273,7 @@ function TownBuildings({
         : WINDOW_COLOR;
   return (
     <>
+      <primitive object={houses.group} dispose={null} />
       {["plinth", "flag", "pole"].map((shape) => (
         <instancedMesh
           key={shape}

@@ -75,10 +75,116 @@ export type GameConfig = {
   /** Missing on saved matches: retain Medium decisions. */
   readonly botDifficulty?: BotDifficulty;
   readonly giftCanBankrupt?: boolean;
-  /** "classic" uses the separate 16-card Cơ Hội and 16-card Khí Vận decks. */
+  /**
+   * "classic" uses the separate 16-card Cơ Hội and 16-card Khí Vận decks;
+   * "cotyphu" the separate 21-card Cờ Tỷ Phú Cơ Hội and Khí Vận decks.
+   */
   readonly cardDeck?: CardDeckMode;
+  /** Construction loans, credit tiers and foreclosure; off when missing. */
+  readonly constructionLoans?: boolean;
+  /** Expanded "Sân Chơi" rules switched on for this room. */
+  readonly extraRules?: readonly ExtraRule[];
 };
-export type CardDeckMode = "classic" | "reworked";
+/** The expanded rules a room can switch on, by their Sân Chơi number. */
+export const EXTRA_RULES = [
+  "cycles", // 6
+  "bubbles", // 7
+  "infrastructure", // 8
+  "inflation", // 9
+  "eminentDomain", // 14
+  "maintenance", // 16
+  "takeover", // 17
+  "tolls", // 22
+  "progressiveTax", // 23
+  "vacantTax", // 24
+  "communityFund", // 26
+  "bonds", // 10
+  "mall", // 11
+  "zoning", // 13
+  "insurance", // 18
+  "communityService", // 21
+  "inheritance", // 25
+  "deposits", // 27
+  "venture", // 28
+  "chapter11", // 29
+  "careers", // 30
+  "p2pLending", // 4
+  "foreclosureAuction", // 5
+  "jointVenture", // 12
+  "sublease", // 15
+  "reverseAuction", // 19
+  "alliances", // 20
+] as const;
+/** What one player can propose to another (rules 4, 12, 15, 20). */
+export type Offer =
+  | { readonly type: "loan"; readonly tile: number }
+  | { readonly type: "venture"; readonly tile: number }
+  | { readonly type: "lease"; readonly tile: number }
+  | { readonly type: "alliance" };
+export const CAREERS = ["contractor", "banker", "broker", "lawyer"] as const;
+export type Career = (typeof CAREERS)[number];
+export type Cover = "disaster" | "default";
+export type ExtraRule = (typeof EXTRA_RULES)[number];
+export type EconomyPhase = "stable" | "boom" | "recession";
+/** Table-wide economy of the expanded rules. */
+export type EconomyState = {
+  readonly phase: EconomyPhase;
+  /** Doubles rolled in a row, by anyone. */
+  readonly doubles: number;
+  /** Community relief fund, held by the bank until paid out. */
+  readonly fund: number;
+};
+export type PlayerExtras = {
+  /** Odd move totals in a row (maintenance). */
+  readonly oddStreak?: number;
+  /** Bank bonds held, each at its face value. */
+  readonly bonds?: number;
+  readonly deposit?: { readonly amount: number; readonly maturesLap: number };
+  /** The round of this player's last bank operation (one per round). */
+  readonly financeRound?: number;
+  readonly disasterCover?: true;
+  readonly defaultCover?: true;
+  /** Bankruptcy protection: debts frozen until this lap. */
+  readonly protectedUntilLap?: number;
+  readonly usedProtection?: true;
+  readonly career?: Career;
+  /** A loan from another player, secured on one property (rule 4). */
+  readonly p2pLoan?: {
+    readonly lender: Seat;
+    readonly owed: number;
+    readonly dueLap: number;
+    readonly tile: number;
+  };
+  /** Real estate alliance partner (rule 20). */
+  readonly ally?: Seat;
+};
+export type PropertyExtras = {
+  /** Laps this city stayed empty at its owner's passes of Start. */
+  readonly vacantLaps?: number;
+  /** A burst bubble: reduced rent until this round. */
+  readonly burstUntilRound?: number;
+  /** A Hotel converted into a shopping mall. */
+  readonly mall?: true;
+  /** Rezoned into another country's set. */
+  readonly country?: string;
+  /** Joint venture partner sharing half the rent (rule 12). */
+  readonly partner?: Seat;
+  /** A tenant who may build here and keeps most of the rent (rule 15). */
+  readonly tenant?: { readonly seat: Seat; readonly untilRound: number };
+};
+export type CreditTier = "S" | "A" | "B" | "C";
+export type Credit = { readonly tier: CreditTier; readonly onTime: number };
+/** A bank loan that paid for building on one property. */
+export type BuildLoan = {
+  readonly tile: number;
+  readonly principal: number;
+  /** Principal plus the interest added on each pass of Start. */
+  readonly owed: number;
+  readonly rate: number;
+  /** Due once the borrower's lap count reaches this value. */
+  readonly dueLap: number;
+};
+export type CardDeckMode = "classic" | "reworked" | "cotyphu";
 export type BotDifficulty = "easy" | "medium" | "hard";
 export const LEGACY_CHANCE_CARDS = [
   "Grand Tour",
@@ -156,11 +262,77 @@ export const CLASSIC_CARDS = [
   ...CLASSIC_CHANCE_CARDS,
   ...CLASSIC_FORTUNE_CARDS,
 ] as const;
+/** The 21 Cờ Tỷ Phú Cơ Hội cards. */
+export const CTP_CHANCE_CARDS = [
+  "CtpLandFever",
+  "CtpPositionSwap",
+  "CtpQuake",
+  "CtpBlackFriday",
+  "CtpZoning",
+  "CtpFireSale",
+  "CtpGamble",
+  "CtpVisitIsland",
+  "CtpExpress",
+  "CtpShakeUp",
+  "CtpViral",
+  "CtpAssetSwap",
+  "CtpRichSteal",
+  "CtpInsurance",
+  "CtpWorldTicket",
+  "CtpMonopolyContract",
+  "CtpStormRide",
+  "CtpGetaway",
+  "CtpAllyRelief",
+  "CtpGoldenChance",
+  "CtpMaterialStorm",
+] as const;
+/** The 21 Cờ Tỷ Phú Khí Vận cards. */
+export const CTP_FORTUNE_CARDS = [
+  "CtpForcedHouseSale",
+  "CtpJackpot",
+  "CtpStartup",
+  "CtpPropertyTax",
+  "CtpDisasterFund",
+  "CtpDividend",
+  "CtpTaxRaid",
+  "CtpSlushFund",
+  "CtpScandal",
+  "CtpFarmRescue",
+  "CtpStartupPartner",
+  "CtpAppeal",
+  "CtpWedding",
+  "CtpCommunity",
+  "CtpCrisis",
+  "CtpLottery",
+  "CtpInheritance",
+  "CtpHealthInsurance",
+  "CtpRecession",
+  "CtpCraftFair",
+  "CtpBailout",
+] as const;
+export const CTP_CARDS = [
+  ...CTP_CHANCE_CARDS,
+  ...CTP_FORTUNE_CARDS,
+  "CtpEstate",
+] as const;
+export type CtpChanceCard = (typeof CTP_CHANCE_CARDS)[number];
+export type CtpFortuneCard = (typeof CTP_FORTUNE_CARDS)[number];
+export type CtpCard = (typeof CTP_CARDS)[number] | "CtpEstate";
 export type ClassicChanceCard = (typeof CLASSIC_CHANCE_CARDS)[number];
 export type ClassicFortuneCard = (typeof CLASSIC_FORTUNE_CARDS)[number];
 export type ClassicCard = (typeof CLASSIC_CARDS)[number];
 export type PolytourChanceCard = (typeof CHANCE_CARDS)[number];
-export type ChanceCard = PolytourChanceCard | ClassicCard;
+export type ChanceCard = PolytourChanceCard | ClassicCard | CtpCard;
+export function isCtpCard(card: ChanceCard): card is CtpCard {
+  return (CTP_CARDS as readonly string[]).includes(card);
+}
+/** Cards that belong to a separate Khí Vận deck, classic or Cờ Tỷ Phú. */
+export function isFortuneDeckCard(card: ChanceCard): boolean {
+  return (
+    (CLASSIC_FORTUNE_CARDS as readonly string[]).includes(card) ||
+    (CTP_FORTUNE_CARDS as readonly string[]).includes(card)
+  );
+}
 /** Cards that cost the drawer money, a turn or ground; framed as bad cards. */
 export const BAD_CHANCE_CARDS: readonly ChanceCard[] = [
   "Stranded",
@@ -180,6 +352,21 @@ export const BAD_CHANCE_CARDS: readonly ChanceCard[] = [
   "FortuneHospitalFee",
   "FortuneSchoolFee",
   "FortuneStreetRepair",
+  "CtpGamble",
+  "CtpVisitIsland",
+  "CtpShakeUp",
+  "CtpStormRide",
+  "CtpGetaway",
+  "CtpStartup",
+  "CtpPropertyTax",
+  "CtpDisasterFund",
+  "CtpTaxRaid",
+  "CtpScandal",
+  "CtpFarmRescue",
+  "CtpWedding",
+  "CtpCrisis",
+  "CtpInheritance",
+  "CtpRecession",
 ];
 /** Attacks a Shield absorbs: the first one aimed at a shielded property. */
 export const SHIELDED_CARDS: readonly ChanceCard[] = [
@@ -187,16 +374,36 @@ export const SHIELDED_CARDS: readonly ChanceCard[] = [
   "Power Cut",
   "Forced Sale",
   "Land Swap",
+  "CtpQuake",
+  "CtpZoning",
+  "CtpFireSale",
+  "CtpAssetSwap",
+  "CtpMaterialStorm",
+  "CtpForcedHouseSale",
 ];
-export type RentCard = "Guardian Angel" | "Coupon";
-export type EscapeCard = "Escape" | "ChanceFreeEscape" | "FortuneFreeEscape";
-export type KeepCard = RentCard | EscapeCard;
+export type RentCard = "Guardian Angel" | "Coupon" | "CtpInsurance";
+export type EscapeCard =
+  | "Escape"
+  | "ChanceFreeEscape"
+  | "FortuneFreeEscape"
+  | "CtpAppeal";
+/** Bailout is held but never chosen: it opens a loan when cash runs out. */
+export type KeepCard = RentCard | EscapeCard | "CtpBailout";
 export function isEscapeCard(card: ChanceCard): card is EscapeCard {
   return (
     card === "Escape" ||
     card === "ChanceFreeEscape" ||
-    card === "FortuneFreeEscape"
+    card === "FortuneFreeEscape" ||
+    card === "CtpAppeal"
   );
+}
+export function isRentCard(card: ChanceCard): card is RentCard {
+  return (
+    card === "Guardian Angel" || card === "Coupon" || card === "CtpInsurance"
+  );
+}
+export function isKeepCard(card: ChanceCard): card is KeepCard {
+  return isRentCard(card) || isEscapeCard(card) || card === "CtpBailout";
 }
 export function isClassicFortuneCard(
   card: ChanceCard,
@@ -216,7 +423,19 @@ export type TargetCard =
   | "Forced Sale"
   | "Shield"
   | "Patron"
-  | "Gift";
+  | "Gift"
+  | "CtpLandFever"
+  | "CtpQuake"
+  | "CtpZoning"
+  | "CtpFireSale"
+  | "CtpAssetSwap"
+  | "CtpWorldTicket"
+  | "CtpMonopolyContract"
+  | "CtpMaterialStorm"
+  | "CtpForcedHouseSale"
+  | "CtpEstate";
+/** Cards that make the drawer pick another player. */
+export type PlayerCard = "CtpPositionSwap" | "CtpAllyRelief";
 export type PlayerState = {
   readonly playerId: string;
   readonly name: string;
@@ -233,6 +452,14 @@ export type PlayerState = {
   readonly properties: readonly number[];
   readonly heldCards: readonly KeepCard[];
   readonly travelPending: boolean;
+  /** Farm Rescue: the next property this player stops on charges no rent. */
+  readonly freeRent?: true;
+  /** Bailout: a bank loan repaid on the next pass of Start. */
+  readonly loan?: number;
+  readonly buildLoan?: BuildLoan;
+  /** Missing until the first construction loan event: tier B. */
+  readonly credit?: Credit;
+  readonly extras?: PlayerExtras;
 };
 export type PropertyState = {
   readonly tile: number;
@@ -242,6 +469,11 @@ export type PropertyState = {
   readonly powerCutUntilLap?: number;
   /** Shield: absorbs the next attack card aimed at this property. */
   readonly shielded?: true;
+  /** Land Fever: triple rent until the owner's next turn starts. */
+  readonly fever?: true;
+  /** Foreclosed: no rent until the owner pays this debt on a pass of Start. */
+  readonly foreclosedDebt?: number;
+  readonly extras?: PropertyExtras;
 };
 type DecisionBase = { readonly seat: Seat; readonly deadline: number };
 export type PendingDecision = DecisionBase &
@@ -257,6 +489,8 @@ export type PendingDecision = DecisionBase &
         readonly kind: "buy";
         readonly tile: number;
         readonly maxLevel: BuildLevel;
+        /** Black Friday: this purchase costs this percentage less. */
+        readonly discountPercent?: number;
       }
     | {
         readonly kind: "build";
@@ -282,6 +516,37 @@ export type PendingDecision = DecisionBase &
         readonly kind: "sell";
         readonly targets: readonly number[];
         readonly creditor: Seat | null;
+      }
+    | {
+        readonly kind: "card-player";
+        readonly card: PlayerCard;
+        readonly targets: readonly Seat[];
+      }
+    /** Golden Chance: keep one of these drawn cards, the other is discarded. */
+    | { readonly kind: "card-choice"; readonly cards: readonly ChanceCard[] }
+    /** Another player's proposal, for this seat to accept or decline. */
+    | { readonly kind: "offer"; readonly from: Seat; readonly offer: Offer }
+    /** An auction; this seat bids next or drops out (rules 5, 19). */
+    | {
+        readonly kind: "auction";
+        readonly tile: number;
+        /** The current bid, or the opening price before anyone has bid. */
+        readonly price: number;
+        readonly leader: Seat | null;
+        /** Bidders still in, in turn order, the leader included. */
+        readonly bidders: readonly Seat[];
+        /** Who is paid: the selling player, or the bank (null). */
+        readonly seller: Seat | null;
+      }
+    /** Careers: pick one before the first roll. */
+    | { readonly kind: "career"; readonly options: readonly Career[] }
+    /** A construction loan fell due without the cash to repay it. */
+    | {
+        readonly kind: "loan-due";
+        readonly tile: number;
+        readonly owed: number;
+        /** What refinancing costs now: the interest accrued so far. */
+        readonly interest: number;
       }
   );
 export type PauseState =
@@ -339,6 +604,8 @@ export type PublicState = {
   readonly startedAt: number;
   readonly matchDeadline: number | null;
   readonly festivalTiles: readonly number[];
+  /** Present once an expanded economy rule has changed something. */
+  readonly economy?: EconomyState;
 };
 export type WinKind =
   | "last-standing"
@@ -578,6 +845,49 @@ export type GameEvent =
       readonly roundSeatsRemaining: readonly Seat[];
     }
   | {
+      readonly type: "RentFever";
+      readonly tile: number;
+      readonly active: boolean;
+    }
+  | {
+      readonly type: "FreeRentChanged";
+      readonly seat: Seat;
+      readonly active: boolean;
+    }
+  | { readonly type: "EconomyChanged"; readonly economy: EconomyState }
+  | {
+      readonly type: "PlayerExtrasChanged";
+      readonly seat: Seat;
+      readonly extras: PlayerExtras;
+    }
+  | {
+      readonly type: "PropertyExtrasChanged";
+      readonly tile: number;
+      readonly extras: PropertyExtras;
+    }
+  | {
+      readonly type: "BuildLoanChanged";
+      readonly seat: Seat;
+      readonly loan: BuildLoan | null;
+    }
+  | {
+      readonly type: "CreditChanged";
+      readonly seat: Seat;
+      readonly tier: CreditTier;
+      readonly onTime: number;
+    }
+  | {
+      readonly type: "ForeclosureChanged";
+      readonly tile: number;
+      readonly debt: number | null;
+    }
+  /** A Bailout loan opened (amount > 0) or was repaid (0). */
+  | {
+      readonly type: "LoanChanged";
+      readonly seat: Seat;
+      readonly amount: number;
+    }
+  | {
       readonly type: "PlayerControlChanged";
       readonly seat: Seat;
       readonly control: "human" | "bot";
@@ -595,12 +905,31 @@ export type Action =
   | { readonly type: "Travel"; readonly tile: number }
   | { readonly type: "Decline" }
   | { readonly type: "Buy"; readonly level: BuildLevel }
-  | { readonly type: "Build"; readonly level: BuildLevel }
+  /** With `loan`, a construction loan pays part of the cost. */
+  | { readonly type: "Build"; readonly level: BuildLevel; readonly loan?: true }
+  | { readonly type: "Refinance" }
+  | { readonly type: "BuyBond" }
+  | { readonly type: "SellBond" }
+  | { readonly type: "Deposit" }
+  | { readonly type: "Withdraw" }
+  | { readonly type: "Venture" }
+  | { readonly type: "BuyCover"; readonly cover: Cover }
+  | { readonly type: "CommunityService" }
+  | { readonly type: "Chapter11" }
+  | { readonly type: "BuildMall" }
+  | { readonly type: "Reclassify"; readonly country: string }
+  | { readonly type: "ChooseCareer"; readonly career: Career }
+  | { readonly type: "Propose"; readonly to: Seat; readonly offer: Offer }
+  | { readonly type: "AcceptOffer" }
+  | { readonly type: "Bid" }
+  | { readonly type: "AuctionProperty"; readonly tile: number }
   | { readonly type: "Buyout" }
   | { readonly type: "Sell"; readonly tile: number }
   | { readonly type: "ChooseHost"; readonly tile: number }
   | { readonly type: "ChooseTarget"; readonly tile: number }
-  | { readonly type: "UseRentCard"; readonly card: RentCard };
+  | { readonly type: "UseRentCard"; readonly card: RentCard }
+  | { readonly type: "ChoosePlayer"; readonly seat: Seat }
+  | { readonly type: "ChooseCard"; readonly index: number };
 export type RuleError = {
   readonly code:
     | "not-active-seat"

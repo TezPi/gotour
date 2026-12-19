@@ -6,6 +6,99 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
+### Added
+
+- Choose your character: a new Character screen offers 50 skins, each with a
+  male and a female version, and a turning 3D preview you can drag. Your choice
+  is saved on your device and everyone in the room sees it on the board and in
+  the player corners.
+- Remade 3D pawns in a glossy toy style with expressive faces, hairstyles, hats
+  and held props, including Vietnamese áo dài, nón lá and lantern looks.
+  Legendary skins get a glowing ring on their stand.
+- New room option "Construction loans and credit": short of cash when you
+  build, the bank lends up to 70% of the cost. Interest is added each time you
+  pass Start and the loan is due after three laps.
+- Credit ranks S, A, B and C: repaying on time raises your limit and lowers
+  your rate; a default drops you to C, where Hotels are off limits.
+- A loan you cannot repay can be refinanced for two more laps, or the bank
+  forecloses: the houses are seized and the city earns no rent until you pay
+  the debt plus a 20% penalty.
+- A new "Cờ Tỷ Phú" deck can be chosen in the room settings: 21 new Cơ Hội
+  cards and 21 new Khí Vận cards, each drawn from its own space. They include
+  Land Fever (triple rent), Black Friday (half-price land), Position Swap,
+  Golden Chance (pick one of two cards), an interest-free Bailout loan, Farm
+  Rescue (your next stop is rent-free) and many money cards.
+- New choices on cards: pick another player, or pick one of two drawn cards.
+- Festival cities now throw a party during a match: fireworks burst above them,
+  confetti swirls down and a dance-floor light changes colour under the garland.
+- Every bought city and beach shows a small house-number plate in its owner's
+  colour.
+- World Tour by plane: choosing a destination at the airport boards your pawn
+  onto a jet that flies across the board and drops you at the chosen space.
+- A jet swoops low over the airport and rocks its wings when a pawn arrives
+  there.
+- Choose from nine new 3D characters, including a lucky cat and a dragon with round glasses. Your saved outfits remain available.
+- A forced sale no longer ends the moment the debt clears: in new rooms
+  the seller keeps the sell decision and may sell as many properties
+  as they like, finishing the phase themselves. The panel then reads "Sell
+  more?", shows the cash raised so far and offers "Finish selling".
+- A new "Sân Chơi" (Playground) button in the lobby and in the match toolbar
+  opens the rule book of 30 advanced rules, grouped by theme. Each rule shows
+  whether it is playable now and where to switch it on; the others are marked
+  as coming soon.
+- The release notes open by themselves once after each update, so you see
+  what changed.
+- All 30 "Sân Chơi" rules are now playable. Besides construction loans, the
+  room settings list "Playground rules": peer-to-peer loans with collateral,
+  foreclosure and emergency auctions, joint ventures that share rent, land
+  leases where tenants build and keep 70% of the rent, real estate alliances,
+  and the 21 rules below.
+- 21 more "Sân Chơi" rules, each switched on in the room settings under
+  "Playground rules": economic cycles with property booms and recessions,
+  property bubbles, rent bonuses next to your beaches, inflation every five
+  rounds, highway expropriations, maintenance after three odd rolls, hostile
+  takeovers of empty land, beach tolls, progressive tax, a vacant land tax, a
+  community relief fund, bank bonds, shopping malls, rezoning a city into a
+  neighbouring set, disaster and default insurance, community service on the
+  Island, an Estate inheritance card, fixed deposits, venture capital rolls,
+  bankruptcy protection and careers chosen at the start of the match.
+- The economy, inflation and fund show beside the match clock when those
+  rules are on.
+- Cities now use 20 house designs, from cottages and townhouses to stilt houses and windmills. Each city's buildings match the little street in the middle of the board.
+
+### Changed
+
+- Player portraits now show your chosen character instead of a fixed emblem per
+  seat. Seat colours still tell players apart. Bots and players who have not
+  chosen keep the classic character for their seat.
+- Open rooms reload once after this update so everyone gets the new characters.
+- Matches already in progress and rooms using the Classic or Reworked decks
+  play exactly as before. Players on an older version of the page are asked to
+  reload.
+- Reduced motion and Low graphics skip the festival party and flights and keep
+  the board still, as before.
+- The central monument and four park landmarks are 12% larger on all six maps, making them easier to see at the default zoom.
+- Houses, hotels and beach villas now have detailed roofs, windows and porches. The town in the middle of the board uses the same buildings.
+- Characters turn and land with each step. Jets bank on World Tour flights, waves roll onto beaches and the championship cup flies to the host city.
+- Saved matches keep their original forced sale, which closes as soon as the
+  debt is covered.
+- A timed-out human seat and every bot difficulty decline the optional part of a
+  forced sale, so a sale that is already settled never liquidates more.
+- Every space on the board is now a square, corners included, so the spaces
+  on the 32 and 39-place boards are wider and their names and prices are
+  easier to read. The town in the middle grows to fill the extra room.
+- Houses, hotels and beach villas stand larger on their spaces.
+- Festival cities no longer launch fireworks, which were too glaring; the
+  confetti stays and the dance-floor light under the garland is softer.
+- Larger spaces and clearer name and price bands make destinations easier to read. Each map has a taller central landmark with new architectural details.
+- Characters walk around the board with alternating footsteps, arm swings and turns at corners. Saved characters use the new walk too.
+
+### Fixed
+
+- Adding or removing a bot, and every other lobby or game action, now works when the game is opened over a local network address such as `http://192.168.x.x`.
+
 ## [0.8.0] - 2026-10-08
 
 ### Added

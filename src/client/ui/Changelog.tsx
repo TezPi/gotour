@@ -28,10 +28,30 @@ function inlineNote(text: string) {
   );
 }
 
+const SEEN_KEY = "polytour-seen-version";
+
+/**
+ * A new version announces itself once: the notes open on the first visit after
+ * an update. Automated browsers (navigator.webdriver) are left undisturbed.
+ */
+function unseenVersion(): boolean {
+  try {
+    return (
+      !navigator.webdriver && localStorage.getItem(SEEN_KEY) !== APP_VERSION
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function Changelog() {
   const { t, locale } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
+  // Opened after mounting, so a remount in development cannot close it again.
+  useEffect(() => {
+    if (unseenVersion()) setOpen(true);
+  }, []);
   const [source, setSource] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -40,6 +60,11 @@ export default function Changelog() {
 
   useEffect(() => {
     if (!open) return;
+    try {
+      localStorage.setItem(SEEN_KEY, APP_VERSION);
+    } catch {
+      // Private browsing: the notes simply open again next time.
+    }
     const element = dialog.current;
     element?.showModal();
     heading.current?.focus();

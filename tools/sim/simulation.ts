@@ -75,6 +75,8 @@ export function assertInvariants(state: GameState, expectedCash: number): void {
     ...(state.fortuneDeck ?? []),
     ...(state.fortuneDiscard ?? []),
     ...state.players.flatMap((player) => player.heldCards),
+    // Golden Chance shows two drawn cards until one is chosen.
+    ...(state.pending?.kind === "card-choice" ? state.pending.cards : []),
   ];
   if (remaining.sort().join() !== chanceDeck(state.config).sort().join())
     throw new Error("Card conservation failed");
@@ -85,8 +87,17 @@ export function assertInvariants(state: GameState, expectedCash: number): void {
       player.position >= size
     )
       throw new Error("Invalid player amounts or position");
+    const shielded =
+      player.extras?.protectedUntilLap !== undefined &&
+      player.laps < player.extras.protectedUntilLap;
+    // A debtor may wait on a reverse auction of their own property.
+    const auctioning =
+      state.pending?.kind === "auction" &&
+      state.pending.seller === player.seat;
     if (
       player.cash < 0 &&
+      !shielded &&
+      !auctioning &&
       (state.pending?.kind !== "sell" || state.pending.seat !== player.seat)
     )
       throw new Error("Debt exists without forced sale");

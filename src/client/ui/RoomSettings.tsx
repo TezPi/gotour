@@ -1,7 +1,11 @@
 import type { CSSProperties } from "react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { recommendedBoardSize } from "../../shared/board/index.js";
-import type { BotDifficulty } from "../../shared/engine/index.js";
+import {
+  type BotDifficulty,
+  EXTRA_RULES,
+  type ExtraRule,
+} from "../../shared/engine/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
@@ -11,7 +15,25 @@ import {
   CountryPicker,
   PlayerCountPicker,
 } from "./CountryPicker.js";
+import Icon from "./Icon.js";
+import type { RuleKey } from "./playground-art.js";
 import "./RoomSettings.css";
+
+const RuleBook = lazy(async () => ({
+  default: (await import("./Playground.js")).RuleBook,
+}));
+
+function RulePreview({rule, label}: { rule: RuleKey; label: string }) {
+  const {t} = useLocale();
+  const [open, setOpen] = useState(false);
+  const preview = t("Voir la carte", "View card", "Xem thẻ");
+  return <>
+    <button type="button" className="room-rule-preview" title={preview}
+      aria-label={`${preview} - ${label}`} aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => setOpen(true)}><Icon name="book" size={17}/></button>
+    {open && <Suspense fallback={null}><RuleBook start={rule} onClose={() => setOpen(false)} /></Suspense>}
+  </>;
+}
 
 export type RoomSettingsProps = {
   config: RoomConfig;
@@ -44,6 +66,11 @@ const TOGGLES = [
     "giftCanBankrupt",
     "Les cadeaux peuvent causer une faillite",
     "Gifts can cause bankruptcy",
+  ],
+  [
+    "constructionLoans",
+    "Prêts de construction et crédit",
+    "Construction loans and credit",
   ],
 ] as const;
 
@@ -254,6 +281,211 @@ function BotDifficultySetting({
                 }}
               />
               <span>{botDifficultyName(option)}</span>
+            </label>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const EXTRA_RULE_LABELS: Readonly<
+  Record<ExtraRule, readonly [fr: string, en: string, vi: string]>
+> = {
+  cycles: ["6. Cycles économiques", "6. Economic cycles", "6. Chu kỳ kinh tế"],
+  bubbles: [
+    "7. Bulle immobilière",
+    "7. Property bubble",
+    "7. Bong bóng bất động sản",
+  ],
+  infrastructure: [
+    "8. Effet infrastructure",
+    "8. Infrastructure synergy",
+    "8. Sốt đất theo hạ tầng",
+  ],
+  inflation: ["9. Inflation", "9. Inflation", "9. Lạm phát"],
+  eminentDomain: [
+    "14. Expropriation",
+    "14. Eminent domain",
+    "14. Giải phóng mặt bằng",
+  ],
+  maintenance: [
+    "16. Entretien",
+    "16. Maintenance cost",
+    "16. Bảo trì công trình",
+  ],
+  takeover: [
+    "17. OPA hostile",
+    "17. Hostile takeover",
+    "17. Thâu tóm thù địch",
+  ],
+  tolls: ["22. Péages", "22. Transit tolls", "22. Trạm thu phí"],
+  progressiveTax: [
+    "23. Impôt progressif",
+    "23. Progressive tax",
+    "23. Thuế lũy tiến",
+  ],
+  vacantTax: [
+    "24. Taxe sur terrain vide",
+    "24. Vacant land tax",
+    "24. Thuế đất bỏ trống",
+  ],
+  communityFund: [
+    "26. Fonds solidaire",
+    "26. Community relief fund",
+    "26. Quỹ phúc lợi cộng đồng",
+  ],
+  bonds: ["10. Obligations", "10. Bank bonds", "10. Trái phiếu ngân hàng"],
+  mall: [
+    "11. Centre commercial",
+    "11. Commercial conversion",
+    "11. Trung tâm thương mại",
+  ],
+  zoning: ["13. Reclassement", "13. Zoning", "13. Quy hoạch đổi màu đất"],
+  insurance: [
+    "18. Assurances",
+    "18. Insurance policies",
+    "18. Bảo hiểm rủi ro",
+  ],
+  communityService: [
+    "21. Travaux d’intérêt général",
+    "21. Community service",
+    "21. Lao động công ích",
+  ],
+  inheritance: [
+    "25. Héritage",
+    "25. Inheritance card",
+    "25. Thẻ Di sản thừa kế",
+  ],
+  deposits: [
+    "27. Dépôt à terme",
+    "27. Fixed deposit",
+    "27. Tiết kiệm có kỳ hạn",
+  ],
+  venture: [
+    "28. Capital-risque",
+    "28. Venture capital",
+    "28. Quỹ đầu tư mạo hiểm",
+  ],
+  chapter11: [
+    "29. Protection de faillite",
+    "29. Bankruptcy protection",
+    "29. Bảo hộ phá sản",
+  ],
+  careers: ["30. Métiers", "30. Career cards", "30. Thẻ nghề nghiệp"],
+  p2pLending: [
+    "4. Prêt entre joueurs",
+    "4. Peer-to-peer lending",
+    "4. Cho vay ngang hàng",
+  ],
+  foreclosureAuction: [
+    "5. Enchère de saisie",
+    "5. Foreclosure auction",
+    "5. Đấu giá phát mãi",
+  ],
+  jointVenture: [
+    "12. Copropriété",
+    "12. Joint venture",
+    "12. Hùn vốn đồng sở hữu",
+  ],
+  sublease: ["15. Sous-location", "15. Subleasing", "15. Cho thuê lại đất"],
+  reverseAuction: [
+    "19. Enchère inversée",
+    "19. Emergency auction",
+    "19. Đấu giá ngược",
+  ],
+  alliances: [
+    "20. Cartel",
+    "20. Real estate alliance",
+    "20. Liên minh bất động sản",
+  ],
+};
+
+/** The expanded "Sân Chơi" rules this room plays with; all start off. */
+function ExtraRulesSetting({
+  config,
+  onChange,
+  disabled = false,
+}: RoomSettingsProps) {
+  const { t } = useLocale();
+  const enabled = config.extraRules ?? [];
+  return (
+    <fieldset className="room-settings-rules">
+      <legend>
+        {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
+      </legend>
+      <div className="room-settings-toggles">
+        {EXTRA_RULES.map((rule) => (
+          <div className="room-setting-toggle-row" key={rule}>
+            <label className="room-setting-toggle">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={enabled.includes(rule)}
+                onChange={(event) =>
+                  onChange({
+                    ...config,
+                    extraRules: event.currentTarget.checked
+                      ? [...enabled, rule]
+                      : enabled.filter((entry) => entry !== rule),
+                  })
+                }
+              />
+              <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
+            </label>
+            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])}/>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const CARD_DECKS = [
+  ["classic", "Classique", "Classic", "Cổ Điển"],
+  ["reworked", "Remanié", "Reworked", "Đã Làm Lại"],
+  ["cotyphu", "Cờ Tỷ Phú", "Cờ Tỷ Phú", "Cờ Tỷ Phú"],
+] as const;
+
+/** Which Chance and Fortune decks the room deals; frozen at the start. */
+function CardDeckSetting({
+  config,
+  onChange,
+  disabled = false,
+}: RoomSettingsProps) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <fieldset
+      className="room-setting-choice room-setting-bots"
+      aria-labelledby={`${id}-label`}
+    >
+      <legend>
+        <span className="room-setting-label">
+          <span id={`${id}-label`}>
+            {t(
+              "Cartes Chance et Fortune",
+              "Chance and Fortune cards",
+              "Bộ thẻ Cơ Hội và Khí Vận",
+            )}
+          </span>
+        </span>
+      </legend>
+      <div className="room-setting-pills">
+        {CARD_DECKS.map(([option, fr, en, vi]) => (
+          <div className="room-setting-bot-option" key={option}>
+            <label className="room-setting-pill">
+              <input
+                type="radio"
+                name={id}
+                value={option}
+                checked={option === config.cardDeck}
+                disabled={disabled}
+                onChange={() => {
+                  if (!disabled) onChange({ ...config, cardDeck: option });
+                }}
+              />
+              <span>{t(fr, en, vi)}</span>
             </label>
           </div>
         ))}
@@ -563,6 +795,11 @@ export function RoomSettings({
           onChange={onChange}
           disabled={disabled}
         />
+        <CardDeckSetting
+          config={config}
+          onChange={onChange}
+          disabled={disabled}
+        />
       </div>
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
@@ -580,10 +817,16 @@ export function RoomSettings({
                 />
                 <span>{t(fr, en)}</span>
               </label>
+              {key === "constructionLoans" && <RulePreview rule={key} label={t(fr, en)}/>}
             </div>
           ))}
         </div>
       </fieldset>
+      <ExtraRulesSetting
+        config={config}
+        onChange={onChange}
+        disabled={disabled}
+      />
       {config.randomnessMode === "drand" && (
         <details className="room-settings-fairness">
           <summary>{t("Source des dés", "Dice source")}</summary>

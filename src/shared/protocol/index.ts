@@ -16,13 +16,14 @@ import type {
   PublicState,
   Seat,
 } from "../engine/index.js";
+import { CAREERS, EXTRA_RULES } from "../engine/types.js";
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 
 // Version 11 adds character appearance (gender + skin) per seat; version 10
 // added the public PurchaseUnaffordable notice; version 9 added per-bot lobby
 // choices and frozen player difficulty. Stale clients reload.
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 14;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -75,7 +76,12 @@ export const RoomConfigSchema = z
     botCanBuild: z.boolean().default(true),
     botDifficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
     giftCanBankrupt: z.boolean().default(true),
-    cardDeck: z.enum(["classic", "reworked"]).default("classic"),
+    cardDeck: z.enum(["classic", "reworked", "cotyphu"]).default("classic"),
+    constructionLoans: z.boolean().default(false),
+    extraRules: z
+      .array(z.enum(EXTRA_RULES))
+      .max(EXTRA_RULES.length)
+      .default([]),
     decisionSeconds: z.number().int().min(10).max(60).default(30),
     randomnessMode: z.enum(["secure", "drand"]).default("secure"),
   })
@@ -118,11 +124,63 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ChooseHost"), tile }).strict(),
   z.object({ type: z.literal("ChooseTarget"), tile }).strict(),
   z.object({ type: z.literal("Buy"), level }).strict(),
-  z.object({ type: z.literal("Build"), level }).strict(),
+  z
+    .object({
+      type: z.literal("Build"),
+      level,
+      loan: z.literal(true).optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal("Refinance") }).strict(),
+  z.object({ type: z.literal("BuyBond") }).strict(),
+  z
+    .object({
+      type: z.literal("Propose"),
+      to: SeatSchema,
+      offer: z.discriminatedUnion("type", [
+        z.object({ type: z.literal("loan"), tile }).strict(),
+        z.object({ type: z.literal("venture"), tile }).strict(),
+        z.object({ type: z.literal("lease"), tile }).strict(),
+        z.object({ type: z.literal("alliance") }).strict(),
+      ]),
+    })
+    .strict(),
+  z.object({ type: z.literal("AcceptOffer") }).strict(),
+  z.object({ type: z.literal("Bid") }).strict(),
+  z.object({ type: z.literal("AuctionProperty"), tile }).strict(),
+  z.object({ type: z.literal("SellBond") }).strict(),
+  z.object({ type: z.literal("Deposit") }).strict(),
+  z.object({ type: z.literal("Withdraw") }).strict(),
+  z.object({ type: z.literal("Venture") }).strict(),
+  z
+    .object({
+      type: z.literal("BuyCover"),
+      cover: z.enum(["disaster", "default"]),
+    })
+    .strict(),
+  z.object({ type: z.literal("CommunityService") }).strict(),
+  z.object({ type: z.literal("Chapter11") }).strict(),
+  z.object({ type: z.literal("BuildMall") }).strict(),
+  z
+    .object({
+      type: z.literal("Reclassify"),
+      country: z.string().regex(/^[A-L]$/),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal("ChooseCareer"), career: z.enum(CAREERS) })
+    .strict(),
   z
     .object({
       type: z.literal("UseRentCard"),
-      card: z.enum(["Guardian Angel", "Coupon"]),
+      card: z.enum(["Guardian Angel", "Coupon", "CtpInsurance"]),
+    })
+    .strict(),
+  z.object({ type: z.literal("ChoosePlayer"), seat: SeatSchema }).strict(),
+  z
+    .object({
+      type: z.literal("ChooseCard"),
+      index: z.number().int().min(0).max(1),
     })
     .strict(),
 ]);

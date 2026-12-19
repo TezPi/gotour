@@ -25,9 +25,9 @@ export const ROAD_WIDTH = 0.62;
 export const TOWN_HALF = 2.88;
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
-// the screen-bottom end. Both are shares of the square lot.
-const BUILDING_SHARE = 0.46;
-const PRICE_SHARE = 0.28;
+// the screen-bottom end. Both are shares of the lot's depth.
+const BUILDING_SHARE = 0.43;
+const PRICE_SHARE = 0.27;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
@@ -51,7 +51,7 @@ export function lotsPerSide(boardSize = 32): number {
 }
 
 /** Lot depth over lot width; 1 would make every tile a square. */
-export const LOT_ASPECT = 1.2;
+export const LOT_ASPECT = 1.36;
 
 /** Lot width along play, so each board size fills the same footprint. */
 export function lotWidth(boardSize = 32): number {

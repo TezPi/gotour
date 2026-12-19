@@ -15,7 +15,7 @@ function loadDecoder() {
   return decoder;
 }
 
-export function useMiniatures(asset: "scenery" | "cast") {
+export function useMiniatures(asset: "scenery" | "cast" | "houses") {
   const { MeshoptDecoder } = use(loadDecoder());
   return useLoader(GLTFLoader, `/assets/miniatures/${asset}.glb`, (loader) => {
     loader.setMeshoptDecoder(MeshoptDecoder);

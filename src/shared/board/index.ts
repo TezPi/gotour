@@ -62,7 +62,10 @@ export {
   BOT_TIMING,
   CHANCE_AMOUNTS,
   CHANCE_DECK_COPIES,
+  CTP_AMOUNTS,
   DECISION_TIMING,
+  EXTRA_RULE_AMOUNTS,
+  LOAN_RULES,
   PAUSE_TIMING,
 } from "./timing.js";
 export type {

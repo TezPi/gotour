@@ -2,13 +2,9 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { ModelId } from "../characters/skins.js";
+import { type PawnPose, restPose, stepLeg } from "./choreography.js";
 import { mesh, useMiniatures } from "./miniatures.js";
 
-export function restPose() {
-  return { yaw: 0, stride: 0, lean: 0, height: 1, cheer: 0 };
-}
-
-export type PawnPose = ReturnType<typeof restPose>;
 const STILL = restPose();
 
 export interface FigureMotion {
@@ -53,7 +49,19 @@ export function Mascot({
     const root = new THREE.Group();
     root.add(part("body"), head, armL, armR, legL, legR);
     if (tail) root.add(tail);
-    return { root, head, eyes, tail, armL, armR, legL, legR, material };
+    return {
+      root,
+      head,
+      eyes,
+      tail,
+      armL,
+      armR,
+      legL,
+      legR,
+      material,
+      hip: legL.position.clone(),
+      shoulder: armL.position.clone(),
+    };
   }, [nodes, model]);
   useEffect(() => () => rig.material.dispose(), [rig]);
 
@@ -64,24 +72,64 @@ export function Mascot({
     const blink = animated
       ? Math.max(0, 1 - Math.abs((t % 4.1) - 3.6) / 0.095)
       : 0;
-    const { stride, lean, cheer } = pose;
+    const { walk, cheer } = pose;
+    const stride = Math.sin(pose.phase) * walk;
+    const lift = Math.cos(pose.phase) * walk;
+    const { hip, shoulder } = rig;
     const { head, eyes, tail, armL, armR, legL, legR } = rig;
     // Lift the chin towards the high board camera, while the studio looks level.
     head.rotation.set(
-      (board ? -0.23 : 0) + breath * 0.028 - lean * 0.6 - cheer * 0.13,
+      (board ? -0.23 : 0) + breath * 0.028 - walk * 0.055 - cheer * 0.13,
       glance * 0.16 + stride * 0.09,
       0.04 * glance - stride * 0.07,
     );
     eyes.scale.y = 1 - blink * 0.94;
-    const swing = stride * 0.82 + breath * 0.06;
-    const raise = model === "guardian" ? 0 : cheer * 1.6 + breath * 0.055;
-    armL.rotation.set(swing, 0, -raise);
-    armR.rotation.set(-swing, 0, raise);
-    legL.rotation.x = -stride * 0.85;
-    legR.rotation.x = stride * 0.85;
+    if (model === "guardian") {
+      // The lion has a short body and longer front legs. Shift the
+      // fore and hind steps apart so the paws clear one another at midbody.
+      stepLeg(
+        legL,
+        hip.y,
+        hip.z,
+        hip.y,
+        0.58 * stride - 0.22 * walk,
+        Math.max(0, lift),
+      );
+      stepLeg(
+        legR,
+        hip.y,
+        hip.z,
+        hip.y,
+        -0.58 * stride - 0.22 * walk,
+        Math.max(0, -lift),
+      );
+      stepLeg(
+        armL,
+        shoulder.y,
+        shoulder.z,
+        shoulder.y,
+        -0.4 * stride + 0.16 * walk,
+        Math.max(0, -lift),
+      );
+      stepLeg(
+        armR,
+        shoulder.y,
+        shoulder.z,
+        shoulder.y,
+        0.4 * stride + 0.16 * walk,
+        Math.max(0, lift),
+      );
+    } else {
+      stepLeg(legL, hip.y, hip.z, hip.y, stride, Math.max(0, lift));
+      stepLeg(legR, hip.y, hip.z, hip.y, -stride, Math.max(0, -lift));
+      const swing = stride * 0.64 + breath * 0.06;
+      const raise = cheer * 1.6 + breath * 0.055;
+      armL.rotation.set(swing, 0, -raise);
+      armR.rotation.set(-swing, 0, raise);
+    }
     if (tail)
       tail.rotation.set(
-        0.12 * breath + lean,
+        0.12 * breath + 0.12 * walk,
         0.23 * Math.sin(t * 3.1) + stride * 0.21,
         0,
       );

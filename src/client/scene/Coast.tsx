@@ -12,6 +12,7 @@ import {
   isCorner,
   LOT_GAP,
   LOT_TOP,
+  lotDepth,
   lotWidth,
   screenTop,
   tilePoint,
@@ -77,7 +78,12 @@ export function Coast({
           // Leave the adjacent corner's pawn visible from the board camera.
           const byCorner = isCorner(index - 1, boardSize);
           const point = (x: number, inland: number) =>
-            tilePoint(index, x * width, top * (width / 2 - inland), boardSize);
+            tilePoint(
+              index,
+              x * width,
+              top * (lotDepth(boardSize) / 2 - inland),
+              boardSize,
+            );
           return {
             water: point(0, depth / 2 + LOT_GAP / 2),
             canopy: point(byCorner ? -0.19 : -0.26, 0.38),

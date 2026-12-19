@@ -222,7 +222,6 @@ test("production exposes Debug and network diagnostics only with the debug flag"
     });
   });
   await page.goto("/");
-  await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
   await expect(page.getByRole("tab")).toHaveText([
     "Vidéo",
@@ -232,7 +231,6 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await expect(page.locator(".pause-debug")).toHaveCount(0);
   expect(probes).toBe(0);
   await page.goto("/?debug");
-  await expect(page.locator(".lobby-network")).toBeVisible();
   await page.locator(".personal-settings-trigger").click();
   await page.getByRole("tab", { name: "Débogage", exact: true }).click();
   await expect(page.locator(".pause-debug")).toBeVisible();

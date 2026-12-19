@@ -41,6 +41,12 @@ const pending = z
       "host",
       "card-target",
       "sell",
+      "card-player",
+      "card-choice",
+      "loan-due",
+      "career",
+      "offer",
+      "auction",
     ]),
     seat,
     deadline: z.number(),
@@ -84,9 +90,29 @@ const publicState = z.object({
           "Escape",
           "ChanceFreeEscape",
           "FortuneFreeEscape",
+          "CtpInsurance",
+          "CtpAppeal",
+          "CtpBailout",
         ]),
       ),
       travelPending: z.boolean(),
+      freeRent: z.literal(true).optional(),
+      loan: integer.positive().optional(),
+      buildLoan: z
+        .object({
+          tile,
+          principal: integer.positive(),
+          owed: integer.positive(),
+          rate: integer.nonnegative(),
+          dueLap: integer.nonnegative(),
+        })
+        .optional(),
+      credit: z
+        .object({
+          tier: z.enum(["S", "A", "B", "C"]),
+          onTime: integer.nonnegative(),
+        })
+        .optional(),
     }),
   ),
   properties: z.array(
@@ -96,6 +122,14 @@ const publicState = z.object({
       level: integer.min(0).max(5),
       powerCutUntilLap: integer.optional(),
       shielded: z.literal(true).optional(),
+      fever: z.literal(true).optional(),
+      foreclosedDebt: integer.positive().optional(),
+      extras: z
+        .object({
+          vacantLaps: integer.nonnegative().optional(),
+          burstUntilRound: integer.optional(),
+        })
+        .optional(),
     }),
   ),
   turnOrder: z.array(seat),
@@ -173,6 +207,15 @@ const eventTypes = new Set([
   "PropertyGiven",
   "PlayerBankrupt",
   "PlayerControlChanged",
+  "RentFever",
+  "FreeRentChanged",
+  "LoanChanged",
+  "BuildLoanChanged",
+  "CreditChanged",
+  "ForeclosureChanged",
+  "EconomyChanged",
+  "PlayerExtrasChanged",
+  "PropertyExtrasChanged",
   "PauseChanged",
   "GameResumed",
 ]);

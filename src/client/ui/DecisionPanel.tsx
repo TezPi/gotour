@@ -5,12 +5,14 @@ import {
   CHANCE_AMOUNTS,
   getBoard,
   ruleEconomy,
+  EXTRA_RULE_AMOUNTS as X,
 } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import {
   type Action,
   actionCost,
   arrivalSalary,
+  buildLoanOffer,
   buyoutPriceAt,
   cashRankedOpponent,
   championshipCost,
@@ -27,6 +29,7 @@ import {
   rentCardPayment,
   type Seat,
   travelSalary,
+  ventureShare,
 } from "../../shared/engine/index.js";
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
@@ -48,7 +51,7 @@ import {
 } from "./board-pick.js";
 import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
-import { cardName } from "./chance-display.js";
+import { cardName, describeChanceCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import "./DecisionPanel.css";
 
@@ -98,6 +101,42 @@ const COPY = {
     "Choisissez la ville qui recevra l’effet de votre carte.",
     "Choose a city",
     "Choose the city to receive your card’s effect.",
+  ],
+  offer: [
+    "Une proposition",
+    "Un joueur vous propose un accord. Acceptez ou refusez.",
+    "An offer",
+    "A player proposes a deal. Accept or decline it.",
+  ],
+  auction: [
+    "Enchère",
+    "Surenchérissez de 10 % ou retirez-vous.",
+    "Auction",
+    "Raise the bid by 10% or drop out.",
+  ],
+  career: [
+    "Choisissez un métier",
+    "Il vous accompagne toute la partie.",
+    "Choose a career",
+    "It stays with you for the whole match.",
+  ],
+  "loan-due": [
+    "Échéance du prêt",
+    "Vous ne pouvez pas tout rembourser. Refinancez pour deux tours, ou la banque saisit.",
+    "Construction loan due",
+    "You cannot repay it in full. Refinance for two more laps, or the bank forecloses.",
+  ],
+  "card-player": [
+    "Choisir un joueur",
+    "Choisissez le joueur visé par votre carte.",
+    "Choose a player",
+    "Choose the player your card applies to.",
+  ],
+  "card-choice": [
+    "Choisir une carte",
+    "Gardez une carte ; l’autre est défaussée.",
+    "Choose a card",
+    "Keep one card; the other is discarded.",
   ],
   "rent-card": [
     "Régler le loyer",
@@ -156,6 +195,62 @@ function cardTargetCopy(
         "Choisissez la ville adverse qui perdra un niveau de construction.",
         "Choose the opponent’s city that will lose a building level.",
       );
+    default:
+      // Cờ Tỷ Phú cards repeat their own rule while you pick.
+      return describeChanceCard(card, state.config).text;
+  }
+}
+/** What another player proposes, with its exact terms. */
+function offerCopy(
+  state: PublicState,
+  pending: Extract<NonNullable<PublicState["pending"]>, { kind: "offer" }>,
+): [string, string] {
+  const who =
+    state.players.find((player) => player.seat === pending.from)?.name ?? "";
+  const offer = pending.offer;
+  const place = "tile" in offer ? tileName(offer.tile, state.config) : "";
+  const title = t(
+    `Proposition de ${who}`,
+    `Offer from ${who}`,
+    `${who} đề nghị`,
+  );
+  switch (offer.type) {
+    case "loan":
+      return [
+        title,
+        t(
+          `Prêtez ${money(X.p2pPrincipal)}. ${who} rembourse ${money(X.p2pRepay)} dans ${X.p2pLaps} tours, sinon ${place} vous revient.`,
+          `Lend ${money(X.p2pPrincipal)}. ${who} repays ${money(X.p2pRepay)} within ${X.p2pLaps} laps, or ${place} becomes yours.`,
+          `Cho ${who} vay ${money(X.p2pPrincipal)}. Sau ${X.p2pLaps} vòng họ trả ${money(X.p2pRepay)}, nếu không ${place} thuộc về bạn.`,
+        ),
+      ];
+    case "venture":
+      return [
+        title,
+        t(
+          `Payez ${money(ventureShare(state, offer.tile))} pour la moitié de ${place} et touchez la moitié de ses loyers.`,
+          `Pay ${money(ventureShare(state, offer.tile))} for half of ${place} and take half its rent.`,
+          `Góp ${money(ventureShare(state, offer.tile))} để đồng sở hữu ${place}, nhận một nửa tiền thuê.`,
+        ),
+      ];
+    case "lease":
+      return [
+        title,
+        t(
+          `Louez ${place} pour ${X.leaseRounds} manches : vous y construisez et gardez ${X.tenantRentPercent} % des loyers.`,
+          `Lease ${place} for ${X.leaseRounds} rounds: build there and keep ${X.tenantRentPercent}% of its rent.`,
+          `Thuê ${place} trong ${X.leaseRounds} vòng: bạn được xây nhà và hưởng ${X.tenantRentPercent}% tiền thuê.`,
+        ),
+      ];
+    case "alliance":
+      return [
+        title,
+        t(
+          `Alliance : loyers à -${100 - X.allyRentPercent} % entre vous, +${X.allianceOutsiderPercent - 100} % pour les autres.`,
+          `Alliance: rent between you is ${100 - X.allyRentPercent}% off, others pay ${X.allianceOutsiderPercent - 100}% more.`,
+          `Liên minh: hai bên giảm ${100 - X.allyRentPercent}% tiền thuê cho nhau, người khác trả thêm ${X.allianceOutsiderPercent - 100}%.`,
+        ),
+      ];
   }
 }
 function decisionCopy(kind: keyof typeof COPY): readonly [string, string] {
@@ -176,13 +271,167 @@ function settledSale(state: PublicState): boolean {
   );
 }
 function actionKey(action: Action): string {
-  return `${action.type}:${"level" in action ? action.level : "tile" in action ? action.tile : "card" in action ? action.card : ""}`;
+  return `${action.type}:${"level" in action ? action.level : "tile" in action ? action.tile : "card" in action ? action.card : "seat" in action ? action.seat : "index" in action ? action.index : "career" in action ? action.career : "cover" in action ? action.cover : "country" in action ? action.country : "offer" in action ? `${action.to}:${JSON.stringify(action.offer)}` : ""}${"loan" in action && action.loan ? ":loan" : ""}`;
+}
+/** The construction loan a Build action takes, or 0. */
+function loanFor(action: Action, state: PublicState): number {
+  const pending = state.pending;
+  return action.type === "Build" && action.loan && pending?.kind === "build"
+    ? buildLoanOffer(
+        state,
+        pending.seat,
+        pending.tile,
+        actionCost(state, action),
+      )
+    : 0;
 }
 function actionLabel(action: Action, state: PublicState): string {
   switch (action.type) {
     case "Buy":
-    case "Build":
-      return `${levelName(action.level)} · ${money(actionCost(state, action))}`;
+    case "Build": {
+      const loan = loanFor(action, state);
+      return loan > 0
+        ? t(
+            `${levelName(action.level)} · ${money(actionCost(state, action))} dont ${money(loan)} prêtés`,
+            `${levelName(action.level)} · ${money(actionCost(state, action))} with ${money(loan)} borrowed`,
+            `${levelName(action.level)} · ${money(actionCost(state, action))}, vay ${money(loan)}`,
+          )
+        : `${levelName(action.level)} · ${money(actionCost(state, action))}`;
+    }
+    case "BuyBond":
+      return t(
+        `Acheter une obligation · ${money(X.bond)}`,
+        `Buy a bond · ${money(X.bond)}`,
+        `Mua trái phiếu · ${money(X.bond)}`,
+      );
+    case "SellBond":
+      return t(
+        `Revendre une obligation · ${money(X.bond)}`,
+        `Sell a bond · ${money(X.bond)}`,
+        `Bán trái phiếu · ${money(X.bond)}`,
+      );
+    case "Deposit":
+      return t(
+        `Dépôt à terme · ${money(X.deposit)}`,
+        `Fixed deposit · ${money(X.deposit)}`,
+        `Gửi tiết kiệm · ${money(X.deposit)}`,
+      );
+    case "Withdraw":
+      return t(
+        "Retirer le dépôt (-15 %)",
+        "Withdraw the deposit (-15%)",
+        "Rút tiết kiệm trước hạn (-15%)",
+      );
+    case "Venture":
+      return t(
+        `Capital-risque · ${money(X.ventureStake)}`,
+        `Venture roll · ${money(X.ventureStake)}`,
+        `Quỹ mạo hiểm · ${money(X.ventureStake)}`,
+      );
+    case "BuyCover":
+      return action.cover === "disaster"
+        ? t("Assurance catastrophe", "Disaster cover", "Bảo hiểm thiên tai")
+        : t("Assurance défaut", "Default cover", "Bảo hiểm vỡ nợ");
+    case "CommunityService":
+      return t(
+        `Travaux d’intérêt général · ${money(X.communityService)}`,
+        `Community service · ${money(X.communityService)}`,
+        `Lao động công ích · ${money(X.communityService)}`,
+      );
+    case "Chapter11":
+      return t(
+        "Protection de faillite",
+        "Bankruptcy protection",
+        "Bảo hộ phá sản",
+      );
+    case "BuildMall":
+      return t("Centre commercial", "Shopping mall", "Trung tâm thương mại");
+    case "Reclassify":
+      return t(
+        `Reclasser · pays ${action.country}`,
+        `Rezone · set ${action.country}`,
+        `Đổi sang nhóm ${action.country}`,
+      );
+    case "Propose": {
+      const who =
+        state.players.find((player) => player.seat === action.to)?.name ?? "";
+      const place =
+        "tile" in action.offer ? tileName(action.offer.tile, state.config) : "";
+      switch (action.offer.type) {
+        case "loan":
+          return t(
+            `Emprunter ${money(X.p2pPrincipal)} à ${who}`,
+            `Borrow ${money(X.p2pPrincipal)} from ${who}`,
+            `Vay ${who} ${money(X.p2pPrincipal)} (thế chấp ${place})`,
+          );
+        case "venture":
+          return t(
+            `Copropriété de ${place} avec ${who}`,
+            `Joint venture on ${place} with ${who}`,
+            `Hùn vốn ${place} với ${who}`,
+          );
+        case "lease":
+          return t(
+            `Louer ${place} à ${who}`,
+            `Lease ${place} to ${who}`,
+            `Cho ${who} thuê ${place}`,
+          );
+        case "alliance":
+          return t(
+            `Alliance avec ${who}`,
+            `Alliance with ${who}`,
+            `Liên minh với ${who}`,
+          );
+      }
+      return "";
+    }
+    case "AcceptOffer":
+      return t("Accepter", "Accept", "Chấp nhận");
+    case "Bid":
+      return state.pending?.kind === "auction"
+        ? t(
+            `Enchérir · ${money(actionCost(state, action))}`,
+            `Bid · ${money(actionCost(state, action))}`,
+            `Trả giá · ${money(actionCost(state, action))}`,
+          )
+        : t("Enchérir", "Bid", "Trả giá");
+    case "AuctionProperty":
+      return t(
+        `Mettre ${tileName(action.tile, state.config)} aux enchères`,
+        `Auction ${tileName(action.tile, state.config)}`,
+        `Đấu giá ${tileName(action.tile, state.config)}`,
+      );
+    case "ChooseCareer":
+      return {
+        contractor: t(
+          "Entrepreneur · -20 % de construction",
+          "Contractor · building -20%",
+          "Nhà thầu · xây rẻ 20%",
+        ),
+        banker: t(
+          "Banquier · plafond de prêt doublé",
+          "Banker · double loan limit",
+          "Chủ ngân hàng · hạn mức vay x2",
+        ),
+        broker: t(
+          "Agent · rachats -15 %",
+          "Broker · buyouts -15%",
+          "Môi giới · mua lại rẻ 15%",
+        ),
+        lawyer: t(
+          "Avocat · sortie d’île gratuite",
+          "Lawyer · free Island exit",
+          "Luật sư · ra Đảo miễn phí",
+        ),
+      }[action.career];
+    case "Refinance":
+      return state.pending?.kind === "loan-due"
+        ? t(
+            `Refinancer · payer les intérêts ${money(state.pending.interest)}`,
+            `Refinance · pay the interest ${money(state.pending.interest)}`,
+            `Đảo nợ · trả lãi ${money(state.pending.interest)}`,
+          )
+        : t("Refinancer", "Refinance", "Đảo nợ");
     case "Roll":
       return t("Lancer les dés", "Roll the dice");
     case "RequestPause":
@@ -253,17 +502,31 @@ function actionLabel(action: Action, state: PublicState): string {
       return t("Vendre cette propriété", "Sell this property");
     case "UseRentCard":
       return cardName(action.card);
+    case "ChoosePlayer":
+      return (
+        state.players.find((player) => player.seat === action.seat)?.name ??
+        t("Joueur", "Player")
+      );
+    case "ChooseCard": {
+      const card =
+        state.pending?.kind === "card-choice"
+          ? state.pending.cards[action.index]
+          : undefined;
+      return card ? cardName(card) : t("Carte", "Card");
+    }
     case "Decline":
       return state.pending?.kind === "sell"
         ? settledSale(state)
           ? t("Terminer les ventes", "Finish selling")
           : t("Déclarer faillite", "Declare bankruptcy")
-        : state.pending?.kind === "rent-card"
-          ? t(
-              `Payer le loyer · ${money(rentCardPayment(state.pending.amount, null))}`,
-              `Pay rent · ${money(rentCardPayment(state.pending.amount, null))}`,
-            )
-          : t("Passer", "Pass");
+        : state.pending?.kind === "loan-due"
+          ? t("Laisser la banque saisir", "Let the bank foreclose")
+          : state.pending?.kind === "rent-card"
+            ? t(
+                `Payer le loyer · ${money(rentCardPayment(state.pending.amount, null))}`,
+                `Pay rent · ${money(rentCardPayment(state.pending.amount, null))}`,
+              )
+            : t("Passer", "Pass");
   }
 }
 function pickConfirmLabel(action: BoardPickAction, state: PublicState): string {
@@ -639,27 +902,29 @@ export default function DecisionPanel({
             `You are released after ${islandRollsLeft} more failed roll${islandRollsLeft === 1 ? "" : "s"}.`,
           )}`,
         ]
-      : pending?.kind === "card-target"
-        ? [
-            cardName(pending.card),
-            pending.card === "Land Swap" && pending.sourceTile !== undefined
-              ? t(
-                  `Votre ville de ${tileName(pending.sourceTile, state.config)} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
-                  `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
-                )
-              : cardTargetCopy(state, pending.card, pending.seat),
-          ]
-        : pending?.kind === "buy" && resort
-          ? [t("Acheter une plage", "Buy a beach"), ""]
-          : pending?.kind === "host" && decline
-            ? [
-                decisionCopy("host")[0],
-                t(
-                  `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
-                  `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
-                ),
-              ]
-            : decisionCopy(pending?.kind ?? "roll");
+      : pending?.kind === "offer"
+        ? offerCopy(state, pending)
+        : pending?.kind === "card-target"
+          ? [
+              cardName(pending.card),
+              pending.card === "Land Swap" && pending.sourceTile !== undefined
+                ? t(
+                    `Votre ville de ${tileName(pending.sourceTile, state.config)} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
+                    `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
+                  )
+                : cardTargetCopy(state, pending.card, pending.seat),
+            ]
+          : pending?.kind === "buy" && resort
+            ? [t("Acheter une plage", "Buy a beach"), ""]
+            : pending?.kind === "host" && decline
+              ? [
+                  decisionCopy("host")[0],
+                  t(
+                    `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
+                    `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
+                  ),
+                ]
+              : decisionCopy(pending?.kind ?? "roll");
   const bankruptcy =
     selectedAction?.type === "Decline" &&
     pending?.kind === "sell" &&
@@ -1191,13 +1456,17 @@ export default function DecisionPanel({
                 <ActionButton
                   type="button"
                   key={actionKey(action)}
-                  className="button primary roll-button"
+                  className={
+                    action.type === "Roll"
+                      ? "button primary roll-button"
+                      : "button roll-extra"
+                  }
                   aria-label={actionLabel(action, state)}
                   disabled={blocked}
                   disabledReason={unavailableReason}
                   onClick={() => act(action)}
                 >
-                  <Icon name="dice" size={24} />
+                  {action.type === "Roll" && <Icon name="dice" size={24} />}
                   {action.type === "Roll"
                     ? t("Lancer", "Roll")
                     : actionLabel(action, state)}
@@ -1464,6 +1733,12 @@ export default function DecisionPanel({
                       <strong className="construction-cost">
                         {money(actionCost(state, action))}
                       </strong>
+                      {legal && loanFor(action, state) > 0 && (
+                        <span className="construction-rent">
+                          {t("Prêt", "Loan", "Vay")}{" "}
+                          {money(loanFor(action, state))}
+                        </span>
+                      )}
                       <span className="construction-rent">
                         {t("Loyer", "Rent")} {money(futureRent)}
                       </span>

@@ -48,7 +48,9 @@ function placeOnPad(
   const padMat = new THREE.Matrix4()
     .makeTranslation(pad[0], 0, pad[1])
     .multiply(new THREE.Matrix4().makeRotationY(rotationY))
-    .multiply(new THREE.Matrix4().makeScale(padScale, padScale, padScale));
+    .multiply(
+      new THREE.Matrix4().makeScale(padScale, padScale * 1.22, padScale),
+    );
   const localObj = new THREE.Object3D();
   return parts.map((part) => {
     const [lx, ly, lz] = part.position ?? [0, 0, 0];

@@ -7,7 +7,7 @@ import {
   CLASSIC_FORTUNE_CARDS,
   chanceDeck,
   type GameConfig,
-  isClassicFortuneCard,
+  isFortuneDeckCard,
   usesClassicDualDeck,
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
@@ -46,7 +46,7 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
   const dualDeck = usesClassicDualDeck(config);
   const card = selected && describeChanceCard(selected.card, config);
   const selectedDeck: "chance" | "fortune" =
-    selected && isClassicFortuneCard(selected.card) ? "fortune" : "chance";
+    selected && isFortuneDeckCard(selected.card) ? "fortune" : "chance";
 
   const renderCardList = (cards: readonly ChanceCard[]) => (
     <ul className="luck-card-list">

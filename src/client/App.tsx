@@ -76,7 +76,6 @@ import {
   isBoardPick,
 } from "./ui/board-pick.js";
 import { botDifficultyName } from "./ui/bot-display.js";
-import CardMoment from "./ui/CardMoment.js";
 import Changelog from "./ui/Changelog.js";
 import CityCard from "./ui/CityCard.js";
 import {
@@ -84,14 +83,12 @@ import {
   CountryPicker,
   PlayerCountPicker,
 } from "./ui/CountryPicker.js";
-import { cardName } from "./ui/chance-display.js";
-import DecisionPanel from "./ui/DecisionPanel.js";
+import { cardName } from "./ui/card-names.js";
 import DiceExplanation from "./ui/DiceExplanation.js";
-import HeldCardHand from "./ui/HeldCardHand.js";
+import EconomyStatus from "./ui/EconomyStatus.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LanguagePicker from "./ui/LanguagePicker.js";
-import LuckCardHelp from "./ui/LuckCardHelp.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import {
   deviceSeats,
@@ -110,6 +107,12 @@ import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
 const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
+const Playground = lazy(() => import("./ui/Playground.js"));
+// Match-only card and decision UI stays out of the lobby download.
+const CardMoment = lazy(() => import("./ui/CardMoment.js"));
+const DecisionPanel = lazy(() => import("./ui/DecisionPanel.js"));
+const HeldCardHand = lazy(() => import("./ui/HeldCardHand.js"));
+const LuckCardHelp = lazy(() => import("./ui/LuckCardHelp.js"));
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 class SceneBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -920,7 +923,11 @@ function Help({
           </span>
         </li>
       </ol>
-      {open && <LuckCardHelp config={config} />}
+      {open && (
+        <Suspense fallback={null}>
+          <LuckCardHelp config={config} />
+        </Suspense>
+      )}
       <section className="help-dice" aria-labelledby="help-dice-heading">
         <h3 id="help-dice-heading">
           {t("Le tirage des dés", "How dice are rolled")}
@@ -1424,7 +1431,9 @@ function MatchView({
         </SceneBoundary>
       </div>
 
-      <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
+      <Suspense fallback={null}>
+        <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
+      </Suspense>
 
       <header className="match-topbar">
         <Logo small />
@@ -1461,6 +1470,7 @@ function MatchView({
             finished={authoritative.status === "finished"}
             pausedAt={pausedAt}
           />
+          <EconomyStatus state={game} />
           {pausedAt !== null && (
             <button
               type="button"
@@ -1575,6 +1585,9 @@ function MatchView({
             </span>
           )}
         </button>
+        <Suspense fallback={null}>
+          <Playground compact />
+        </Suspense>
         <button
           type="button"
           className="game-tool-button"
@@ -1627,13 +1640,17 @@ function MatchView({
                 <div className="player-name-row">
                   <strong title={player.name}>{player.name}</strong>
                   {player.heldCards.length > 0 && (
-                    <HeldCardHand
-                      cards={player.heldCards}
-                      config={game.config}
-                      below={
-                        railSide ? true : player.seat === 1 || player.seat === 2
-                      }
-                    />
+                    <Suspense fallback={null}>
+                      <HeldCardHand
+                        cards={player.heldCards}
+                        config={game.config}
+                        below={
+                          railSide
+                            ? true
+                            : player.seat === 1 || player.seat === 2
+                        }
+                      />
+                    </Suspense>
                   )}
                   {(mySeats.includes(player.seat) ||
                     player.bankrupt ||
@@ -1788,32 +1805,34 @@ function MatchView({
                 />
               </div>
             )}
-            <DecisionPanel
-              state={serverState ?? game}
-              seat={controlSeat}
-              playerName={
-                sharedScreen && controlSeat !== null
-                  ? authoritative.players.find(
-                      (player) => player.seat === controlSeat,
-                    )?.name
-                  : undefined
-              }
-              act={(action) =>
-                room.act(
-                  action,
-                  controlSeat !== null && controlSeat !== own
-                    ? controlSeat
-                    : undefined,
-                )
-              }
-              blocked={saleBlocked}
-              randomness={room.randomness}
-              obscured={pauseOpen || pausedAt !== null}
-              selected={decisionSelected}
-              onSelect={salePending ? inspectTile : onSelect}
-              picked={picked}
-              onPick={choosePick}
-            />
+            <Suspense fallback={null}>
+              <DecisionPanel
+                state={serverState ?? game}
+                seat={controlSeat}
+                playerName={
+                  sharedScreen && controlSeat !== null
+                    ? authoritative.players.find(
+                        (player) => player.seat === controlSeat,
+                      )?.name
+                    : undefined
+                }
+                act={(action) =>
+                  room.act(
+                    action,
+                    controlSeat !== null && controlSeat !== own
+                      ? controlSeat
+                      : undefined,
+                  )
+                }
+                blocked={saleBlocked}
+                randomness={room.randomness}
+                obscured={pauseOpen || pausedAt !== null}
+                selected={decisionSelected}
+                onSelect={salePending ? inspectTile : onSelect}
+                picked={picked}
+                onPick={choosePick}
+              />
+            </Suspense>
           </motion.div>
         )}
       </AnimatePresence>
@@ -2296,6 +2315,9 @@ function App() {
               <Icon name="settings" size={18} />
               <span>{t("Réglages", "Settings")}</span>
             </button>
+            <Suspense fallback={null}>
+              <Playground />
+            </Suspense>
             <button
               type="button"
               className="text-button help-button"
@@ -2846,26 +2868,6 @@ function App() {
       )}
       {!isGame && (
         <footer className="lobby-footer">
-          <span className="lobby-credit">
-            <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
-            {debug && (
-              <>
-                <span aria-hidden="true">-</span>
-                <NetworkStatus
-                  className="lobby-network"
-                  ping={cloudflarePing}
-                  onClick={() => setHomeSettingsTab("debug")}
-                />
-              </>
-            )}
-          </span>
-          <a
-            href="https://github.com/Rusutsu-Studios/Polytour/"
-            target="_blank"
-            rel="noopener"
-          >
-            {t("Voir sur GitHub", "View on GitHub")}
-          </a>
           <Changelog />
         </footer>
       )}

@@ -658,3 +658,13 @@
     transition: none;
   }
 }
+
+/* Bank operations of the expanded rules sit under the roll as quiet buttons. */
+/* nowrap keeps an amount on the same line as its label */
+.roll-extra {
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
