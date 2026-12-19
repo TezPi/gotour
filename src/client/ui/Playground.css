@@ -39,11 +39,6 @@
 .playground-dialog button {
   cursor: pointer;
 }
-.playground-dialog button:focus-visible,
-.print-viewer button:focus-visible {
-  outline: 3px solid #de8b1d;
-  outline-offset: 2px;
-}
 .playground-header,
 .playground-pager {
   display: flex;
@@ -59,7 +54,6 @@
 .playground-header h2 {
   font:
     bold 28px / 1.2 "Times New Roman",
-    "Times New Roman",
     Georgia,
     serif;
   color: #fff1c9;
@@ -85,11 +79,6 @@
 }
 .playground-header button {
   margin-left: auto;
-}
-.playground-header button:hover,
-.playground-pager button:hover {
-  color: var(--felt);
-  background: #fff0c9;
 }
 .playground-body {
   display: grid;
@@ -169,23 +158,10 @@
     700 14px / 1.25 "Segoe UI",
     sans-serif;
 }
-.playground-sections button:hover,
-.playground-list button:hover {
-  background: #f8e7bd;
-}
-.playground-sections button[aria-pressed="true"] {
-  background: var(--felt);
-  color: #ffefc3;
-  border-color: #154d38;
-  box-shadow:
-    inset 0 0 0 2px #12513f,
-    inset 0 0 0 3px #e5ba697a;
-}
 .playground-index h3 {
   margin: 24px 0 12px;
   font:
     700 clamp(21px, 2.6vh, 25px) / 1.2 "Times New Roman",
-    "Times New Roman",
     Georgia,
     serif;
 }
@@ -207,7 +183,7 @@
   padding: 5px 12px;
   font: inherit;
 }
-.playground-list button span {
+.playground-list span {
   color: #87632b;
   font:
     bold 18px / 1.1 "Times New Roman",
@@ -220,6 +196,23 @@
 .playground-list strong {
   margin-right: auto;
   font-weight: 600;
+}
+.playground-header button:hover,
+.playground-pager button:hover {
+  color: var(--felt);
+  background: #fff0c9;
+}
+.playground-sections button:hover,
+.playground-list button:hover {
+  background: #f8e7bd;
+}
+.playground-sections button[aria-pressed="true"] {
+  background: var(--felt);
+  color: #ffefc3;
+  border-color: #154d38;
+  box-shadow:
+    inset 0 0 0 2px #12513f,
+    inset 0 0 0 3px #e5ba697a;
 }
 .playground-list button[aria-pressed="true"] {
   color: #0a4935;
@@ -261,6 +254,11 @@
   margin-top: 9px;
   color: #456356;
   font-size: 13px;
+}
+.playground-dialog button:focus-visible,
+.print-viewer button:focus-visible {
+  outline: 3px solid #de8b1d;
+  outline-offset: 2px;
 }
 @media (max-height: 810px) {
   .playground-header {

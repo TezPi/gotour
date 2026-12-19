@@ -53,6 +53,9 @@ import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import Icon from "./Icon.js";
+import { decisionRule } from "./PlaygroundActions.js";
+import { ruleImage } from "./playground-art.js";
+import RulePrint from "./RulePrint.js";
 import "./DecisionPanel.css";
 
 export type DecisionPanelProps = {
@@ -720,6 +723,10 @@ export default function DecisionPanel({
         ? (actions.find((action) => actionKey(action) === selection.action) ??
           fallbackChoice)
         : fallbackChoice;
+  const rule = decisionRule(pending, selectedAction);
+  const showPrint = rule !== null && ruleImage(rule) !== null;
+  const cardLayout =
+    showPrint && pending?.kind !== "build" && pending?.kind !== "island";
   const decline = actions.find((action) => action.type === "Decline");
   const decisionTile =
     pending && "tile" in pending
@@ -1482,6 +1489,7 @@ export default function DecisionPanel({
     <dialog
       ref={dialogRef}
       className="decision-panel decision-popup"
+      data-rule-print={cardLayout}
       data-kind={pending?.kind}
       data-decision={decisionKey}
       data-own="true"
@@ -1506,7 +1514,13 @@ export default function DecisionPanel({
             {named(copy[0])}
           </h2>
         ) : (
-          <span>{named(copy[0])}</span>
+          <span>
+            {named(
+              cardLayout
+                ? t("Terrain de jeu", "Playground", "Sân Chơi")
+                : copy[0],
+            )}
+          </span>
         )}
       </div>
       <motion.div
@@ -1551,7 +1565,9 @@ export default function DecisionPanel({
 
         <div className="decision-popup-story">
           <div className="decision-illustration">
-            {pending?.kind === "island" ? (
+            {rule && showPrint ? (
+              <RulePrint rule={rule} title={copy[0]} />
+            ) : pending?.kind === "island" ? (
               <CardArt className="decision-island-art" card="Stranded" />
             ) : (
               <CityIllustration

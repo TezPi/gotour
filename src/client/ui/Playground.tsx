@@ -1,6 +1,4 @@
-import {motion} from "motion/react";
-import {useResolvedReducedMotion} from "../settings/store.js";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LOAN_RULES } from "../../shared/board/index.js";
 import { useLocale } from "../i18n.js";
@@ -473,12 +471,17 @@ export function RuleBook({
   const [selected, setSelected] = useState(start);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const reduced = useResolvedReducedMotion();
-  useEffect(() => {
+  const [direction, setDirection] = useState(1);
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
     heading.current?.focus();
-    return () => element?.close();
+    return () => {
+      element?.close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
 
   const index = DECK.findIndex((item) => item.key === selected);
@@ -491,8 +494,13 @@ export function RuleBook({
   const title = t(...rule.title);
   const description = t(rule.text[0], rule.text[0], rule.text[1]);
   const print = ruleImage(rule.key);
-  const step = (direction: number) => {
-    setSelected(DECK[(index + direction + DECK.length) % DECK.length].key);
+  const select = (item: Rule, move = DECK.indexOf(item) > index ? 1 : -1) => {
+    if (item.key === selected) return;
+    setDirection(move);
+    setSelected(item.key);
+  };
+  const step = (move: number) => {
+    select(DECK[(index + move + DECK.length) % DECK.length], move);
   };
   const status = bonus
     ? t("Aperçu", "Preview", "Xem trước")
@@ -512,7 +520,7 @@ export function RuleBook({
           step(event.key === "ArrowLeft" ? -1 : 1);
           if (
             event.target instanceof HTMLElement &&
-            event.target.closest(".playground-list")
+            event.target.closest(".playground-list, .rule-print")
           )
             heading.current?.focus();
         }
@@ -551,15 +559,9 @@ export function RuleBook({
       </header>
       <div className="playground-body">
         <div className="playground-stage">
-          <motion.div
-            key={rule.key}
-            className="playground-sheet"
-            initial={reduced ? false : { opacity: 0.5, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduced ? 0 : 0.16 }}
-          >
+          <div className="playground-sheet">
             {print ? (
-              <RulePrint rule={rule.key} title={title} />
+              <RulePrint rule={rule.key} title={title} direction={direction} />
             ) : (
               <div className="playground-plain">
                 <Icon name="book" size={32} />
@@ -567,7 +569,7 @@ export function RuleBook({
                 <p>{description}</p>
               </div>
             )}
-          </motion.div>
+          </div>
           <div className="playground-pager">
             <button
               type="button"
@@ -600,7 +602,7 @@ export function RuleBook({
                 type="button"
                 key={item.title[1]}
                 aria-pressed={i === section}
-                onClick={() => setSelected(item.rules[0].key)}
+                onClick={() => select(item.rules[0])}
               >
                 {t(...SECTIONS[i])}
               </button>
@@ -616,7 +618,7 @@ export function RuleBook({
                 key={item.key}
                 type="button"
                 aria-pressed={item === rule}
-                onClick={() => setSelected(item.key)}
+                onClick={() => select(item)}
               >
                 <span>
                   {item === BONUS

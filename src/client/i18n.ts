@@ -78,6 +78,11 @@ const VI_DICT: Readonly<Record<string, string>> = {
   "Choose a city": "Chọn một thành phố",
   "Pay rent": "Trả tiền thuê",
   "Construction loans and credit": "Vay vốn xây nhà và tín dụng",
+  "Choose a career": "Chọn nghề nghiệp",
+  "It stays with you for the whole match.":
+    "Đặc quyền của nghề sẽ theo bạn suốt ván chơi.",
+  Auction: "Đấu giá",
+  "Raise the bid by 10% or drop out.": "Trả giá cao hơn 10% hoặc rút lui.",
   "Choose a player": "Chọn người chơi",
   "Choose the player your card applies to.":
     "Chọn người chơi chịu tác dụng của thẻ.",

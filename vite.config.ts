@@ -15,23 +15,39 @@ export default defineConfig(async ({ command }) => {
   // Private, user-supplied PNGs stay outside public/ and the Workers build.
   const folder = ".local/drive-prints";
   const prints = existsSync(folder)
-    ? readdirSync(folder).filter((name) => /^(?:[1-9]|[12]\d|3[01])\.png$/.test(name))
+    ? readdirSync(folder).filter((name) =>
+        /^(?:[1-9]|[12]\d|3[01])\.png$/.test(name),
+      )
     : [];
   return {
     define: {
-      "import.meta.env.LOCAL_RULE_PRINTS": JSON.stringify(Object.fromEntries(
-        prints.map((name) => [parseInt(name, 10), command === "serve"
-          ? `/${folder}/${name}` : `/assets/playground/${name}`]),
-      )),
+      "import.meta.env.LOCAL_RULE_PRINTS": JSON.stringify(
+        Object.fromEntries(
+          prints.map((name) => [
+            parseInt(name, 10),
+            command === "serve"
+              ? `/${folder}/${name}`
+              : `/assets/playground/${name}`,
+          ]),
+        ),
+      ),
     },
-    plugins: [react(), nodeBackendPlugin(), {
-      name: "local-rule-prints",
-      apply: "build",
-      buildStart() {
-        for (const name of prints) {
-          this.emitFile({type: "asset", fileName: `assets/playground/${name}`, source: readFileSync(`${folder}/${name}`)});
-        }
+    plugins: [
+      react(),
+      nodeBackendPlugin(),
+      {
+        name: "local-rule-prints",
+        apply: "build",
+        buildStart() {
+          for (const name of prints) {
+            this.emitFile({
+              type: "asset",
+              fileName: `assets/playground/${name}`,
+              source: readFileSync(`${folder}/${name}`),
+            });
+          }
+        },
       },
-    }],
+    ],
   };
 });
