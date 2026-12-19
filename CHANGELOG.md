@@ -6,6 +6,22 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-19
+
+### Added
+
+- Enable Chơi hụi from its Playground card or in room rules before starting a
+  match. Contribute at Start, bid for the pot and collect the accumulated
+  interest if you are the last member. Games already in progress keep their rules.
+
+### Changed
+
+- Playground cards now slide into view as you browse. Open a card for a closer look, or turn on reduced motion for instant transitions. Related in-game decisions also show the matching card.
+
+### Fixed
+
+- All 31 original Playground cards now appear in local and online games. If an image fails to load, you can still read the rule and retry the image.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
