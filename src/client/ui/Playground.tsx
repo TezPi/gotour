@@ -5,6 +5,7 @@ import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import Icon from "./Icon.js";
 import { type RuleKey, ruleImage } from "./playground-art.js";
+import RuleCard from "./RuleCard.js";
 import RulePrint from "./RulePrint.js";
 import "./Playground.css";
 
@@ -563,11 +564,14 @@ export function RuleBook({
             {print ? (
               <RulePrint rule={rule.key} title={title} direction={direction} />
             ) : (
-              <div className="playground-plain">
-                <Icon name="book" size={32} />
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </div>
+              <RuleCard
+                key={rule.key}
+                scene={bonus ? GROUPS.length : section}
+                number={bonus ? "+" : String(index + 1)}
+                title={title}
+                text={description}
+                banner={t("TERRAIN", "PLAYGROUND", "SÂN CHƠI")}
+              />
             )}
           </div>
           <div className="playground-pager">

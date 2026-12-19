@@ -108,6 +108,103 @@
   min-width: 0;
   display: grid;
 }
+.rule-card {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  box-shadow: 0 12px 34px #00180f80;
+}
+.rule-card-text {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  color: #123d32;
+  font-family: "Segoe UI", Arial, sans-serif;
+  line-height: 1.32;
+}
+.rule-card-text strong {
+  font-size: 1.45em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #155a45;
+  margin-bottom: 0.5em;
+}
+.rule-card-text p {
+  margin: 0;
+}
+.playground-pager {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--gold);
+}
+.playground-header {
+  background: #0c3b32;
+  padding: 14px 24px;
+  border-bottom: 3px double var(--gold);
+}
+.playground-header h2 {
+  font:
+    bold 28px / 1.2 "Times New Roman",
+    Georgia,
+    serif;
+  color: #fff1c9;
+  margin: 0;
+  outline: none;
+}
+.playground-header span {
+  padding-left: 16px;
+  border-left: 1px solid #dbbd7d6b;
+  font-weight: 600;
+  color: #e8e0c9;
+}
+.playground-header button,
+.playground-pager button {
+  border: 1px solid #f1d58e91;
+  background: #ffffff09;
+  color: #ffeac1;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+}
+.playground-header button {
+  margin-left: auto;
+}
+.playground-body {
+  display: grid;
+  grid-template-columns: 47% minmax(0, 1fr);
+  min-height: 0;
+}
+.playground-stage {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 26px 26px 18px;
+  color: #ffebbf;
+  background: radial-gradient(
+    ellipse at 55% 40%,
+    #33725b,
+    var(--felt) 68%,
+    #0a392e
+  );
+  border-right: 3px double #bf9c59;
+  outline: 1px solid #d3b07066;
+  outline-offset: -10px;
+}
+.playground-sheet {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+}
 .playground-plain {
   margin: auto;
   padding: 18px;
