@@ -4,7 +4,7 @@ import { LOAN_RULES } from "../../shared/board/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import Icon from "./Icon.js";
-import { type RuleKey, ruleImage } from "./playground-art.js";
+import type { RuleKey } from "./playground-art.js";
 import RuleCard from "./RuleCard.js";
 import RulePrint from "./RulePrint.js";
 import "./Playground.css";
@@ -494,7 +494,6 @@ export function RuleBook({
   const group = GROUPS[section];
   const title = t(...rule.title);
   const description = t(rule.text[0], rule.text[0], rule.text[1]);
-  const print = ruleImage(rule.key);
   const select = (item: Rule, move = DECK.indexOf(item) > index ? 1 : -1) => {
     if (item.key === selected) return;
     setDirection(move);
@@ -561,9 +560,7 @@ export function RuleBook({
       <div className="playground-body">
         <div className="playground-stage">
           <div className="playground-sheet">
-            {print ? (
-              <RulePrint rule={rule.key} title={title} direction={direction} />
-            ) : (
+            <RulePrint rule={rule.key} title={title} direction={direction}>
               <RuleCard
                 key={rule.key}
                 scene={bonus ? GROUPS.length : section}
@@ -572,7 +569,7 @@ export function RuleBook({
                 text={description}
                 banner={t("TERRAIN", "PLAYGROUND", "SÂN CHƠI")}
               />
-            )}
+            </RulePrint>
           </div>
           <div className="playground-pager">
             <button
@@ -652,7 +649,7 @@ export function RuleBook({
                 : t("Règle du jeu", "In-game rule", "Luật trong game")}
               <span data-live={!!rule.live}>{status}</span>
             </h4>
-            {print && <p>{description}</p>}
+            <p>{description}</p>
             {rule.live && (
               <small>
                 {t(

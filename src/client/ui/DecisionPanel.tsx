@@ -54,7 +54,6 @@ import CityIllustration from "./CityIllustration.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import { decisionRule } from "./PlaygroundActions.js";
-import { ruleImage } from "./playground-art.js";
 import RulePrint from "./RulePrint.js";
 import "./DecisionPanel.css";
 
@@ -752,9 +751,8 @@ export default function DecisionPanel({
           fallbackChoice)
         : fallbackChoice;
   const rule = decisionRule(pending, selectedAction);
-  const showPrint = rule !== null && ruleImage(rule) !== null;
   const cardLayout =
-    showPrint && pending?.kind !== "build" && pending?.kind !== "island";
+    rule !== null && pending?.kind !== "build" && pending?.kind !== "island";
   const decline = actions.find((action) => action.type === "Decline");
   const decisionTile =
     pending && "tile" in pending
@@ -1634,7 +1632,7 @@ export default function DecisionPanel({
 
         <div className="decision-popup-story">
           <div className="decision-illustration">
-            {rule && showPrint ? (
+            {rule ? (
               <RulePrint rule={rule} title={copy[0]} />
             ) : pending?.kind === "island" ? (
               <CardArt className="decision-island-art" card="Stranded" />

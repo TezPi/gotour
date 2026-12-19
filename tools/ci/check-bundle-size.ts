@@ -122,6 +122,23 @@ rows.push({
   ok: assets.length <= MAX_ASSET_FILES,
 });
 
+// Each print is a separate, on-demand asset. A text fallback can otherwise
+// hide an incomplete collection in a successful build.
+const printPaths = Array.from({ length: 31 }, (_, i) =>
+  join("assets", "playground", `${i + 1}.png`),
+);
+const missingPrints = printPaths.filter(
+  (path) => !assets.some(({ file, bytes }) => file === path && bytes > 0),
+);
+rows.push({
+  check: "Playground card images",
+  actual: String(printPaths.length - missingPrints.length),
+  limit: String(printPaths.length),
+  ok: missingPrints.length === 0,
+});
+if (missingPrints.length)
+  console.error("Missing Playground images", missingPrints);
+
 // Worker bundle: modules uploaded with the script (not config or source maps).
 const workerModules = listFiles(workerDir).filter(
   (file) =>

@@ -4,7 +4,7 @@ import type { Action, PublicState } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Icon from "./Icon.js";
-import { type RuleKey, ruleImage } from "./playground-art.js";
+import type { RuleKey } from "./playground-art.js";
 import RulePrint from "./RulePrint.js";
 
 const OFFER_RULES = {
@@ -129,11 +129,8 @@ export default function PlaygroundActions({
                 <Icon name="close" size={22} />
               </button>
             </header>
-            <div
-              className="playground-body"
-              data-illustrated={!!(rule && ruleImage(rule))}
-            >
-              {rule && ruleImage(rule) && (
+            <div className="playground-body" data-illustrated={rule !== null}>
+              {rule && (
                 <div className="playground-stage">
                   <RulePrint key={rule} rule={rule} title={current.label} />
                 </div>

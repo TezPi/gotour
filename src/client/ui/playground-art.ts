@@ -1,11 +1,7 @@
 import type { ExtraRule } from "../../shared/engine/index.js";
 
 export type RuleKey =
-  | ExtraRule
-  | "constructionLoans"
-  | "creditRating"
-  | "refinance"
-  | "choiHui";
+  ExtraRule | "constructionLoans" | "creditRating" | "refinance" | "choiHui";
 
 // The numbers identify the owner's files, independently of display order.
 const PRINTS: Record<RuleKey, number> = {
@@ -42,9 +38,6 @@ const PRINTS: Record<RuleKey, number> = {
   choiHui: 31,
 };
 
-const localPrints: Record<string, string> =
-  import.meta.env.LOCAL_RULE_PRINTS ?? {};
-
-export function ruleImage(key: RuleKey): string | null {
-  return localPrints[PRINTS[key]] ?? null;
+export function ruleImage(key: RuleKey): string {
+  return `/assets/playground/${PRINTS[key]}.png`;
 }

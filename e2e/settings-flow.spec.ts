@@ -236,3 +236,48 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await expect(page.locator(".pause-debug")).toBeVisible();
   await expect.poll(() => probes).toBeGreaterThan(0);
 });
+
+test("Playground opens every original card and can recover from a failed image request", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/assets/playground/5.png", (route) => route.abort(), {
+    times: 1,
+  });
+  await page.goto("/");
+  const opener = page.getByRole("button", {
+    name: "Terrain de jeu",
+    exact: true,
+  });
+  await opener.click();
+  const book = page.locator(".playground-dialog");
+  for (let n = 1; n <= 31; n++) {
+    if (n === 5) {
+      await expect(book.locator(".rule-card")).toBeVisible();
+      await expect(book.locator(".playground-description p")).toBeVisible();
+      await book.locator(".rule-print-fallback button").click();
+    }
+    const image = book.locator(
+      `.rule-print img[src="/assets/playground/${n}.png"]`,
+    );
+    await expect(image).toHaveJSProperty("naturalWidth", 864);
+    await expect(image).toHaveJSProperty("naturalHeight", 1152);
+    await expect(book.locator(".rule-print")).toBeEnabled();
+    if (n === 5) {
+      await book.locator(".rule-print").click();
+      await expect(page.locator(".print-viewer img")).toHaveAttribute(
+        "src",
+        "/assets/playground/5.png",
+      );
+      await page.keyboard.press("Escape");
+      await expect(book.locator(".rule-print")).toBeFocused();
+    }
+    await book.getByRole("button", { name: "Suivante", exact: true }).click();
+  }
+  await expect(book.locator(".rule-print img")).toHaveAttribute(
+    "src",
+    "/assets/playground/1.png",
+  );
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});

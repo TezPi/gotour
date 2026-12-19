@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useAnimate } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocale } from "../i18n.js";
 import { useResolvedReducedMotion } from "../settings/store.js";
@@ -40,10 +40,12 @@ export default function RulePrint({
   rule,
   title,
   direction = 1,
+  children,
 }: {
   rule: RuleKey;
   title: string;
   direction?: number;
+  children?: ReactNode;
 }) {
   const { t } = useLocale();
   const reduced = useResolvedReducedMotion();
@@ -52,15 +54,17 @@ export default function RulePrint({
   const [failed, setFailed] = useState<string>();
   const stack = useRef<HTMLSpanElement>(null);
   const src = ruleImage(rule);
-  if (!src) return null;
   const zoom = t("Agrandir la carte", "Enlarge card", "Phóng to thẻ");
   const ready = loaded === src;
   if (failed === src)
     return (
-      <p role="status">
-        {t("Carte indisponible", "Card unavailable", "Chưa tải được thẻ")} -{" "}
-        {title}
-      </p>
+      <div className="rule-print-fallback">
+        {children ?? <p role="status">{title}</p>}
+        <button type="button" onClick={() => setFailed(undefined)}>
+          <Icon name="reset" size={16} />
+          {t("Recharger l’image", "Retry image", "Tải lại ảnh gốc")}
+        </button>
+      </div>
     );
   return (
     <>

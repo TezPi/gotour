@@ -368,6 +368,9 @@ If an architecture rule fires on code that genuinely needs the exception, add a
 
 - Don't use "Monopoly", Hasbro, Business Tour, or other trademarked names/art in the
   product, assets, or store listings. Mechanics are fine; branding is not.
+  The only exception is the 31 original Sân Chơi PNGs supplied by the project
+  owner in `public/assets/playground/`. Keep these prints unchanged in both
+  local and online game builds.
 - Don't add a dependency that duplicates one in the stack table without updating
   [docs/TECH_STACK.md](docs/TECH_STACK.md) with the reason.
 - Don't put game logic in React components or in the Worker/DO glue - it belongs in `shared/engine`.
