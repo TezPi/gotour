@@ -64,10 +64,12 @@ function unavailableMessage(status: number): string {
     return translate(
       `Le serveur de jeu est temporairement indisponible (HTTP ${status}). Patientez un instant puis réessayez.`,
       `The game server is temporarily unavailable (HTTP ${status}). Wait a moment and try again.`,
+      `Máy chủ trò chơi tạm thời không khả dụng (HTTP ${status}). Đợi một chút rồi thử lại.`,
     );
   return translate(
     `Impossible d’ouvrir la salle (HTTP ${status}). Réessayez.`,
     `Unable to open the room (HTTP ${status}). Try again.`,
+    `Không mở được phòng (HTTP ${status}). Hãy thử lại.`,
   );
 }
 

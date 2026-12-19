@@ -71,6 +71,7 @@ export default function RoomDebug({
     ? t(
         `${samples.length} mesures. Minimum ${minimum} ms, moyenne ${average} ms, maximum ${maximum} ms.`,
         `${samples.length} samples. Minimum ${minimum} ms, average ${average} ms, maximum ${maximum} ms.`,
+        `${samples.length} mẫu. Thấp nhất ${minimum} ms, trung bình ${average} ms, cao nhất ${maximum} ms.`,
       )
     : t("Aucune mesure pour le moment.", "No measurements yet.");
   const first = samples[0];
@@ -126,7 +127,11 @@ export default function RoomDebug({
               {diagnostics.peers.map((peer) => (
                 <li key={peer.seat} data-own={peer.seat === ownSeat}>
                   <span className="room-debug-player">
-                    {t(`Joueur ${peer.seat + 1}`, `Player ${peer.seat + 1}`)}
+                    {t(
+                      `Joueur ${peer.seat + 1}`,
+                      `Player ${peer.seat + 1}`,
+                      `Người chơi ${peer.seat + 1}`,
+                    )}
                     {peer.seat === ownSeat && <small>{t("Vous", "You")}</small>}
                   </span>
                   <span

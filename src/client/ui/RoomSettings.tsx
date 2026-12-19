@@ -184,7 +184,11 @@ function NumberSetting({
             inputMode="numeric"
             value={draft}
             disabled={disabled}
-            aria-label={t(`${label} : valeur exacte`, `${label}: exact value`)}
+            aria-label={t(
+              `${label} : valeur exacte`,
+              `${label}: exact value`,
+              `${label}: giá trị chính xác`,
+            )}
             onFocus={() => {
               editing.current = true;
             }}
@@ -218,7 +222,7 @@ function NumberSetting({
 function botDifficultyHelp(
   config: RoomConfig,
   difficulty: BotDifficulty,
-  t: (fr: string, en: string) => string,
+  t: (fr: string, en: string, vi?: string) => string,
 ) {
   const description =
     difficulty === "easy"
@@ -229,6 +233,9 @@ function botDifficultyHelp(
           config.botCanBuild
             ? "Builds and buys out cities, but occasionally misses opportunities."
             : "Buys land and takes buyouts, but occasionally misses opportunities.",
+          config.botCanBuild
+            ? "Xây nhà và mua lại thành phố, nhưng đôi khi bỏ lỡ cơ hội."
+            : "Mua đất và mua lại, nhưng đôi khi bỏ lỡ cơ hội.",
         )
       : difficulty === "hard"
         ? t(
@@ -242,6 +249,9 @@ function botDifficultyHelp(
             config.botCanBuild
               ? "Builds and buys out while keeping a small cash reserve."
               : "Buys bare land and affordable cities.",
+            config.botCanBuild
+              ? "Xây nhà và mua lại, đồng thời giữ một ít tiền dự phòng."
+              : "Mua đất trống và thành phố vừa túi tiền.",
           );
   return [
     t(
@@ -431,7 +441,7 @@ function ExtraRulesSetting({
   const { t } = useLocale();
   const enabled = config.extraRules ?? [];
   return (
-    <fieldset className="room-settings-rules">
+    <fieldset className="room-settings-rules room-settings-extra">
       <legend>
         {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
       </legend>
@@ -653,7 +663,11 @@ function TimeSetting({
             value={draft}
             placeholder={value === null ? "∞" : undefined}
             disabled={disabled}
-            aria-label={t(`${label} : valeur exacte`, `${label}: exact value`)}
+            aria-label={t(
+              `${label} : valeur exacte`,
+              `${label}: exact value`,
+              `${label}: giá trị chính xác`,
+            )}
             onFocus={() => {
               editing.current = true;
             }}
@@ -904,12 +918,14 @@ export function RoomSettings({
                 {t(
                   `Avoir le patrimoine le plus élevé après ${config.timeLimitMinutes} min : argent + valeur investie dans les propriétés.`,
                   `Have the highest net worth after ${config.timeLimitMinutes} min: cash + invested property value.`,
+                  `Có tổng tài sản cao nhất sau ${config.timeLimitMinutes} phút: tiền mặt + giá trị tài sản đã đầu tư.`,
                 )}
               </li>
               <li>
                 {t(
                   `Si la limite de ${config.roundLimit} tours de table est atteinte avant, le patrimoine le plus élevé gagne.`,
                   `If the ${config.roundLimit}-round limit is reached first, highest net worth wins.`,
+                  `Nếu chạm giới hạn ${config.roundLimit} vòng trước, người có tổng tài sản cao nhất thắng.`,
                 )}
               </li>
             </>

@@ -17,6 +17,7 @@ export {
   buildLoanOffer,
   buyoutPrice,
   buyoutPriceAt,
+  careerOf,
   cashRankedOpponent,
   championshipCost,
   chanceDeck,

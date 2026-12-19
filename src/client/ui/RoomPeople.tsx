@@ -110,6 +110,7 @@ export function RoomLeaderPicker({
                       ? t(
                           `Nommer ${entry.name} chef de salle`,
                           `Make ${entry.name} the room leader`,
+                          `Nhường quyền chủ phòng cho ${entry.name}`,
                         )
                       : entry.name
                   }
@@ -291,6 +292,7 @@ export function LobbySeats({
                         aria-label={t(
                           `Ajouter un bot à la place ${seat + 1}`,
                           `Add a bot to seat ${seat + 1}`,
+                          `Thêm bot vào chỗ ${seat + 1}`,
                         )}
                         onClick={() => onAddBot(seat)}
                       >
@@ -308,6 +310,7 @@ export function LobbySeats({
                       aria-label={t(
                         `Ajouter un joueur sur ce PC à la place ${seat + 1}`,
                         `Add a player on this PC to seat ${seat + 1}`,
+                        `Thêm người chơi cùng máy vào chỗ ${seat + 1}`,
                       )}
                       onClick={() => {
                         setLocalName("");
@@ -354,6 +357,7 @@ export function LobbySeats({
                 aria-label={t(
                   `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
                   `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
+                  `${player.name}: Bot · ${currentLevel}. Chuyển sang ${nextLevel}`,
                 )}
                 disabled={disabled || pending || !leader}
                 disabledReason={
@@ -385,6 +389,7 @@ export function LobbySeats({
                     : t(
                         `Sur le PC de ${controllerName}`,
                         `On ${controllerName}’s PC`,
+                        `Trên máy của ${controllerName}`,
                       )
                   : !player.online
                     ? t("Connexion…", "Connecting…")
@@ -409,8 +414,13 @@ export function LobbySeats({
                     ? t(
                         `Retirer le bot ${player.name}`,
                         `Remove bot ${player.name}`,
+                        `Xóa bot ${player.name}`,
                       )
-                    : t(`Retirer ${player.name}`, `Remove ${player.name}`)
+                    : t(
+                        `Retirer ${player.name}`,
+                        `Remove ${player.name}`,
+                        `Xóa ${player.name}`,
+                      )
                 }
                 onClick={() =>
                   player.control === "bot"
@@ -429,6 +439,7 @@ export function LobbySeats({
                 aria-label={t(
                   `Nommer ${player.name} chef de salle`,
                   `Make ${player.name} the room leader`,
+                  `Nhường quyền chủ phòng cho ${player.name}`,
                 )}
                 onClick={() => onTransferHost(seat)}
               >
@@ -499,6 +510,7 @@ export function WaitingRoom({
                       aria-label={t(
                         `Accepter ${member.name}`,
                         `Accept ${member.name}`,
+                        `Chấp nhận ${member.name}`,
                       )}
                       onClick={() => onAdmit(member.id)}
                     >
@@ -511,6 +523,7 @@ export function WaitingRoom({
                       aria-label={t(
                         `Refuser ${member.name}`,
                         `Decline ${member.name}`,
+                        `Từ chối ${member.name}`,
                       )}
                       onClick={() => onDeny(member.id)}
                     >
@@ -528,11 +541,16 @@ export function WaitingRoom({
                         aria-label={t(
                           `Donner la place de ${bot.name} à ${member.name}`,
                           `Give ${bot.name}’s seat to ${member.name}`,
+                          `Nhường chỗ của ${bot.name} cho ${member.name}`,
                         )}
                         onClick={() => onReplaceBot(member.id, bot.seat)}
                       >
                         <Icon name="bot" size={15} />
-                        {t(`Place de ${bot.name}`, `${bot.name}’s seat`)}
+                        {t(
+                          `Place de ${bot.name}`,
+                          `${bot.name}’s seat`,
+                          `Chỗ của ${bot.name}`,
+                        )}
                       </ActionButton>
                     ))}
                     <ActionButton
@@ -542,6 +560,7 @@ export function WaitingRoom({
                       aria-label={t(
                         `Retirer ${member.name} de la salle d’attente`,
                         `Remove ${member.name} from the waiting room`,
+                        `Xóa ${member.name} khỏi phòng chờ`,
                       )}
                       onClick={() => onDeny(member.id)}
                     >
@@ -631,6 +650,7 @@ export function WaitingNotice({
         ? t(
             `${leaderName ?? "Le chef de salle"} doit accepter votre entrée.`,
             `${leaderName ?? "The room leader"} needs to let you in.`,
+            `${leaderName ?? "Chủ phòng"} cần cho bạn vào.`,
           )
         : lobby?.status === "lobby"
           ? t(

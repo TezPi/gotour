@@ -24,6 +24,7 @@ import type {
   WinKind,
 } from "../shared/engine/index.js";
 import {
+  careerOf,
   chanceDeck,
   decisionWindow,
   getProperty,
@@ -76,6 +77,7 @@ import {
   isBoardPick,
 } from "./ui/board-pick.js";
 import { botDifficultyName } from "./ui/bot-display.js";
+import CareerTag from "./ui/CareerTag.js";
 import Changelog from "./ui/Changelog.js";
 import CityCard from "./ui/CityCard.js";
 import {
@@ -278,6 +280,7 @@ function MatchResults({
           {t(
             `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
             `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+            `${leaderName ?? "Chủ phòng"} có thể đưa mọi người về phòng chờ để chơi trận khác.`,
           )}
         </p>
       )}
@@ -358,6 +361,7 @@ function BoardFallback({
                 ? t(
                     `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
                     `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
+                    `Chọn bán ${tileName(tile.index, boardConfig)} · ${money(propertyRefund(state, tile.index))}`,
                   )
                 : undefined
             }
@@ -441,6 +445,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `lance ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}${event.isDouble ? " · Double !" : ""}`,
             `rolls ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}${event.isDouble ? " · Doubles!" : ""}`,
+            `đổ ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}${event.isDouble ? " · Đổ đôi!" : ""}`,
           )}
         </>,
       );
@@ -452,6 +457,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `achète ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
             `buys ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
+            `mua ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
           )}
         </>,
       );
@@ -463,6 +469,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `construit à ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
             `builds in ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
+            `xây ở ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
           )}
         </>,
       );
@@ -474,6 +481,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `rachète ${tileName(event.tile, state.config)} à`,
             `buys out ${tileName(event.tile, state.config)} from`,
+            `mua lại ${tileName(event.tile, state.config)} từ`,
           )}{" "}
           {name(event.previousOwner)} · {money(event.amount)}
         </>,
@@ -486,6 +494,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `vend ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
             `sells ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
+            `bán ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
           )}
         </>,
       );
@@ -494,7 +503,11 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
         "people",
         <>
           {name(event.seat)}{" "}
-          {t(`paie ${money(event.amount)} à`, `pays ${money(event.amount)} to`)}{" "}
+          {t(
+            `paie ${money(event.amount)} à`,
+            `pays ${money(event.amount)} to`,
+            `trả ${money(event.amount)} cho`,
+          )}{" "}
           {name(event.owner)}
         </>,
       );
@@ -506,6 +519,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `reçoit ${money(event.amount)} au départ`,
             `receives ${money(event.amount)} at Start`,
+            `nhận ${money(event.amount)} ở Bắt Đầu`,
           )}
         </>,
       );
@@ -548,6 +562,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `coupe le courant à ${tileName(event.tile, state.config)}`,
             `cuts the power in ${tileName(event.tile, state.config)}`,
+            `cắt điện ${tileName(event.tile, state.config)}`,
           )}{" "}
           ({owner(event.tile)})
         </>,
@@ -560,6 +575,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `protège ${tileName(event.tile, state.config)}`,
             `shields ${tileName(event.tile, state.config)}`,
+            `dựng lá chắn cho ${tileName(event.tile, state.config)}`,
           )}
         </>,
       );
@@ -570,6 +586,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `Le bouclier de ${tileName(event.tile, state.config)}`,
             `The shield on ${tileName(event.tile, state.config)}`,
+            `Lá chắn ở ${tileName(event.tile, state.config)}`,
           )}{" "}
           ({owner(event.tile)}){" "}
           {t("bloque l’attaque de", "blocks the attack from")}{" "}
@@ -584,6 +601,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `offre ${tileName(event.tile, state.config)} à`,
             `gives ${tileName(event.tile, state.config)} to`,
+            `tặng ${tileName(event.tile, state.config)} cho`,
           )}{" "}
           {name(event.to)}
         </>,
@@ -596,6 +614,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `échange ${tileName(event.tile, state.config)} contre ${tileName(event.otherTile, state.config)} avec`,
             `swaps ${tileName(event.tile, state.config)} for ${tileName(event.otherTile, state.config)} with`,
+            `đổi ${tileName(event.tile, state.config)} lấy ${tileName(event.otherTile, state.config)} với`,
           )}{" "}
           {name(event.otherSeat)}
         </>,
@@ -608,6 +627,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `joue « ${cardName(event.card)} »`,
             `plays “${cardName(event.card)}”`,
+            `dùng thẻ “${cardName(event.card)}”`,
           )}
         </>,
       );
@@ -639,6 +659,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
             t(
               `Championnat à ${tileName(event.host.tile, state.config)} · loyers ×${event.host.multiplier}`,
               `Championship in ${tileName(event.host.tile, state.config)} · rent ×${event.host.multiplier}`,
+              `Giải vô địch ở ${tileName(event.host.tile, state.config)} · tiền thuê ×${event.host.multiplier}`,
             ),
           )
         : null;
@@ -650,6 +671,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           {t(
             `verse ${money(event.amount)} à`,
             `pays ${money(event.amount)} to`,
+            `trả ${money(event.amount)} cho`,
           )}{" "}
           {event.to === null ? t("la banque", "the bank") : name(event.to)}
         </>,
@@ -704,6 +726,7 @@ function RandomnessPanel({
               {t(
                 `Dernier lancer : ${proof.dice[0]} + ${proof.dice[1]}`,
                 `Last roll: ${proof.dice[0]} + ${proof.dice[1]}`,
+                `Lượt đổ gần nhất: ${proof.dice[0]} + ${proof.dice[1]}`,
               )}
             </p>
           ) : (
@@ -754,6 +777,7 @@ function RandomnessPanel({
               {t(
                 `Dés : ${proof.dice[0]} + ${proof.dice[1]}`,
                 `Dice: ${proof.dice[0]} + ${proof.dice[1]}`,
+                `Xúc xắc: ${proof.dice[0]} + ${proof.dice[1]}`,
               )}{" "}
               ·{" "}
               {proof.verified
@@ -1571,6 +1595,7 @@ function MatchView({
               ? t(
                   `Inviter des joueurs · ${askingToJoin} demande${askingToJoin > 1 ? "s" : ""} d’entrée`,
                   `Invite players · ${askingToJoin} asking to join`,
+                  `Mời người chơi · ${askingToJoin} người xin vào`,
                 )
               : t("Inviter des joueurs", "Invite players")
           }
@@ -1668,6 +1693,7 @@ function MatchView({
                               : t("Absent", "Away")}
                     </span>
                   )}
+                  <CareerTag career={careerOf(game, player.seat)} />
                 </div>
                 <TurnTimer
                   // A new decision restarts the bar, even for the same seat.
@@ -1681,6 +1707,7 @@ function MatchView({
                   title={t(
                     `Fortune ${money(netWorth(game, player.seat))} · ${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
                     `Net worth ${money(netWorth(game, player.seat))} · ${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
+                    `Tổng tài sản ${money(netWorth(game, player.seat))} · ${player.properties.length} ô đất`,
                   )}
                 >
                   <span className="coin-symbol" aria-hidden="true">
@@ -1697,6 +1724,7 @@ function MatchView({
                   aria-label={t(
                     `${player.heldCards.length} carte${player.heldCards.length > 1 ? "s" : ""}`,
                     `${player.heldCards.length} card${player.heldCards.length === 1 ? "" : "s"}`,
+                    `${player.heldCards.length} thẻ`,
                   )}
                 >
                   ×{player.heldCards.length}
@@ -1876,6 +1904,7 @@ function MatchView({
                     ? t(
                         `Vos cartes : ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
                         `Your cards: ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
+                        `Thẻ của bạn: ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
                       )
                     : t(
                         "Toutes les actions récentes de la partie.",
@@ -1972,6 +2001,7 @@ function MatchView({
                     {t(
                       `Chef de salle : ${leaderName ?? "-"}`,
                       `Room leader: ${leaderName ?? "-"}`,
+                      `Chủ phòng: ${leaderName ?? "-"}`,
                     )}
                   </p>
                 )}
@@ -2697,6 +2727,7 @@ function App() {
                 {t(
                   `En attente du démarrage par ${leaderName ?? "le chef de salle"}.`,
                   `Waiting for ${leaderName ?? "the room leader"} to start.`,
+                  `Đang chờ ${leaderName ?? "chủ phòng"} bắt đầu.`,
                 )}
               </p>
             )}
