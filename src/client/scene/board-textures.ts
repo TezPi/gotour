@@ -21,6 +21,7 @@ import {
   buildingBand,
   CLASSIC_CORNER,
   innerHalf,
+  lotDepth,
   lotWidth,
   priceBand,
   ROAD_WIDTH,
@@ -660,11 +661,11 @@ export function lotTexture(index: number, print: LotPrint) {
     countryMap = DEFAULT_COUNTRY_MAP,
   } = print;
   const width = Math.round(lotWidth(boardSize) * PIXELS_PER_UNIT);
-  // Lots are square; the bands are shares of the side.
-  const height = width;
-  const side = lotWidth(boardSize);
-  const band = Math.round((buildingBand(boardSize) / side) * height);
-  const strip = Math.round((priceBand(boardSize) / side) * height);
+  // The bands are shares of the lot depth.
+  const depth = lotDepth(boardSize);
+  const height = Math.round(depth * PIXELS_PER_UNIT);
+  const band = Math.round((buildingBand(boardSize) / depth) * height);
+  const strip = Math.round((priceBand(boardSize) / depth) * height);
   const ground = height - strip;
   const labelPadding = Math.max(14, Math.round(width * 0.08));
   // Type follows the lot, so a larger board keeps the same proportions.

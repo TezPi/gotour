@@ -78,6 +78,7 @@ import {
   LOT_TOP,
   LOT_WIDTH,
   lawnHalf,
+  lotDepth,
   lotWidth,
   passingSpot,
   pawnSpot,
@@ -260,7 +261,7 @@ function BoardBase({
   useEffect(() => () => wood.dispose(), [wood]);
   // Deluxe Monopoly tabletop: beveled mahogany outer plinth, gold trim, ivory mat.
   const shadowTrack = useMemo(
-    () => outlineGeometry(BOARD_HALF * 2, BOARD_HALF * 2, lotWidth(boardSize)),
+    () => outlineGeometry(BOARD_HALF * 2, BOARD_HALF * 2, lotDepth(boardSize)),
     [boardSize],
   );
   useEffect(() => () => shadowTrack.dispose(), [shadowTrack]);
@@ -594,8 +595,8 @@ function TileFocus({ state, config, selected, preview, targets }: BoardProps) {
   const boardSize = boardSizeOf(state?.config ?? config);
   const outlines = useMemo(
     () => ({
-      lot: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.055),
-      corner: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.07),
+      lot: outlineGeometry(lotWidth(boardSize), lotDepth(boardSize), 0.055),
+      corner: outlineGeometry(lotDepth(boardSize), lotDepth(boardSize), 0.07),
     }),
     [boardSize],
   );
@@ -1209,7 +1210,7 @@ const BUNTING_HALF = 0.46;
 
 /** Tile-local z of a festival garland: the screen-top edge of the plot. */
 function buntingZ(index: number, boardSize: BoardSize = DEFAULT_BOARD_SIZE) {
-  return screenTop(index, boardSize) * (lotWidth(boardSize) / 2 - 0.05);
+  return screenTop(index, boardSize) * (lotDepth(boardSize) / 2 - 0.05);
 }
 
 /**
@@ -1827,8 +1828,8 @@ function SceneContent(props: BoardProps) {
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
     () => ({
-      lot: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.06),
-      corner: outlineGeometry(lotWidth(boardSize), lotWidth(boardSize), 0.07),
+      lot: outlineGeometry(lotWidth(boardSize), lotDepth(boardSize), 0.06),
+      corner: outlineGeometry(lotDepth(boardSize), lotDepth(boardSize), 0.07),
     }),
     [boardSize],
   );

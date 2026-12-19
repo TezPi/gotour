@@ -2,8 +2,9 @@ import type { Seat } from "../../shared/engine/index.js";
 
 // Board geometry in world units, shared by the scene and its tests.
 //
-// Every tile is a square, corners included, so a side of N lots holds N + 2
-// equal squares and the whole board keeps one footprint at every size. Start
+// Lots are a little deeper than they are wide (`LOT_ASPECT`) and corners are
+// squares of that depth, so the whole board keeps one footprint at every
+// size. Start
 // is the corner nearest the camera and play runs clockwise on screen, so a
 // pawn leaving Start walks to the left, like a printed board whose start
 // square is bottom-right. Rendering never changes a tile index; it only
@@ -49,14 +50,22 @@ export function lotsPerSide(boardSize = 32): number {
   return sideSpan(boardSize) - 1;
 }
 
-/** Side of every square tile, so each board size fills the same footprint. */
+/** Lot depth over lot width; 1 would make every tile a square. */
+export const LOT_ASPECT = 1.2;
+
+/** Lot width along play, so each board size fills the same footprint. */
 export function lotWidth(boardSize = 32): number {
-  return (BOARD_HALF * 2) / (lotsPerSide(boardSize) + 2);
+  return (BOARD_HALF * 2) / (lotsPerSide(boardSize) + 2 * LOT_ASPECT);
+}
+
+/** Lot depth toward the center, which is also the side of a corner. */
+export function lotDepth(boardSize = 32): number {
+  return lotWidth(boardSize) * LOT_ASPECT;
 }
 
 /** Half the side of the square enclosed by the lots. */
 export function innerHalf(boardSize = 32): number {
-  return BOARD_HALF - lotWidth(boardSize);
+  return BOARD_HALF - lotDepth(boardSize);
 }
 
 export function lawnHalf(boardSize = 32): number {
@@ -70,17 +79,17 @@ export function townScale(boardSize = 32): number {
 
 /** How much a corner landmark, modelled for `CLASSIC_CORNER`, shrinks. */
 export function cornerScale(boardSize = 32): number {
-  return lotWidth(boardSize) / CLASSIC_CORNER;
+  return lotDepth(boardSize) / CLASSIC_CORNER;
 }
 
 /** The plot at the screen-top end of the city ground where buildings stand. */
 export function buildingBand(boardSize = 32): number {
-  return lotWidth(boardSize) * BUILDING_SHARE;
+  return lotDepth(boardSize) * BUILDING_SHARE;
 }
 
 /** The strip at the screen-bottom end of each lot with its price or rent. */
 export function priceBand(boardSize = 32): number {
-  return lotWidth(boardSize) * PRICE_SHARE;
+  return lotDepth(boardSize) * PRICE_SHARE;
 }
 
 type SideFrame = {
@@ -117,9 +126,9 @@ export function isCorner(index: number, boardSize = 32) {
 }
 
 /** [extent along play, extent toward the center] of a tile. */
-export function tileSize(_index: number, boardSize = 32): Vec2 {
-  const side = lotWidth(boardSize);
-  return [side, side];
+export function tileSize(index: number, boardSize = 32): Vec2 {
+  const depth = lotDepth(boardSize);
+  return [isCorner(index, boardSize) ? depth : lotWidth(boardSize), depth];
 }
 
 function fromSide(side: number, u: number, v: number): Vec2 {
@@ -133,7 +142,7 @@ export function tileCenter(index: number, boardSize = 32): Vec2 {
   const span = sideSpan(boardSize);
   const step = index % span;
   const w = lotWidth(boardSize);
-  const outward = BOARD_HALF - w / 2;
+  const outward = BOARD_HALF - lotDepth(boardSize) / 2;
   return fromSide(
     tileSide(index, boardSize),
     step === 0 ? -outward : (step - span / 2) * w,
@@ -151,7 +160,7 @@ export const START_BANK_PRINT: Vec2 = [0.74, 0.27];
 /** World x/z of the bank printed on Start, where bank money flies. */
 export function startBankPoint(boardSize = 32): Vec2 {
   const [x, z] = tileCenter(0, boardSize);
-  const side = lotWidth(boardSize);
+  const side = lotDepth(boardSize);
   return [
     x + (START_BANK_PRINT[0] - 0.5) * side,
     z + (START_BANK_PRINT[1] - 0.5) * side,
@@ -198,7 +207,7 @@ export function screenTop(index: number, boardSize = 32): 1 | -1 {
 export function buildingBandZ(index: number, boardSize = 32) {
   return (
     screenTop(index, boardSize) *
-    (lotWidth(boardSize) / 2 - buildingBand(boardSize) / 2)
+    (lotDepth(boardSize) / 2 - buildingBand(boardSize) / 2)
   );
 }
 
@@ -206,7 +215,7 @@ export function buildingBandZ(index: number, boardSize = 32) {
 export function priceBandZ(index: number, boardSize = 32) {
   return (
     -screenTop(index, boardSize) *
-    (lotWidth(boardSize) / 2 - priceBand(boardSize) / 2)
+    (lotDepth(boardSize) / 2 - priceBand(boardSize) / 2)
   );
 }
 
@@ -248,7 +257,7 @@ export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
   if (isCorner(index, boardSize)) {
     // The inner quarter of a corner square stays free of its landmark; on
     // small corners the pawns keep enough room to stay off the road.
-    const reach = inner + Math.max(w / 4, 0.26);
+    const reach = inner + Math.max(lotDepth(boardSize) / 4, 0.26);
     return fromSide(side, -reach - slotAlong * 0.19, reach + slotAcross * 0.19);
   }
   const scale = w / LOT_WIDTH;
