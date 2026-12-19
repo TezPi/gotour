@@ -13,6 +13,9 @@ import type {
 import {
   applyAction,
   applyEvent,
+  applyTimeout,
+  arrivalSalary,
+  botAction,
   buyoutPriceAt,
   createGame,
   DEFAULT_GAME_CONFIG,
@@ -20,6 +23,9 @@ import {
   economyOf,
   getPlayer,
   getProperty,
+  huiOf,
+  legalActions,
+  propertyRefund,
   propertyRent,
   toPublic,
 } from "./index.js";
@@ -243,5 +249,166 @@ describe("expanded Sân Chơi rules", () => {
       state = act(state, { type: "Decline" });
     expect(economyOf(state).fund).toBe(0);
     expect(getPlayer(state, poorest).cash).toBeGreaterThanOrEqual(50_001);
+  });
+});
+
+describe("Chơi hụi (31)", () => {
+  const cross = (state: GameState) => rollFrom(state, board.length - 3, [1, 2]);
+  const period = (state: GameState) => cross(cross(cross(state)));
+
+  it("collects at Start, pays one winner per period and reserves bids for the last member", () => {
+    const initial = game(["choiHui"]);
+    const [first, second, third] = initial.turnOrder;
+    expect(cross(game([])).economy?.hui).toBeUndefined();
+    let state = cross(initial);
+    expect(huiOf(state)).toMatchObject({ pot: 20_000, paid: [first] });
+    expect(state.pending?.kind).toBe("roll");
+    state = cross(cross(state));
+    expect(huiOf(state).pot).toBe(60_000);
+    expect(state.pending).toMatchObject({
+      kind: "hui",
+      seat: first,
+      leader: null,
+    });
+    expect(legalActions(state, third)).toEqual([]);
+    const before = getPlayer(state, second).cash;
+    state = act(state, { type: "Bid" });
+    state = act(state, { type: "Bid" });
+    expect(state.pending).toMatchObject({
+      seat: third,
+      leader: second,
+      interest: 1_000,
+    });
+    state = act(state, { type: "Decline" });
+    state = act(state, { type: "Decline" });
+    expect(getPlayer(state, second).cash).toBe(before + 59_000);
+    expect(huiOf(state)).toEqual({
+      pot: 0,
+      paid: [],
+      interest: 1_000,
+      collected: [second],
+    });
+    expect(state.pending).toMatchObject({ kind: "roll", seat: first });
+
+    state = period(state);
+    expect(huiOf(state).pot).toBe(65_000);
+    expect(state.pending).toMatchObject({
+      kind: "hui",
+      bidders: [first, third],
+    });
+    expect(legalActions(state, second)).toEqual([]);
+    state = act(state, { type: "Bid" });
+    state = act(state, { type: "Decline" });
+    expect(huiOf(state).collected).toEqual([second, first]);
+
+    const finalCash = getPlayer(state, third).cash;
+    const afterSalary = arrivalSalary(initial.config);
+    state = period(state);
+    expect(getPlayer(state, third).cash).toBe(
+      finalCash + afterSalary - 20_000 + 71_000,
+    );
+    expect(huiOf(state)).toEqual({
+      pot: 0,
+      paid: [],
+      interest: 0,
+      collected: [],
+    });
+    expect(huiOf(cross(state)).pot).toBe(20_000);
+  });
+
+  it("resumes a pending purchase after bids, even when the bidder is off turn", () => {
+    const initial = game(["choiHui"]);
+    const last = initial.turnOrder[2];
+    let state = rollFrom(cross(cross(initial)), board.length - 2, [1, 2]);
+    expect(state.activeSeat).toBe(last);
+    expect(state.pending?.kind).toBe("hui");
+    const opening = botAction(state, state.turnOrder[0]);
+    expect(opening).toEqual({ type: "Bid" });
+    state = act(state, opening);
+    for (let i = 0; i < 5; i++) state = act(state, { type: "Bid" });
+    expect(huiOf(state).interest).toBe(5_000);
+    expect(state.pending).toMatchObject({ kind: "buy", seat: last, tile: 1 });
+    expect(act(state, { type: "Buy", level: 0 }).pending?.kind).toBe("roll");
+  });
+
+  it("carries the pot forward if all bids time out and still finishes on time", () => {
+    let state = period(game(["choiHui"]));
+    for (let i = 0; i < 3; i++) {
+      if (state.pending?.kind !== "hui") throw new Error("Missing bid");
+      state = applyTimeout(state, { now: state.pending.deadline }).state;
+    }
+    expect(state.pending?.kind).toBe("roll");
+    expect(huiOf(state)).toMatchObject({
+      pot: 60_000,
+      paid: [],
+      collected: [],
+    });
+    state = period(state);
+    expect(huiOf(state).pot).toBe(120_000);
+    state = act(state, { type: "Bid" });
+    state = applyTimeout({ ...state, matchDeadline: 100 }, { now: 101 }).state;
+    expect(state.status).toBe("finished");
+    expect(huiOf(state).pot).toBe(0);
+  });
+
+  it("reopens bidding fairly if the last unpaid member is eliminated", () => {
+    const base = game(["choiHui"]);
+    const [first, second, third] = base.turnOrder;
+    const state = cross(
+      setPlayer(
+        {
+          ...base,
+          config: { ...base.config, startSalary: 0 },
+          economy: {
+            phase: "stable",
+            doubles: 0,
+            fund: 15_000,
+            hui: {
+              pot: 50_000,
+              interest: 3_000,
+              collected: [second, third],
+              paid: [second, third],
+            },
+          },
+        },
+        first,
+        { cash: 0 },
+      ),
+    );
+    expect(state.pending).toMatchObject({
+      kind: "hui",
+      bidders: [second, third],
+    });
+    expect(economyOf(state).fund).toBe(15_000);
+    expect(huiOf(state)).toMatchObject({
+      pot: 53_000,
+      interest: 0,
+      collected: [],
+    });
+  });
+
+  it("seizes only the cheapest required lot, returns change and never credits unpaid money", () => {
+    const base = game(["choiHui"]);
+    const seat = base.activeSeat;
+    const poor = setPlayer(
+      { ...base, config: { ...base.config, startSalary: 0 } },
+      seat,
+      { cash: 1_000 },
+    );
+    const rich = grant(grant(poor, cities[5], seat), cities[0], seat);
+    const refund = propertyRefund(rich, cities[0]);
+    const after = cross(rich);
+    expect(getPlayer(after, seat)).toMatchObject({
+      properties: [cities[5]],
+      cash: 1_000 + refund - 20_000,
+    });
+    expect(huiOf(after).pot).toBe(20_000);
+    const failed = cross(poor);
+    expect(getPlayer(failed, seat).bankrupt).toBe(true);
+    expect(huiOf(failed).pot).toBe(1_000);
+    expect(cross(cross(failed)).pending).toMatchObject({
+      kind: "hui",
+      bidders: failed.turnOrder,
+    });
   });
 });

@@ -469,8 +469,10 @@ game:
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
   economy helpers, client labels, textures, town plots and tile inspection, so an
   old tile index never becomes a different property after deployment.
-- The protocol is version 5, forcing old browser clients to reload before they
-  interpret pause state and events. Internal rule markers are server-owned and cannot
+- Protocol 15 makes older clients reload before handling savings circle bids.
+  State version 5 protects a pending bid from rollback. The migration preserves
+  existing matches unchanged because only rooms opting in before play can
+  create a savings circle. Internal rule markers are server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
   before engine access; no Durable Object class migration is introduced.
 - Fresh live Chance selection preserves the saved remaining deck, discard and held

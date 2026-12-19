@@ -114,6 +114,7 @@ export const EXTRA_RULES = [
   "sublease", // 15
   "reverseAuction", // 19
   "alliances", // 20
+  "choiHui", // 31
 ] as const;
 /** What one player can propose to another (rules 4, 12, 15, 20). */
 export type Offer =
@@ -126,6 +127,13 @@ export type Career = (typeof CAREERS)[number];
 export type Cover = "disaster" | "default";
 export type ExtraRule = (typeof EXTRA_RULES)[number];
 export type EconomyPhase = "stable" | "boom" | "recession";
+/** A savings circle. The bank holds the pot and reserves bids for the last member. */
+export type HuiState = {
+  readonly pot: number;
+  readonly interest: number;
+  readonly paid: readonly Seat[];
+  readonly collected: readonly Seat[];
+};
 /** Table-wide economy of the expanded rules. */
 export type EconomyState = {
   readonly phase: EconomyPhase;
@@ -133,6 +141,7 @@ export type EconomyState = {
   readonly doubles: number;
   /** Community relief fund, held by the bank until paid out. */
   readonly fund: number;
+  readonly hui?: HuiState;
 };
 export type PlayerExtras = {
   /** Odd move totals in a row (maintenance). */
@@ -383,10 +392,7 @@ export const SHIELDED_CARDS: readonly ChanceCard[] = [
 ];
 export type RentCard = "Guardian Angel" | "Coupon" | "CtpInsurance";
 export type EscapeCard =
-  | "Escape"
-  | "ChanceFreeEscape"
-  | "FortuneFreeEscape"
-  | "CtpAppeal";
+  "Escape" | "ChanceFreeEscape" | "FortuneFreeEscape" | "CtpAppeal";
 /** Bailout is held but never chosen: it opens a loan when cash runs out. */
 export type KeepCard = RentCard | EscapeCard | "CtpBailout";
 export function isEscapeCard(card: ChanceCard): card is EscapeCard {
@@ -537,6 +543,13 @@ export type PendingDecision = DecisionBase &
         readonly bidders: readonly Seat[];
         /** Who is paid: the selling player, or the bank (null). */
         readonly seller: Seat | null;
+      }
+    /** Savings circle. The first bidder in the queue acts next. */
+    | {
+        readonly kind: "hui";
+        readonly leader: Seat | null;
+        readonly interest: number;
+        readonly bidders: readonly Seat[];
       }
     /** Careers: pick one before the first roll. */
     | { readonly kind: "career"; readonly options: readonly Career[] }

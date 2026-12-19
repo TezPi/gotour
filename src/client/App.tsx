@@ -664,6 +664,42 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           )
         : null;
     case "MoneyTransferred":
+      if (event.reason === "HuiContribution" && event.from !== null)
+        return entry(
+          "bank",
+          <>
+            {name(event.from)}{" "}
+            {t("cotise à la tontine", "contributes to the circle", "đóng hụi")}{" "}
+            · {money(event.amount)}
+          </>,
+        );
+      if (event.reason === "HuiInterest" && event.from !== null)
+        return entry(
+          "bank",
+          <>
+            {name(event.from)}{" "}
+            {t("verse les intérêts", "pays bid interest", "trả lãi hụi")} ·{" "}
+            {money(event.amount)}
+          </>,
+        );
+      if (
+        (event.reason === "HuiPayout" || event.reason === "HuiFinal") &&
+        event.to !== null
+      )
+        return entry(
+          "bank",
+          <>
+            {name(event.to)}{" "}
+            {event.reason === "HuiFinal"
+              ? t(
+                  "reçoit la cagnotte et les intérêts",
+                  "collects the final pot with interest",
+                  "hốt chót cả quỹ và lãi",
+                )
+              : t("reçoit la cagnotte", "collects the pot", "hốt hụi")}{" "}
+            · {money(event.amount)}
+          </>,
+        );
       return entry(
         event.from === null || event.to === null ? "bank" : "people",
         <>
@@ -2346,7 +2382,24 @@ function App() {
               <span>{t("Réglages", "Settings")}</span>
             </button>
             <Suspense fallback={null}>
-              <Playground />
+              <Playground
+                hui={
+                  !credentials && invitationCode === null
+                    ? {
+                        enabled: config.extraRules.includes("choiHui"),
+                        onChange: (enabled) =>
+                          setConfig((current) => ({
+                            ...current,
+                            extraRules: enabled
+                              ? [...current.extraRules, "choiHui"]
+                              : current.extraRules.filter(
+                                  (rule) => rule !== "choiHui",
+                                ),
+                          })),
+                      }
+                    : undefined
+                }
+              />
             </Suspense>
             <button
               type="button"

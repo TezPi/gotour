@@ -675,7 +675,7 @@ in a four-player run. See [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md) and
 
 Each expanded rule is off unless listed in `config.extraRules`; numbers live in
 `EXTRA_RULE_AMOUNTS` (`shared/board/timing.ts`). Playable now: 1-3 (construction
-loans, `constructionLoans`) and 4-30 through `extraRules`.
+loans, `constructionLoans`) and 4-31 through `extraRules`.
 
 - **Cycles (6):** three doubles in a row by anyone move the economy Stable →
   Boom (rent +50%, construction -20%) → Recession (rent -50%) → Stable.
@@ -726,3 +726,17 @@ loans, `constructionLoans`) and 4-30 through `extraRules`.
   opens at 50% of its invested value; bidders in turn order raise by 10% or
   drop out until one remains. An unsold foreclosure returns to the bank; a
   debtor short of cash goes back to selling. One reverse auction per round.
+
+- **Savings circle (31, `choiHui`):** on each forward crossing of Start,
+  contribute 20,000 until collecting, then 25,000 until the circle resets.
+  The bank holds the pot separately from community relief. Insufficient cash
+  forces sales at the standard refund, cheapest first. An insolvent player
+  leaves the circle and only recovered money enters the pot. Protected laps
+  defer participation until the player can contribute again.
+  Once all active seats have paid, members who have yet to collect bid in
+  turn order. Opening costs zero. Raises are 1,000 up to 5,000. Passing or
+  timing out drops that bidder. If everyone passes the pot carries forward.
+  A winner receives the pot immediately and pays the winning bid once.
+  The last member automatically receives the next pot plus accumulated bids.
+  If no eligible member survives, the balance rolls into the new circle.
+  After settlement, the interrupted move continues.

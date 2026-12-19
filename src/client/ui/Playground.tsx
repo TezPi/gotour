@@ -9,16 +9,12 @@ import RuleCard from "./RuleCard.js";
 import RulePrint from "./RulePrint.js";
 import "./Playground.css";
 
-// "Sân Chơi": the expanded rule book. Each of the 30 rules says whether it can
-// be played today (and where to switch it on) or is still coming.
-
 type Text = readonly [fr: string, en: string, vi: string];
 type Rule = {
   readonly key: RuleKey;
   readonly title: Text;
   /** English stands in for French until the French copy is written. */
   readonly text: readonly [en: string, vi: string];
-  readonly live?: true;
 };
 type Group = { readonly title: Text; readonly rules: readonly Rule[] };
 
@@ -33,7 +29,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "constructionLoans",
-        live: true,
         title: [
           "Prêt de construction",
           "Construction loan",
@@ -46,7 +41,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "creditRating",
-        live: true,
         title: [
           "Note de crédit",
           "Credit score and limit",
@@ -59,7 +53,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "refinance",
-        live: true,
         title: [
           "Refinancement",
           "Debt refinancing",
@@ -72,7 +65,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "p2pLending",
-        live: true,
         title: [
           "Prêt entre joueurs",
           "Peer-to-peer lending",
@@ -85,7 +77,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "foreclosureAuction",
-        live: true,
         title: [
           "Enchère de saisie",
           "Foreclosure auction",
@@ -107,7 +98,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "cycles",
-        live: true,
         title: [
           "Cycles économiques",
           "Economic cycles",
@@ -120,7 +110,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "bubbles",
-        live: true,
         title: [
           "Bulle immobilière",
           "Property bubble",
@@ -133,7 +122,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "infrastructure",
-        live: true,
         title: [
           "Effet infrastructure",
           "Infrastructure synergy",
@@ -146,7 +134,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "inflation",
-        live: true,
         title: ["Inflation", "Inflation", "Lạm phát & trượt giá"],
         text: [
           "Every five laps the salary, building costs and rents all rise by 10%.",
@@ -155,7 +142,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "bonds",
-        live: true,
         title: ["Obligations", "Bank bonds", "Trái phiếu ngân hàng"],
         text: [
           "Buy 100,000 bonds that pay 15,000 on each pass of Start and sell back at face value.",
@@ -173,7 +159,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "mall",
-        live: true,
         title: [
           "Centre commercial",
           "Commercial conversion",
@@ -186,7 +171,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "jointVenture",
-        live: true,
         title: ["Copropriété", "Joint venture", "Hùn vốn đồng sở hữu"],
         text: [
           "Two players buy and build together and share the rent.",
@@ -195,7 +179,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "zoning",
-        live: true,
         title: [
           "Reclassement",
           "Zoning and reclassification",
@@ -208,7 +191,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "eminentDomain",
-        live: true,
         title: ["Expropriation", "Eminent domain", "Giải phóng mặt bằng"],
         text: [
           "A highway takes a random city: the owner gets 150% of the land and 100% of the buildings.",
@@ -217,7 +199,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "sublease",
-        live: true,
         title: ["Sous-location", "Subleasing", "Cho thuê lại bất động sản"],
         text: [
           "Lease your land for three laps; the tenant builds and keeps 70% of the rent.",
@@ -226,7 +207,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "maintenance",
-        live: true,
         title: ["Entretien", "Maintenance cost", "Bảo trì & xuống cấp"],
         text: [
           "Three odd rolls in a row cost 10,000 per house and 40,000 per Hotel, or the building loses a level.",
@@ -244,7 +224,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "takeover",
-        live: true,
         title: ["OPA hostile", "Hostile takeover", "Thâu tóm thù địch"],
         text: [
           "Buy an opponent's empty land at 2.5 times its price unless they own the whole set.",
@@ -253,7 +232,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "insurance",
-        live: true,
         title: ["Assurances", "Insurance policies", "Bảo hiểm rủi ro đa dạng"],
         text: [
           "Pay 30,000 a lap for disaster cover (80% back) or default cover (two interest-free laps).",
@@ -262,7 +240,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "reverseAuction",
-        live: true,
         title: [
           "Enchère inversée",
           "Emergency reverse auction",
@@ -275,7 +252,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "alliances",
-        live: true,
         title: ["Cartel", "Real estate alliance", "Liên minh bất động sản"],
         text: [
           "Allies with neighbouring sets charge others 20% more and each other 50% less.",
@@ -284,7 +260,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "communityService",
-        live: true,
         title: [
           "Travaux d’intérêt général",
           "Bail and community service",
@@ -297,7 +272,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "tolls",
-        live: true,
         title: ["Péages", "Transit tolls", "Trạm thu phí"],
         text: [
           "With two beaches you charge 10,000 to everyone passing them.",
@@ -315,7 +289,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "progressiveTax",
-        live: true,
         title: [
           "Impôt progressif",
           "Progressive tax",
@@ -328,7 +301,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "vacantTax",
-        live: true,
         title: [
           "Taxe sur terrain vide",
           "Vacant land tax",
@@ -341,7 +313,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "inheritance",
-        live: true,
         title: ["Héritage", "Inheritance", "Di sản & thừa kế"],
         text: [
           "Inherit an empty city at 30% of its price.",
@@ -350,7 +321,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "communityFund",
-        live: true,
         title: [
           "Fonds solidaire",
           "Community relief fund",
@@ -372,7 +342,6 @@ const GROUPS: readonly Group[] = [
     rules: [
       {
         key: "deposits",
-        live: true,
         title: ["Dépôt à terme", "Fixed deposit", "Tiết kiệm có kỳ hạn"],
         text: [
           "Lock at least 100,000 for two laps and earn 20%; early withdrawal costs 15%.",
@@ -381,7 +350,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "venture",
-        live: true,
         title: [
           "Capital-risque",
           "Venture capital roll",
@@ -394,7 +362,6 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "chapter11",
-        live: true,
         title: [
           "Protection de faillite",
           "Bankruptcy protection",
@@ -407,27 +374,24 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "careers",
-        live: true,
         title: ["Métiers", "Career cards", "Thẻ đặc quyền nghề nghiệp"],
         text: [
           "Pick a career at the start: Contractor, Banker, Broker or Lawyer, each with its own perk.",
           "Đầu trận chọn 1 nghề: Nhà thầu, Chủ ngân hàng, Môi giới hoặc Luật sư, mỗi nghề có đặc quyền riêng.",
         ],
       },
+      {
+        key: "choiHui",
+        title: ["Tontine", "Savings circle", "Chơi hụi"],
+        text: [
+          "Pay 20,000 at Start. Once everyone pays, bid for the pot. Winners pay 25,000 per lap. The last member gets the pot and saved interest. Missed payments trigger property sales.",
+          "Qua Bắt Đầu góp 20.000đ. Khi đủ người góp, đấu lãi để hốt hụi. Đã hốt thì đóng 25.000đ mỗi vòng. Người hốt chót nhận cả quỹ và lãi. Thiếu tiền sẽ bị siết đất.",
+        ],
+      },
     ],
   },
 ];
-
-const BONUS: Rule = {
-  key: "choiHui",
-  title: ["Tontine", "Savings circle", "Chơi hụi"],
-  text: [
-    "A preview of the savings circle card. Players contribute when passing Start and bid for a turn to collect the pool. This card is not in play.",
-    "Mỗi lần qua Bắt Đầu, người chơi góp tiền vào quỹ hụi. Người cần tiền có thể đấu lãi để hốt hụi. Lá này chỉ để xem, chưa áp dụng trong ván chơi.",
-  ],
-};
 const RULES = GROUPS.flatMap((group) => group.rules);
-const DECK = [...RULES, BONUS];
 const SECTIONS: readonly Text[] = [
   ["Crédit", "Banking", "Tín dụng"],
   ["Marché", "Markets", "Thị trường"],
@@ -437,7 +401,15 @@ const SECTIONS: readonly Text[] = [
   ["Finances", "Finance", "Tài chính"],
 ];
 
-export default function Playground({ compact = false }: { compact?: boolean }) {
+type HuiSetting = { enabled: boolean; onChange: (enabled: boolean) => void };
+
+export default function Playground({
+  compact = false,
+  hui,
+}: {
+  compact?: boolean;
+  hui?: HuiSetting;
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const label = t("Terrain de jeu", "Playground", "Sân Chơi");
@@ -455,16 +427,18 @@ export default function Playground({ compact = false }: { compact?: boolean }) {
         <Icon name="book" size={18} />
         <span>{label}</span>
       </button>
-      {open && <RuleBook onClose={() => setOpen(false)} />}
+      {open && <RuleBook hui={hui} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 export function RuleBook({
   start = "constructionLoans",
+  hui,
   onClose,
 }: {
   start?: RuleKey;
+  hui?: HuiSetting;
   onClose: () => void;
 }) {
   const { t } = useLocale();
@@ -485,28 +459,20 @@ export function RuleBook({
     };
   }, []);
 
-  const index = DECK.findIndex((item) => item.key === selected);
-  const rule = DECK[index];
-  const bonus = rule === BONUS;
-  const section = bonus
-    ? GROUPS.length - 1
-    : GROUPS.findIndex((group) => group.rules.includes(rule));
+  const index = RULES.findIndex((item) => item.key === selected);
+  const rule = RULES[index];
+  const section = GROUPS.findIndex((group) => group.rules.includes(rule));
   const group = GROUPS[section];
   const title = t(...rule.title);
   const description = t(rule.text[0], rule.text[0], rule.text[1]);
-  const select = (item: Rule, move = DECK.indexOf(item) > index ? 1 : -1) => {
+  const select = (item: Rule, move = RULES.indexOf(item) > index ? 1 : -1) => {
     if (item.key === selected) return;
     setDirection(move);
     setSelected(item.key);
   };
   const step = (move: number) => {
-    select(DECK[(index + move + DECK.length) % DECK.length], move);
+    select(RULES[(index + move + RULES.length) % RULES.length], move);
   };
-  const status = bonus
-    ? t("Aperçu", "Preview", "Xem trước")
-    : rule.live
-      ? t("Jouable", "Playable", "Đã chơi được")
-      : t("Bientôt", "Coming soon", "Sắp ra mắt");
 
   return createPortal(
     <dialog
@@ -563,8 +529,8 @@ export function RuleBook({
             <RulePrint rule={rule.key} title={title} direction={direction}>
               <RuleCard
                 key={rule.key}
-                scene={bonus ? GROUPS.length : section}
-                number={bonus ? "+" : String(index + 1)}
+                scene={section}
+                number={String(index + 1)}
                 title={title}
                 text={description}
                 banner={t("TERRAIN", "PLAYGROUND", "SÂN CHƠI")}
@@ -580,9 +546,7 @@ export function RuleBook({
               <Icon name="arrow" size={20} />
             </button>
             <span>
-              {bonus
-                ? t("Bonus", "Bonus", "Thẻ thêm")
-                : `${String(index + 1).padStart(2, "0")} / ${RULES.length}`}
+              {`${String(index + 1).padStart(2, "0")} / ${RULES.length}`}
             </span>
             <button
               type="button"
@@ -611,29 +575,15 @@ export function RuleBook({
           </nav>
           <h3>{t(...group.title)}</h3>
           <div className="playground-list">
-            {(section === GROUPS.length - 1
-              ? [...group.rules, BONUS]
-              : group.rules
-            ).map((item) => (
+            {group.rules.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 aria-pressed={item === rule}
                 onClick={() => select(item)}
               >
-                <span>
-                  {item === BONUS
-                    ? "+"
-                    : String(RULES.indexOf(item) + 1).padStart(2, "0")}
-                </span>
+                <span>{String(RULES.indexOf(item) + 1).padStart(2, "0")}</span>
                 <strong>{t(...item.title)}</strong>
-                {!item.live && (
-                  <small>
-                    {item === BONUS
-                      ? t("Aperçu", "Preview", "Xem trước")
-                      : t("Bientôt", "Coming soon", "Sắp ra mắt")}
-                  </small>
-                )}
                 {item === rule && <Icon name="check" size={18} />}
               </button>
             ))}
@@ -644,18 +594,33 @@ export function RuleBook({
             aria-atomic="true"
           >
             <h4>
-              {bonus
-                ? title
-                : t("Règle du jeu", "In-game rule", "Luật trong game")}
-              <span data-live={!!rule.live}>{status}</span>
+              {t("Règle du jeu", "In-game rule", "Luật trong game")}
+              <span data-live="true">
+                {t("Jouable", "Playable", "Đã chơi được")}
+              </span>
             </h4>
             <p>{description}</p>
-            {rule.live && (
+            {rule.key === "choiHui" && hui ? (
+              <label className="hui-setting">
+                <input
+                  type="checkbox"
+                  checked={hui.enabled}
+                  onChange={(event) =>
+                    hui.onChange(event.currentTarget.checked)
+                  }
+                />
+                {t(
+                  "Activer la tontine pour la prochaine partie",
+                  "Enable savings circle for the next game",
+                  "Bật Chơi hụi cho ván mới",
+                )}
+              </label>
+            ) : (
               <small>
                 {t(
                   "À activer dans les réglages de la salle.",
                   "Enable in room settings.",
-                  "Bật luật này trong Cài đặt phòng.",
+                  "Bật luật này trong phần Luật chơi của phòng chờ.",
                 )}
               </small>
             )}

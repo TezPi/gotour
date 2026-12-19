@@ -354,6 +354,112 @@ describe("Authoritative private rooms", () => {
       false,
     );
   });
+  it("broadcasts savings circle bids, replays across reconnect and settles on the alarm", async () => {
+    const host = await create();
+    const guest = await joinSeated(host.roomCode, "Bo");
+    const a = await connect(host);
+    const b = await connect(guest);
+    const welcome = await a.next("welcome");
+    await b.next("welcome");
+    expect(
+      await roomOp(a, "enable-hui", {
+        type: "settings",
+        config: { ...welcome.lobby.config, extraRules: ["choiHui"] },
+      }),
+    ).toBe("ack");
+    expect(
+      await roomOp(a, "start-hui", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const created = await eventsWith(a, "GameCreated");
+    await eventsWith(b, "GameCreated");
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    // One payment is in. Any legal dice will take the starter past Start.
+    const starter = await runInDurableObject(
+      stub,
+      (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        const row = sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0];
+        const state = JSON.parse(row.json) as GameState;
+        const [first, other] = state.turnOrder;
+        const position = getBoard(state.config).length - 1;
+        sql.exec(
+          "UPDATE state SET json=? WHERE id=1",
+          JSON.stringify({
+            ...state,
+            economy: {
+              fund: 0,
+              phase: "stable",
+              doubles: 0,
+              hui: { pot: 20_000, interest: 0, paid: [other], collected: [] },
+            },
+            players: state.players.map((p) =>
+              p.seat === first
+                ? { ...p, position }
+                : { ...p, cash: p.cash - 20_000 },
+            ),
+            bankLedger: state.bankLedger + 20_000,
+            bankReceived: state.bankReceived + 20_000,
+          }),
+        );
+        return first;
+      },
+    );
+    const actor = starter === host.seat ? a : b;
+    const observer = actor === a ? b : a;
+    actor.send({
+      type: "intent",
+      id: "cross-start",
+      atSeq: created.toSeq,
+      action: { type: "Roll" },
+    });
+    const rolled = await eventsWith(actor, "DiceRolled");
+    expect(rolled.events).toContainEqual(
+      expect.objectContaining({
+        type: "DecisionOpened",
+        pending: expect.objectContaining({ kind: "hui", seat: starter }),
+      }),
+    );
+    expect(await eventsWith(observer, "DiceRolled")).toEqual(rolled);
+    actor.send({
+      type: "intent",
+      id: "bid-hui",
+      atSeq: rolled.toSeq,
+      action: { type: "Bid" },
+    });
+    const bid = await eventsWith(actor, "DecisionOpened");
+    expect(await eventsWith(observer, "DecisionOpened")).toEqual(bid);
+    const reconnect = await connect(host, rolled.toSeq);
+    expect((await reconnect.next("welcome")).snapshot).toBeNull();
+    expect((await reconnect.next("events")).events).toEqual(bid.events);
+    const snapshot = (await (await connect(guest)).next("welcome")).snapshot;
+    expect(snapshot?.pending).toMatchObject({ kind: "hui", leader: starter });
+    expect(snapshot?.economy?.hui?.pot).toBe(40_000);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      const state = JSON.parse(row.json) as GameState;
+      const deadline = Date.now() - 1;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({ ...state, pending: { ...state.pending, deadline } }),
+      );
+      sql.exec("UPDATE timers SET fire_at=? WHERE kind='decision'", deadline);
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const settled = await eventsWith(actor, "MoneyTransferred");
+    expect(settled.events).toContainEqual({
+      type: "MoneyTransferred",
+      from: null,
+      to: starter,
+      amount: 40_000,
+      reason: "HuiPayout",
+    });
+    expect(await eventsWith(observer, "MoneyTransferred")).toEqual(settled);
+  });
   it("sleeps abandoned matches, retains their deadline and resumes after eviction", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);

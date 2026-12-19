@@ -132,6 +132,10 @@ export const EXTRA_RULE_AMOUNTS = {
   allianceOutsiderPercent: 120,
   auctionStartPercent: 50,
   auctionStepPercent: 10,
+  huiContribution: 20_000,
+  huiAfterCollection: 25_000,
+  huiBidStep: 1_000,
+  huiMaxBid: 5_000,
 } as const;
 
 /** Amounts printed on the Cờ Tỷ Phú Cơ Hội and Khí Vận cards. */

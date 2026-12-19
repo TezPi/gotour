@@ -425,6 +425,7 @@ const EXTRA_RULE_LABELS: Readonly<
     "19. Emergency auction",
     "19. Đấu giá ngược",
   ],
+  choiHui: ["31. Tontine", "31. Savings circle", "31. Chơi hụi"],
   alliances: [
     "20. Cartel",
     "20. Real estate alliance",

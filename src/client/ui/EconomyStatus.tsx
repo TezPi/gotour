@@ -1,6 +1,7 @@
 import { EXTRA_RULE_AMOUNTS as X } from "../../shared/board/index.js";
 import {
   economyOf,
+  huiOf,
   inflationSteps,
   type PublicState,
   ruleOn,
@@ -38,6 +39,15 @@ export default function EconomyStatus({ state }: { state: PublicState }) {
         `Quỹ ${money(economy.fund)}`,
       ),
     );
+  if (ruleOn(state, "choiHui")) {
+    const hui = huiOf(state);
+    const paid = state.turnOrder.filter((seat) =>
+      hui.paid.includes(seat),
+    ).length;
+    parts.push(
+      `${t("Tontine", "Circle", "Quỹ hụi")} ${money(hui.pot)} · ${paid}/${state.turnOrder.length}`,
+    );
+  }
   if (parts.length === 0) return null;
   return (
     <span className="economy-status" data-phase={economy.phase}>

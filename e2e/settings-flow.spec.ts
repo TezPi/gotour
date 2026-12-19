@@ -281,3 +281,37 @@ test("Playground opens every original card and can recover from a failed image r
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 });
+
+test("savings circle can be enabled from the original card before playing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Terrain de jeu", exact: true })
+    .click();
+  const book = page.locator(".playground-dialog");
+  await book.getByRole("button", { name: "Finances", exact: true }).click();
+  await book.getByRole("button", { name: /31.*Tontine/ }).click();
+  await expect(book.locator(".playground-description")).toContainText(
+    "Jouable",
+  );
+  await expect(
+    book.locator('.rule-print img[src="/assets/playground/31.png"]'),
+  ).toHaveJSProperty("naturalWidth", 864);
+  const toggle = book.getByRole("checkbox", { name: /Activer la tontine/ });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await page.keyboard.press("Escape");
+  await page.locator("#player-name").fill("Hui");
+  await page.locator(".welcome-play").click();
+  await page.locator(".settings-trigger").click();
+  await expect(
+    page.getByRole("checkbox", { name: "31. Tontine" }),
+  ).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.locator(".room-lobby .welcome-play").click();
+  await expect(page.locator(".economy-status")).toContainText("Tontine", {
+    timeout: 30_000,
+  });
+});

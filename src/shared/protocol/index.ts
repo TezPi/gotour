@@ -23,7 +23,8 @@ import type { RoomDiagnostics } from "./room-diagnostics.js";
 // Version 11 adds character appearance (gender + skin) per seat; version 10
 // added the public PurchaseUnaffordable notice; version 9 added per-bot lobby
 // choices and frozen player difficulty. Stale clients reload.
-export const PROTOCOL_VERSION = 14;
+// Version 15 adds savings circle bids to the optional Playground rules.
+export const PROTOCOL_VERSION = 15;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);

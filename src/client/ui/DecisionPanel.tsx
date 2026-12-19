@@ -18,10 +18,12 @@ import {
   championshipCost,
   economyRule,
   getProperty,
+  huiOf,
   isEscapeCard,
   legalActions,
   maxBuildLevel,
   nextChampionship,
+  nextHuiBid,
   type PublicState,
   previewPropertyRent,
   propertyRefund,
@@ -258,6 +260,42 @@ function offerCopy(
       ];
   }
 }
+function huiCopy(
+  state: PublicState,
+  pending: Extract<NonNullable<PublicState["pending"]>, { kind: "hui" }>,
+): [string, string] {
+  const leader = state.players.find((p) => p.seat === pending.leader);
+  const title = t(
+    "Enchères de la tontine",
+    "Savings circle auction",
+    "Đấu lãi hốt hụi",
+  );
+  const standing = leader
+    ? t(
+        `${leader.name} propose ${money(pending.interest)}.`,
+        `${leader.name} leads at ${money(pending.interest)}.`,
+        `${leader.name} đang dẫn với mức lãi ${money(pending.interest)}.`,
+      )
+    : t(
+        "La première offre est sans intérêt.",
+        "Opening bid is interest-free.",
+        "Mở đấu từ 0đ tiền lãi.",
+      );
+  const step = money(X.huiBidStep);
+  const cap = money(X.huiMaxBid);
+  const due = money(X.huiAfterCollection);
+  return [
+    title,
+    standing +
+      " " +
+      t(
+        `Pas de ${step}, plafond de ${cap}. Le gagnant versera ${due} par tour.`,
+        `Raise by ${step} up to ${cap}. The winner contributes ${due} per lap.`,
+        `Mỗi lần tăng ${step}, tối đa ${cap}. Sau khi hốt, đóng ${due} mỗi vòng.`,
+      ),
+  ];
+}
+
 function decisionCopy(kind: keyof typeof COPY): readonly [string, string] {
   const [frTitle, frDescription, enTitle, enDescription] = COPY[kind];
   return [t(frTitle, enTitle), t(frDescription, enDescription)];
@@ -393,6 +431,12 @@ function actionLabel(action: Action, state: PublicState): string {
     case "AcceptOffer":
       return t("Accepter", "Accept", "Chấp nhận");
     case "Bid":
+      if (state.pending?.kind === "hui") {
+        const bid = money(nextHuiBid(state.pending));
+        return state.pending.leader === null
+          ? t("Ouvrir sans intérêt", "Bid without interest", "Hốt hụi · Lãi 0đ")
+          : t(`Proposer ${bid}`, `Bid ${bid} interest`, `Đấu lãi · ${bid}`);
+      }
       return state.pending?.kind === "auction"
         ? t(
             `Enchérir · ${money(actionCost(state, action))}`,
@@ -532,6 +576,7 @@ function actionLabel(action: Action, state: PublicState): string {
       return card ? cardName(card) : t("Carte", "Card");
     }
     case "Decline":
+      if (state.pending?.kind === "hui") return t("Passer", "Pass", "Bỏ lượt");
       return state.pending?.kind === "sell"
         ? settledSale(state)
           ? t("Terminer les ventes", "Finish selling")
@@ -938,31 +983,33 @@ export default function DecisionPanel({
             `Bạn được thả sau ${islandRollsLeft} lần đổ thất bại nữa.`,
           )}`,
         ]
-      : pending?.kind === "offer"
-        ? offerCopy(state, pending)
-        : pending?.kind === "card-target"
-          ? [
-              cardName(pending.card),
-              pending.card === "Land Swap" && pending.sourceTile !== undefined
-                ? t(
-                    `Votre ville de ${tileName(pending.sourceTile, state.config)} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
-                    `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
-                    `Thành phố ${tileName(pending.sourceTile, state.config)} của bạn sẽ được đổi lấy thành phố đã chọn. Công trình ở nguyên trên mỗi ô.`,
-                  )
-                : cardTargetCopy(state, pending.card, pending.seat),
-            ]
-          : pending?.kind === "buy" && resort
-            ? [t("Acheter une plage", "Buy a beach"), ""]
-            : pending?.kind === "host" && decline
-              ? [
-                  decisionCopy("host")[0],
-                  t(
-                    `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
-                    `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
-                    `Chuyển giải vô địch tốn ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; gia hạn miễn phí. Mỗi mùa giải cộng ×1 tiền thuê của thành phố đăng cai.`,
-                  ),
-                ]
-              : decisionCopy(pending?.kind ?? "roll");
+      : pending?.kind === "hui"
+        ? huiCopy(state, pending)
+        : pending?.kind === "offer"
+          ? offerCopy(state, pending)
+          : pending?.kind === "card-target"
+            ? [
+                cardName(pending.card),
+                pending.card === "Land Swap" && pending.sourceTile !== undefined
+                  ? t(
+                      `Votre ville de ${tileName(pending.sourceTile, state.config)} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
+                      `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
+                      `Thành phố ${tileName(pending.sourceTile, state.config)} của bạn sẽ được đổi lấy thành phố đã chọn. Công trình ở nguyên trên mỗi ô.`,
+                    )
+                  : cardTargetCopy(state, pending.card, pending.seat),
+              ]
+            : pending?.kind === "buy" && resort
+              ? [t("Acheter une plage", "Buy a beach"), ""]
+              : pending?.kind === "host" && decline
+                ? [
+                    decisionCopy("host")[0],
+                    t(
+                      `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
+                      `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
+                      `Chuyển giải vô địch tốn ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; gia hạn miễn phí. Mỗi mùa giải cộng ×1 tiền thuê của thành phố đăng cai.`,
+                    ),
+                  ]
+                : decisionCopy(pending?.kind ?? "roll");
   const bankruptcy =
     selectedAction?.type === "Decline" &&
     pending?.kind === "sell" &&
@@ -1668,7 +1715,30 @@ export default function DecisionPanel({
                     : t("Votre choix", "Your choice")}
             </span>
             <dl className="decision-ledger">
-              {pending?.kind === "rent-card" ? (
+              {pending?.kind === "hui" ? (
+                <>
+                  <div>
+                    <dt>{t("Cagnotte", "Current pot", "Quỹ hụi")}</dt>
+                    <dd>{money(huiOf(state).pot)}</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {t(
+                        "Intérêts réservés",
+                        "Interest for final member",
+                        "Lãi để lại cho người hốt chót",
+                      )}
+                    </dt>
+                    <dd>{money(nextHuiBid(pending))}</dd>
+                  </div>
+                  <div className="ledger-main">
+                    <dt>
+                      {t("Gain net", "Net if you win", "Thực nhận nếu thắng")}
+                    </dt>
+                    <dd>+{money(huiOf(state).pot - nextHuiBid(pending))}</dd>
+                  </div>
+                </>
+              ) : pending?.kind === "rent-card" ? (
                 <>
                   <div>
                     <dt>

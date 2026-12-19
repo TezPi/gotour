@@ -93,6 +93,19 @@ describe("Saved state migrations", () => {
     });
   });
 
+  it("keeps an existing match out of the new savings circle", () => {
+    const saved = {
+      config: { extraRules: ["communityFund"] },
+      economy: { fund: 10_000, phase: "stable", doubles: 0 },
+      pending: { kind: "roll", seat: 2, deadline: 45_000 },
+    };
+    expect(migrateSavedState(saved, 4)).toEqual({
+      state: saved,
+      changed: true,
+    });
+    expect(migrateSavedState(null, 4).state).toBeNull();
+  });
+
   it("renames the island release card in a replayed event row", () => {
     expect(
       renameChanceCardsInEvent(

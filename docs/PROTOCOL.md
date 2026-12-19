@@ -104,6 +104,12 @@ debug socket has been removed; `/api/health` remains.
   carry `buildLoan {tile, principal, owed, rate, dueLap}` and `credit {tier,
   onTime}`; properties `foreclosedDebt`. New events: `BuildLoanChanged`,
   `CreditChanged` and `ForeclosureChanged`.
+- Protocol 15 adds `choiHui` to `config.extraRules`. A `hui` decision carries
+  the next bidder, leader, current interest and remaining bidders. Clients
+  submit only `Bid` or `Decline`. The server sets all amounts and publishes
+  `economy.hui` (pot, reserved interest, paid and collected seats) through
+  `EconomyChanged`. Cash uses `MoneyTransferred` with reasons `HuiContribution`,
+  `HuiPayout`, `HuiInterest` and `HuiFinal`.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,

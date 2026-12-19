@@ -1,7 +1,7 @@
 import type { ExtraRule } from "../../shared/engine/index.js";
 
 export type RuleKey =
-  ExtraRule | "constructionLoans" | "creditRating" | "refinance" | "choiHui";
+  ExtraRule | "constructionLoans" | "creditRating" | "refinance";
 
 // The numbers identify the owner's files, independently of display order.
 const PRINTS: Record<RuleKey, number> = {

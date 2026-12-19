@@ -25,6 +25,8 @@ export function decisionRule(
       return "refinance";
     case "offer":
       return OFFER_RULES[pending.offer.type];
+    case "hui":
+      return "choiHui";
     case "auction":
       return pending.seller === null ? "foreclosureAuction" : "reverseAuction";
     case "island":

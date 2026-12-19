@@ -47,6 +47,7 @@ const pending = z
       "career",
       "offer",
       "auction",
+      "hui",
     ]),
     seat,
     deadline: z.number(),

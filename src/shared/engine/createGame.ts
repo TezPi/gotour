@@ -59,6 +59,7 @@ import type {
   GameConfig,
   GameEvent,
   GameState,
+  HuiState,
   KeepCard,
   Offer,
   PendingDecision,
@@ -335,6 +336,13 @@ export function ruleOn(
 }
 export function economyOf(state: Pick<PublicState, "economy">): EconomyState {
   return state.economy ?? { phase: "stable", doubles: 0, fund: 0 };
+}
+export function huiOf(state: Pick<PublicState, "economy">): HuiState {
+  return state.economy?.hui ?? { pot: 0, interest: 0, paid: [], collected: [] };
+}
+type HuiBid = Extract<PendingDecision, { kind: "hui" }>;
+export function nextHuiBid(pending: HuiBid): number {
+  return pending.leader === null ? 0 : pending.interest + X.huiBidStep;
 }
 /** Inflation steps reached: one per five rounds. */
 export function inflationSteps(
@@ -827,6 +835,8 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
         ...(affordable ? [{ type: "AcceptOffer" as const }] : []),
       ];
     }
+    case "hui":
+      return [{ type: "Decline" }, { type: "Bid" }];
     case "auction":
       return [
         { type: "Decline" },
@@ -1696,6 +1706,10 @@ function resolver(
           cash: player.cash + amount,
         });
       }
+      if (ruleOn(state, "choiHui") && !protectedNow(state, seat)) {
+        contributeHui(seat, crossings);
+        if (getPlayer(state, seat).bankrupt) return;
+      }
       const loan = getPlayer(state, seat).loan;
       if (loan) {
         emit({ type: "LoanChanged", seat, amount: 0 });
@@ -1970,6 +1984,113 @@ function resolver(
         owed,
         interest: owed - loan.principal,
       });
+  };
+  const setHui = (hui: HuiState) =>
+    emit({ type: "EconomyChanged", economy: { ...economyOf(state), hui } });
+
+  // A shortfall triggers compulsory sales at the ordinary bank refund. Only
+  // money actually collected reaches the circle, even on bankruptcy.
+  const contributeHui = (seat: Seat, crossings: number) => {
+    const hui = huiOf(state);
+    const due =
+      crossings *
+      (hui.collected.includes(seat) ? X.huiAfterCollection : X.huiContribution);
+    const player = getPlayer(state, seat);
+    if (player.bankrupt) return;
+    if (player.cash < due) {
+      const lots = [...player.properties].sort(
+        (a, b) => propertyRefund(state, a) - propertyRefund(state, b) || a - b,
+      );
+      for (const tile of lots) {
+        if (getPlayer(state, seat).cash >= due) break;
+        const amount = propertyRefund(state, tile);
+        clearHost([tile]);
+        emit({ type: "PropertySold", seat, tile, amount });
+      }
+    }
+    const paid = Math.min(due, Math.max(0, getPlayer(state, seat).cash));
+    if (paid > 0) {
+      emit({
+        type: "MoneyTransferred",
+        from: seat,
+        to: null,
+        amount: paid,
+        reason: "HuiContribution",
+      });
+      setHui({
+        ...hui,
+        pot: hui.pot + paid,
+        paid: hui.paid.includes(seat) ? hui.paid : [...hui.paid, seat],
+      });
+    }
+    if (paid < due) bankrupt(seat, null);
+  };
+  const awardHui = (seat: Seat, interest: number, last: boolean) => {
+    const hui = huiOf(state);
+    emit({
+      type: "MoneyTransferred",
+      from: null,
+      to: seat,
+      amount: hui.pot + (last ? hui.interest : 0),
+      reason: last ? "HuiFinal" : "HuiPayout",
+    });
+    if (interest > 0)
+      emit({
+        type: "MoneyTransferred",
+        from: seat,
+        to: null,
+        amount: interest,
+        reason: "HuiInterest",
+      });
+    setHui({
+      pot: 0,
+      paid: [],
+      interest: last ? 0 : hui.interest + interest,
+      collected: last ? [] : [...hui.collected, seat],
+    });
+  };
+  // Wait for outstanding debts before interrupting the queue. The original
+  // landing and extra roll stay queued while other seats bid.
+  const openHui = () => {
+    const hui = huiOf(state);
+    if (
+      !hui.pot ||
+      !state.turnOrder.length ||
+      !state.turnOrder.every((seat) => hui.paid.includes(seat))
+    )
+      return false;
+    const bidders = state.turnOrder.filter(
+      (seat) => !hui.collected.includes(seat),
+    );
+    if (bidders.length === 1 || state.turnOrder.length === 1) {
+      awardHui(bidders[0] ?? state.turnOrder[0], 0, true);
+      return false;
+    }
+    if (bidders.length === 0) {
+      // All unserved members went bankrupt. Roll the reserve into a fresh
+      // circle so no previous winner gets a second payout by seat order.
+      setHui({
+        ...hui,
+        pot: hui.pot + hui.interest,
+        interest: 0,
+        collected: [],
+      });
+      bidders.push(...state.turnOrder);
+    }
+    open({ kind: "hui", seat: bidders[0], bidders, leader: null, interest: 0 });
+    return true;
+  };
+  const continueHui = (pending: HuiBid, bid: boolean) => {
+    const leader = bid ? pending.seat : pending.leader;
+    const interest = bid ? nextHuiBid(pending) : pending.interest;
+    const bidders = pending.bidders.slice(1);
+    if (bid) bidders.push(pending.seat);
+    if (leader !== null && (bidders.length === 1 || interest >= X.huiMaxBid))
+      awardHui(leader, interest, false);
+    else if (bidders.length === 0)
+      // All passed. Keep the entire pot for the next collection period.
+      setHui({ ...huiOf(state), paid: [] });
+    else open({ kind: "hui", seat: bidders[0], bidders, leader, interest });
   };
   /** Opens an auction for the first bidder, or reports that nobody can bid. */
   const startAuction = (tile: number, seller: Seat | null, owner: Seat) => {
@@ -3349,6 +3470,7 @@ function resolver(
     ) {
       if (++count > 100)
         throw new Error("Resolution task loop exceeded safety bound");
+      if (ruleOn(state, "choiHui") && openHui()) return;
       const task = state.resolutionQueue[0];
       secrets({ resolutionQueue: state.resolutionQueue.slice(1) });
       switch (task.kind) {
@@ -3753,6 +3875,7 @@ function resolver(
         if (!startAuction(action.tile, seat, seat)) insolvency(seat, null);
         break;
       case "Bid":
+        if (pending.kind === "hui") continueHui(pending, true);
         if (pending.kind === "auction")
           continueAuction(
             { ...pending, price: nextBid(pending), leader: seat },
@@ -3971,6 +4094,7 @@ function resolver(
         if (pending.kind === "loan-due")
           foreclose(seat, pending.tile, pending.owed);
         if (pending.kind === "offer") startDecision();
+        if (pending.kind === "hui") continueHui(pending, false);
         if (pending.kind === "auction")
           continueAuction(
             {
@@ -4281,6 +4405,7 @@ function timeoutAction(state: PublicState): Action {
         ? { type: "Refinance" }
         : { type: "Decline" };
     case "offer":
+    case "hui":
     case "auction":
       return { type: "Decline" };
     case "career":
@@ -4799,6 +4924,11 @@ export function botAction(
           cash - actionCost(state, { type: "AcceptOffer" }) >=
             rules(state).islandReleaseFee * 2)
         ? { type: "AcceptOffer" }
+        : { type: "Decline" };
+    case "hui":
+      // Bid for free and compete for liquidity only when low on cash.
+      return pending.leader === null || cash < huiOf(state).pot
+        ? { type: "Bid" }
         : { type: "Decline" };
     case "auction":
       return actions.some((action) => action.type === "Bid") &&

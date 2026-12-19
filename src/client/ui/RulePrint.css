@@ -131,6 +131,24 @@
   background: #124437;
   cursor: pointer;
 }
+.rule-print-fallback {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 10px;
+  place-items: center;
+}
+.rule-print-fallback button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #d3b070;
+  border-radius: 7px;
+  color: #fff1c9;
+  background: #10493c;
+  cursor: pointer;
+}
 .print-controls button:hover {
   background: #216753;
 }
@@ -212,23 +230,4 @@
   .decision-popup[data-rule-print="true"] .decision-confirmation .button {
     padding-inline: 14px;
   }
-}
-
-.rule-print-fallback {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 0;
-  gap: 10px;
-  place-items: center;
-}
-.rule-print-fallback button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 1px solid #d3b070;
-  border-radius: 7px;
-  color: #fff1c9;
-  background: #10493c;
-  cursor: pointer;
 }
