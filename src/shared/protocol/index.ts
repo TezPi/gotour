@@ -16,7 +16,7 @@ import type {
   PublicState,
   Seat,
 } from "../engine/index.js";
-import { CAREERS, EXTRA_RULES } from "../engine/types.js";
+import { CAREERS, EXTRA_RULES, PLAYGROUND_CARDS } from "../engine/types.js";
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 
@@ -86,6 +86,10 @@ export const RoomConfigSchema = z
       .array(z.enum(EXTRA_RULES))
       .max(EXTRA_RULES.length)
       .default([]),
+    playgroundCards: z
+      .array(z.enum(PLAYGROUND_CARDS))
+      .max(PLAYGROUND_CARDS.length)
+      .optional(),
     decisionSeconds: z.number().int().min(10).max(60).default(30),
     randomnessMode: z.enum(["secure", "drand"]).default("secure"),
   })

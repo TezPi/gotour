@@ -6,6 +6,7 @@ export {
 } from "../board/index.js";
 export {
   actionCost,
+  activePlaygroundDeck,
   applyAction,
   applyEvent,
   applyTimeout,

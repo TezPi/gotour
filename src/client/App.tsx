@@ -2482,29 +2482,22 @@ function App() {
               <span>{t("Réglages", "Settings")}</span>
             </button>
             <Suspense fallback={null}>
-              {(() => {
-                const toggle = (rule: RoomConfig["extraRules"][number]) =>
+              <Playground
+                roomRules={
                   !credentials && invitationCode === null
                     ? {
-                        enabled: config.extraRules.includes(rule),
-                        onChange: (enabled: boolean) =>
+                        extraRules: config.extraRules,
+                        playgroundCards: config.playgroundCards,
+                        onChange: (extraRules, playgroundCards) =>
                           setConfig((current) => ({
                             ...current,
-                            extraRules: enabled
-                              ? [...current.extraRules, rule]
-                              : current.extraRules.filter((r) => r !== rule),
+                            extraRules,
+                            playgroundCards,
                           })),
                       }
-                    : undefined;
-                return (
-                  <Playground
-                    hui={toggle("choiHui")}
-                    bankLoans={toggle("bankLoans")}
-                    careers={toggle("careers")}
-                    playgroundEvents={toggle("playgroundEvents")}
-                  />
-                );
-              })()}
+                    : undefined
+                }
+              />
             </Suspense>
             <button
               type="button"

@@ -84,6 +84,8 @@ export type GameConfig = {
   readonly constructionLoans?: boolean;
   /** Expanded "Sân Chơi" rules switched on for this room. */
   readonly extraRules?: readonly ExtraRule[];
+  /** Individual cards chosen from the 50-card Playground deck; undefined uses all 50 when playgroundEvents is on. */
+  readonly playgroundCards?: readonly PlaygroundCardId[];
 };
 /** The expanded rules a room can switch on, by their Sân Chơi number. */
 export const EXTRA_RULES = [

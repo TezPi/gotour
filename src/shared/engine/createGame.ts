@@ -69,6 +69,7 @@ import type {
   PendingDecision,
   PlayerExtras,
   PlayerState,
+  PlaygroundCardId,
   PropertyExtras,
   PropertyState,
   PublicState,
@@ -420,6 +421,15 @@ export function ruleOn(
   rule: ExtraRule,
 ): boolean {
   return state.config.extraRules?.includes(rule) === true;
+}
+/** Active subset of the 50 Playground Event cards enabled for this match. */
+export function activePlaygroundDeck(
+  config: Pick<GameConfig, "extraRules" | "playgroundCards">,
+): readonly PlaygroundCardId[] {
+  if (!config.extraRules?.includes("playgroundEvents")) return [];
+  if (config.playgroundCards === undefined) return PLAYGROUND_CARDS;
+  const valid = new Set<PlaygroundCardId>(PLAYGROUND_CARDS);
+  return [...new Set(config.playgroundCards.filter((card) => valid.has(card)))];
 }
 export function economyOf(state: Pick<PublicState, "economy">): EconomyState {
   return state.economy ?? { phase: "stable", doubles: 0, fund: 0 };
@@ -1697,7 +1707,7 @@ function playgroundActions(state: PublicState, seat: Seat): Action[] {
   const career = careerOf(state, seat);
   const actions: Action[] = [];
   if (
-    ruleOn(state, "playgroundEvents") &&
+    activePlaygroundDeck(state.config).length > 0 &&
     extras.playgroundCardRound !== state.round
   )
     actions.push({ type: "DrawPlaygroundCard" });
@@ -6124,15 +6134,19 @@ function resolver(
         break;
       }
       case "DrawPlaygroundCard": {
+        const deck = activePlaygroundDeck(state.config);
+        if (deck.length === 0) {
+          startDecision();
+          break;
+        }
         let index: number;
-        if (context.chanceIndex)
-          index = context.chanceIndex(PLAYGROUND_CARDS.length);
+        if (context.chanceIndex) index = context.chanceIndex(deck.length);
         else {
           const next = nextRandom(state.rngState);
           secrets({ rngState: next.state });
-          index = Math.floor(next.value * PLAYGROUND_CARDS.length);
+          index = Math.floor(next.value * deck.length);
         }
-        const card = PLAYGROUND_CARDS[index] ?? PLAYGROUND_CARDS[0];
+        const card = deck[index] ?? deck[0];
         setExtras(seat, { playgroundCardRound: state.round });
         emit({
           type: "EconomyChanged",
@@ -7202,6 +7216,8 @@ export function createGame(
     !["classic", "reworked", "cotyphu"].includes(config.cardDeck)
   )
     throw new RangeError("Unsupported card deck");
+  if (config.playgroundCards?.some((card) => !PLAYGROUND_CARDS.includes(card)))
+    throw new RangeError("Unsupported playground event card");
   if (
     config.turnOrderRule !== undefined &&
     !["clockwise", "shuffled"].includes(config.turnOrderRule)

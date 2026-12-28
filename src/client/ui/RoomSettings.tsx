@@ -12,6 +12,8 @@ import {
   type BotDifficulty,
   EXTRA_RULES,
   type ExtraRule,
+  PLAYGROUND_CARDS,
+  type PlaygroundCardId,
 } from "../../shared/engine/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
@@ -29,6 +31,9 @@ import "./RoomSettings.css";
 const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
+const PlaygroundCardChecklist = lazy(
+  () => import("./PlaygroundCardChecklist.js"),
+);
 
 function RulePreview({ rule, label }: { rule: RuleKey; label: string }) {
   const { t } = useLocale();
@@ -474,34 +479,74 @@ function ExtraRulesSetting({
 }: RoomSettingsProps) {
   const { t } = useLocale();
   const enabled = config.extraRules ?? [];
+  const selectedCards: readonly PlaygroundCardId[] = enabled.includes(
+    "playgroundEvents",
+  )
+    ? (config.playgroundCards ?? PLAYGROUND_CARDS)
+    : [];
+  const updateCards = (nextCards: PlaygroundCardId[]) => {
+    const chosen = new Set(nextCards);
+    const ordered = PLAYGROUND_CARDS.filter((card) => chosen.has(card));
+    const withoutEvents = enabled.filter(
+      (entry) => entry !== "playgroundEvents",
+    );
+    if (ordered.length === 0) {
+      onChange({
+        ...config,
+        extraRules: withoutEvents,
+        playgroundCards: undefined,
+      });
+    } else if (ordered.length === PLAYGROUND_CARDS.length) {
+      onChange({
+        ...config,
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: undefined,
+      });
+    } else {
+      onChange({
+        ...config,
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: [...ordered],
+      });
+    }
+  };
   return (
     <fieldset className="room-settings-rules room-settings-extra">
       <legend>
         {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
       </legend>
       <div className="room-settings-toggles">
-        {EXTRA_RULES.map((rule) => (
-          <div className="room-setting-toggle-row" key={rule}>
-            <label className="room-setting-toggle">
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={enabled.includes(rule)}
-                onChange={(event) =>
-                  onChange({
-                    ...config,
-                    extraRules: event.currentTarget.checked
-                      ? [...enabled, rule]
-                      : enabled.filter((entry) => entry !== rule),
-                  })
-                }
-              />
-              <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
-            </label>
-            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
-          </div>
-        ))}
+        {EXTRA_RULES.filter((rule) => rule !== "playgroundEvents").map(
+          (rule) => (
+            <div className="room-setting-toggle-row" key={rule}>
+              <label className="room-setting-toggle">
+                <input
+                  type="checkbox"
+                  disabled={disabled}
+                  checked={enabled.includes(rule)}
+                  onChange={(event) =>
+                    onChange({
+                      ...config,
+                      extraRules: event.currentTarget.checked
+                        ? [...enabled, rule]
+                        : enabled.filter((entry) => entry !== rule),
+                    })
+                  }
+                />
+                <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
+              </label>
+              <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
+            </div>
+          ),
+        )}
       </div>
+      <Suspense fallback={null}>
+        <PlaygroundCardChecklist
+          selected={selectedCards}
+          disabled={disabled}
+          onChange={updateCards}
+        />
+      </Suspense>
     </fieldset>
   );
 }

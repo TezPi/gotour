@@ -330,4 +330,54 @@ describe("San Choi 8 structural rules (rules 33-40)", () => {
       );
     }
   });
+
+  it("Rule 40 subset (playgroundCards): draws only ticked cards and hides Draw when empty", () => {
+    const custom = createGame(
+      {
+        ...DEFAULT_GAME_CONFIG,
+        extraRules: ["playgroundEvents"],
+        playgroundCards: ["streetFestival", "globalFund"],
+      },
+      SEATS,
+      7,
+      { now: 1_000 },
+    ).state;
+    const seat = custom.activeSeat;
+    const first = applyAction(
+      custom,
+      seat,
+      { type: "DrawPlaygroundCard" },
+      { now: 2_000, chanceEntropy: [0] },
+    );
+    expect(first.ok).toBe(true);
+    if (first.ok)
+      expect(first.state.economy?.lastPlaygroundCard?.card).toBe(
+        "streetFestival",
+      );
+    const second = applyAction(
+      custom,
+      seat,
+      { type: "DrawPlaygroundCard" },
+      { now: 2_000, chanceEntropy: [1] },
+    );
+    expect(second.ok).toBe(true);
+    if (second.ok)
+      expect(second.state.economy?.lastPlaygroundCard?.card).toBe("globalFund");
+
+    const emptyDeck = createGame(
+      {
+        ...DEFAULT_GAME_CONFIG,
+        extraRules: ["playgroundEvents"],
+        playgroundCards: [],
+      },
+      SEATS,
+      7,
+      { now: 1_000 },
+    ).state;
+    expect(
+      legalActions(emptyDeck, emptyDeck.activeSeat).some(
+        (action) => action.type === "DrawPlaygroundCard",
+      ),
+    ).toBe(false);
+  });
 });

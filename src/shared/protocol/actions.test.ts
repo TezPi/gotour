@@ -122,5 +122,16 @@ describe("San Choi expansion intents", () => {
     expect(
       RoomConfigSchema.parse({ extraRules: [...rules] }).extraRules,
     ).toEqual([...rules]);
+    expect(
+      RoomConfigSchema.parse({
+        extraRules: ["playgroundEvents"],
+        playgroundCards: ["depositFlip", "worldExpo"],
+      }).playgroundCards,
+    ).toEqual(["depositFlip", "worldExpo"]);
+    expect(
+      RoomConfigSchema.safeParse({
+        playgroundCards: ["notACard"],
+      }).success,
+    ).toBe(false);
   });
 });

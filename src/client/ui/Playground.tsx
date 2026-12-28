@@ -4,6 +4,8 @@ import { LOAN_RULES } from "../../shared/board/index.js";
 import {
   CAREERS,
   type Career,
+  EXTRA_RULES,
+  type ExtraRule,
   PLAYGROUND_CARDS,
   type PlaygroundCardId,
 } from "../../shared/engine/index.js";
@@ -13,6 +15,10 @@ import { CareerCard } from "./CareerCard.js";
 import { CAREER_INFO } from "./careers-data.js";
 import Icon from "./Icon.js";
 import { PlaygroundCard } from "./PlaygroundCard.js";
+import PlaygroundCardChecklist, {
+  nextPlaygroundConfig,
+  selectedPlaygroundCards,
+} from "./PlaygroundCardChecklist.js";
 import {
   careerImage,
   playgroundCardImage,
@@ -566,20 +572,25 @@ const SECTIONS: readonly Text[] = [
   ["Pro (57)", "Pro (57)", "Mở rộng (57)"],
 ];
 
-type RuleToggle = { enabled: boolean; onChange: (enabled: boolean) => void };
-type QuickToggles = {
-  hui?: RuleToggle;
-  bankLoans?: RuleToggle;
-  careers?: RuleToggle;
-  playgroundEvents?: RuleToggle;
+type RoomRulesControl = {
+  readonly extraRules: readonly ExtraRule[];
+  readonly playgroundCards?: readonly PlaygroundCardId[];
+  readonly onChange: (
+    nextExtraRules: ExtraRule[],
+    nextPlaygroundCards: PlaygroundCardId[] | undefined,
+  ) => void;
 };
+type QuickToggles = {
+  roomRules?: RoomRulesControl;
+};
+
+function isExtraRule(key: RuleKey): key is ExtraRule {
+  return (EXTRA_RULES as readonly string[]).includes(key);
+}
 
 export default function Playground({
   compact = false,
-  hui,
-  bankLoans,
-  careers,
-  playgroundEvents,
+  roomRules,
 }: {
   compact?: boolean;
 } & QuickToggles) {
@@ -601,13 +612,7 @@ export default function Playground({
         <span>{label}</span>
       </button>
       {open && (
-        <RuleBook
-          hui={hui}
-          bankLoans={bankLoans}
-          careers={careers}
-          playgroundEvents={playgroundEvents}
-          onClose={() => setOpen(false)}
-        />
+        <RuleBook roomRules={roomRules} onClose={() => setOpen(false)} />
       )}
     </>
   );
@@ -615,10 +620,7 @@ export default function Playground({
 
 export function RuleBook({
   start = "constructionLoans",
-  hui,
-  bankLoans,
-  careers,
-  playgroundEvents,
+  roomRules,
   onClose,
 }: {
   start?: RuleKey;
@@ -910,64 +912,61 @@ export function RuleBook({
                   ? `${t(...PLAYGROUND_CARD_INFO[previewPgCard].body)} (${t("Métiers :", "Careers:", "Nghề:")} ${t(...PLAYGROUND_CARD_INFO[previewPgCard].synergy)})`
                   : description}
             </p>
-            {rule.key === "choiHui" && hui ? (
+            {rule.key === "playgroundEvents" ? (
+              <PlaygroundCardChecklist
+                compact
+                activeCard={previewPgCard}
+                onPreview={(card) => {
+                  const prevIdx = PLAYGROUND_CARDS.indexOf(previewPgCard);
+                  const nextIdx = PLAYGROUND_CARDS.indexOf(card);
+                  setDirection(nextIdx >= prevIdx ? 1 : -1);
+                  setPreviewPgCard(card);
+                }}
+                selected={
+                  roomRules
+                    ? selectedPlaygroundCards(
+                        roomRules.extraRules,
+                        roomRules.playgroundCards,
+                      )
+                    : PLAYGROUND_CARDS
+                }
+                onChange={
+                  roomRules
+                    ? (nextCards) => {
+                        const updated = nextPlaygroundConfig(
+                          roomRules.extraRules,
+                          nextCards,
+                        );
+                        roomRules.onChange(
+                          updated.extraRules,
+                          updated.playgroundCards,
+                        );
+                      }
+                    : undefined
+                }
+              />
+            ) : roomRules && isExtraRule(rule.key) ? (
               <label className="hui-setting">
                 <input
                   type="checkbox"
-                  checked={hui.enabled}
-                  onChange={(event) =>
-                    hui.onChange(event.currentTarget.checked)
-                  }
+                  checked={roomRules.extraRules.includes(rule.key)}
+                  onChange={(event) => {
+                    const key = rule.key as ExtraRule;
+                    const nextExtra = event.currentTarget.checked
+                      ? [...new Set([...roomRules.extraRules, key])]
+                      : roomRules.extraRules.filter((r) => r !== key);
+                    roomRules.onChange(
+                      nextExtra,
+                      roomRules.playgroundCards
+                        ? [...roomRules.playgroundCards]
+                        : undefined,
+                    );
+                  }}
                 />
                 {t(
-                  "Activer la tontine pour la prochaine partie",
-                  "Enable savings circle for the next game",
-                  "Bật Chơi hụi cho ván mới",
-                )}
-              </label>
-            ) : rule.key === "bankLoans" && bankLoans ? (
-              <label className="hui-setting">
-                <input
-                  type="checkbox"
-                  checked={bankLoans.enabled}
-                  onChange={(event) =>
-                    bankLoans.onChange(event.currentTarget.checked)
-                  }
-                />
-                {t(
-                  "Activer le prêt bancaire pour la prochaine partie",
-                  "Enable bank cash loans for the next game",
-                  "Bật Vay tiền ngân hàng cho ván mới",
-                )}
-              </label>
-            ) : rule.key === "careers" && careers ? (
-              <label className="hui-setting">
-                <input
-                  type="checkbox"
-                  checked={careers.enabled}
-                  onChange={(event) =>
-                    careers.onChange(event.currentTarget.checked)
-                  }
-                />
-                {t(
-                  "Activer les 20 métiers pour la prochaine partie",
-                  "Enable 20 Career cards for the next game",
-                  "Bật 20 Thẻ nghề nghiệp cho ván mới",
-                )}
-              </label>
-            ) : rule.key === "playgroundEvents" && playgroundEvents ? (
-              <label className="hui-setting">
-                <input
-                  type="checkbox"
-                  checked={playgroundEvents.enabled}
-                  onChange={(event) =>
-                    playgroundEvents.onChange(event.currentTarget.checked)
-                  }
-                />
-                {t(
-                  "Activer les 50 cartes Terrain de jeu pour la prochaine partie",
-                  "Enable 50 Playground Event cards for the next game",
-                  "Bật Bộ 50 Thẻ Sân Chơi cho ván mới",
+                  `Activer « ${title} » pour la prochaine partie`,
+                  `Enable "${title}" for the next game`,
+                  `Bật "${title}" cho ván mới`,
                 )}
               </label>
             ) : (
