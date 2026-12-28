@@ -740,3 +740,15 @@ loans, `constructionLoans`) and 4-31 through `extraRules`.
   The last member automatically receives the next pot plus accumulated bids.
   If no eligible member survives, the balance rolls into the new circle.
   After settlement, the interrupted move continues.
+- **Bank cash loans (32, `bankLoans`):** shares the credit tier (`S/A/B/C`),
+  `Banker` double limit, `cycles` 20% recession rate, `defaultCover`,
+  refinancing, and foreclosure/auction pipeline with construction loans (one
+  active bank loan per player). Before rolling (once per round) or during a
+  forced sale when cash is negative, tiers B/A/C pledge one owned, unencumbered
+  property to borrow up to 70% of its invested value (capped by their tier
+  limit); tier S borrows up to its full limit unsecured (`tile: null`). A
+  borrower may repay early before rolling on a later round for accrued debt
+  (at least one lap's interest) and earn an on-time credit step. Selling a
+  mortgaged property settles the secured debt out of the refund; defaulting on
+  an unsecured loan or lost collateral drops credit to C and charges the debt
+  directly. Active bank debt is deducted from net worth.

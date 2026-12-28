@@ -1286,7 +1286,7 @@ function buildCountryDiorama(countryMap: CountryMapId): BakedDiorama {
     // 2. Roman Colosseum (Rome) on CAROUSEL pad
     // 3. Sydney Opera House (Australia) on POND pad
     // 4. Great Pyramids of Giza & Sphinx (Egypt) on HELIPAD pad
-    default: {
+    case "world": {
       // Roman Colosseum: elliptical travertine amphitheater with arched tiers
       const colSolid: Part[] = [
         {
@@ -1417,6 +1417,392 @@ function buildCountryDiorama(countryMap: CountryMapId): BakedDiorama {
       addPad(HELIPAD.position, gzSolid, gzMetal);
       break;
     }
+
+    // ── PHÁP (FRANCE) ───────────────────────────────────────────────────────
+    // 1. Eiffel Tower on FERRIS_WHEEL pad
+    // 2. Notre-Dame Twin Towers on CAROUSEL pad
+    // 3. Mont-Saint-Michel Island Abbey on POND pad
+    // 4. Provence Lavender Windmill & Château on HELIPAD pad
+    case "fr": {
+      const efSolid: Part[] = [
+        {
+          geometry: cyl(0.22, 0.24, 0.035, 12),
+          color: "#e8e0cf",
+          position: [0, 0.018, 0],
+        },
+        ...[0, 1, 2, 3].map((i) => {
+          const a = (i * Math.PI) / 2 + Math.PI / 4;
+          return {
+            geometry: cyl(0.018, 0.036, 0.36, 6),
+            color: "#877564",
+            position: [Math.cos(a) * 0.105, 0.2, Math.sin(a) * 0.105] as Vec3,
+            rotation: [-Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34] as Vec3,
+          };
+        }),
+        {
+          geometry: box(0.2, 0.03, 0.2),
+          color: "#9c8976",
+          position: [0, 0.26, 0],
+        },
+        {
+          geometry: cyl(0.014, 0.056, 0.42, 8),
+          color: "#8d7a67",
+          position: [0, 0.48, 0],
+        },
+      ];
+      const efGlow: Part[] = [
+        {
+          geometry: sph(0.026, 8, 6),
+          color: "#ffe16b",
+          position: [0, 0.72, 0],
+        },
+      ];
+      addPad(FERRIS_WHEEL.position, efSolid, [], efGlow);
+
+      const ndSolid: Part[] = [
+        {
+          geometry: box(0.32, 0.24, 0.2),
+          color: "#e6dcc8",
+          position: [0, 0.12, 0],
+        },
+        ...[-0.1, 0.1].map((x) => ({
+          geometry: box(0.095, 0.38, 0.12),
+          color: "#ede4d3",
+          position: [x, 0.24, 0.04] as Vec3,
+        })),
+        {
+          geometry: cone(0.045, 0.24, 6),
+          color: "#4d5c69",
+          position: [0, 0.36, -0.04],
+        },
+      ];
+      const ndGlow: Part[] = [
+        {
+          geometry: cyl(0.048, 0.048, 0.015, 12).rotateX(Math.PI / 2),
+          color: "#9fd4ff",
+          position: [0, 0.16, 0.105],
+        },
+      ];
+      addPad(CAROUSEL.position, ndSolid, [], ndGlow);
+
+      const msmSolid: Part[] = [
+        {
+          geometry: cone(0.22, 0.2, 7),
+          color: "#767d7a",
+          position: [0, 0.1, 0],
+        },
+        {
+          geometry: box(0.16, 0.14, 0.14),
+          color: "#e3d9c5",
+          position: [0, 0.22, 0],
+        },
+        {
+          geometry: cone(0.07, 0.22, 6),
+          color: "#4c5a69",
+          position: [0, 0.38, 0],
+        },
+      ];
+      addPad(POND.position, msmSolid);
+
+      const chSolid: Part[] = [
+        {
+          geometry: box(0.3, 0.15, 0.18),
+          color: "#f2eadb",
+          position: [0, 0.08, 0],
+        },
+        ...[-0.14, 0.14].flatMap((x) => [
+          {
+            geometry: cyl(0.05, 0.055, 0.2, 8),
+            color: "#ede4d2",
+            position: [x, 0.11, 0.06] as Vec3,
+          },
+          {
+            geometry: cone(0.068, 0.15, 8),
+            color: "#3f536b",
+            position: [x, 0.28, 0.06] as Vec3,
+          },
+        ]),
+        ...[-0.18, 0, 0.18].map((x) => ({
+          geometry: box(0.11, 0.04, 0.06),
+          color: "#8f6ed4",
+          position: [x, 0.025, 0.16] as Vec3,
+        })),
+      ];
+      addPad(HELIPAD.position, chSolid);
+      break;
+    }
+
+    // ── Ý (ITALY) ───────────────────────────────────────────────────────────
+    // 1. Leaning Tower of Pisa on FERRIS_WHEEL pad
+    // 2. Florence Duomo Dome on CAROUSEL pad
+    // 3. Venice Rialto Canal Bridge on POND pad
+    // 4. Amalfi Cliff Village on HELIPAD pad
+    case "it": {
+      const pisaSolid: Part[] = [
+        {
+          geometry: cyl(0.18, 0.2, 0.03, 14),
+          color: "#dfe3d8",
+          position: [0, 0.015, 0],
+        },
+        ...[0, 1, 2, 3, 4].map((tier) => ({
+          geometry: cyl(0.092 - tier * 0.004, 0.095 - tier * 0.004, 0.1, 14),
+          color: tier % 2 === 0 ? "#f7f3eb" : "#e3dccd",
+          position: [tier * 0.014, 0.08 + tier * 0.095, 0] as Vec3,
+          rotation: [0, 0, -0.14] as Vec3,
+        })),
+        {
+          geometry: cyl(0.062, 0.068, 0.09, 12),
+          color: "#f7f3eb",
+          position: [0.075, 0.56, 0],
+          rotation: [0, 0, -0.14],
+        },
+      ];
+      addPad(FERRIS_WHEEL.position, pisaSolid);
+
+      const duomoSolid: Part[] = [
+        {
+          geometry: box(0.3, 0.16, 0.22),
+          color: "#f2ece0",
+          position: [0, 0.08, 0],
+        },
+        {
+          geometry: cyl(0.13, 0.135, 0.1, 8),
+          color: "#ebe2d2",
+          position: [0, 0.2, 0],
+        },
+        {
+          geometry: cone(0.145, 0.19, 8),
+          color: "#c95a38",
+          position: [0, 0.34, 0],
+        },
+        {
+          geometry: cyl(0.035, 0.04, 0.07, 8),
+          color: "#ffffff",
+          position: [0, 0.45, 0],
+        },
+      ];
+      addPad(CAROUSEL.position, duomoSolid);
+
+      const venSolid: Part[] = [
+        {
+          geometry: box(0.34, 0.065, 0.11),
+          color: "#f0e8d8",
+          position: [0, 0.09, 0],
+        },
+        {
+          geometry: box(0.2, 0.09, 0.12),
+          color: "#e6dcc8",
+          position: [0, 0.15, 0],
+        },
+        {
+          geometry: cone(0.13, 0.07, 4).rotateY(Math.PI / 4),
+          color: "#c75d3b",
+          position: [0, 0.22, 0],
+          scale: [1.3, 1, 0.8],
+        },
+      ];
+      addPad(POND.position, venSolid);
+
+      const amaSolid: Part[] = [
+        {
+          geometry: cone(0.24, 0.22, 6),
+          color: "#8f7a62",
+          position: [0, 0.11, -0.03],
+        },
+        ...[
+          [-0.09, 0.12, 0.08, "#f2b866"],
+          [0.08, 0.15, 0.06, "#e87861"],
+          [0, 0.22, 0.01, "#fff4d9"],
+        ].map(([x, y, z, color]) => ({
+          geometry: box(0.1, 0.09, 0.09),
+          color: color as string,
+          position: [x as number, y as number, z as number] as Vec3,
+        })),
+      ];
+      addPad(HELIPAD.position, amaSolid);
+      break;
+    }
+
+    // ── ANH QUỐC (UNITED KINGDOM) ───────────────────────────────────────────
+    // 1. Tower Bridge Twin Towers on FERRIS_WHEEL pad
+    // 2. Edinburgh Castle on CAROUSEL pad
+    // 3. Loch Ness Highland Pier on POND pad
+    // 4. Stonehenge Megalith Ring on HELIPAD pad
+    case "gb": {
+      const tbSolid: Part[] = [
+        ...[-0.14, 0.14].flatMap((x) => [
+          {
+            geometry: box(0.1, 0.34, 0.1),
+            color: "#d9ccb4",
+            position: [x, 0.17, 0] as Vec3,
+          },
+          {
+            geometry: cone(0.08, 0.14, 4).rotateY(Math.PI / 4),
+            color: "#38526e",
+            position: [x, 0.4, 0] as Vec3,
+          },
+        ]),
+        {
+          geometry: box(0.42, 0.036, 0.09),
+          color: "#3f7ba8",
+          position: [0, 0.09, 0],
+        },
+        {
+          geometry: box(0.26, 0.03, 0.07),
+          color: "#5da6d6",
+          position: [0, 0.27, 0],
+        },
+      ];
+      addPad(FERRIS_WHEEL.position, tbSolid);
+
+      const edSolid: Part[] = [
+        {
+          geometry: cone(0.24, 0.18, 7),
+          color: "#575c63",
+          position: [0, 0.09, 0],
+        },
+        {
+          geometry: box(0.22, 0.15, 0.16),
+          color: "#9a958c",
+          position: [0, 0.22, 0],
+        },
+        {
+          geometry: cyl(0.055, 0.06, 0.22, 8),
+          color: "#a8a399",
+          position: [-0.08, 0.27, 0.03],
+        },
+        {
+          geometry: cone(0.072, 0.11, 8),
+          color: "#3a4959",
+          position: [-0.08, 0.43, 0.03],
+        },
+      ];
+      addPad(CAROUSEL.position, edSolid);
+
+      const lnSolid: Part[] = [
+        {
+          geometry: cone(0.14, 0.16, 6),
+          color: "#43754a",
+          position: [-0.08, 0.08, -0.05],
+        },
+        {
+          geometry: cyl(0.035, 0.045, 0.18, 8),
+          color: "#ebe5d8",
+          position: [0.1, 0.09, 0.04],
+        },
+        {
+          geometry: cone(0.05, 0.06, 8),
+          color: "#c93838",
+          position: [0.1, 0.21, 0.04],
+        },
+      ];
+      addPad(POND.position, lnSolid);
+
+      const shSolid: Part[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const r = 0.15;
+        shSolid.push({
+          geometry: box(0.048, 0.16, 0.038),
+          color: i % 2 === 0 ? "#85898f" : "#6f747a",
+          position: [Math.cos(a) * r, 0.08, Math.sin(a) * r],
+          rotation: [0, -a, 0],
+        });
+        if (i % 2 === 0) {
+          const midA = a + Math.PI / 6;
+          shSolid.push({
+            geometry: box(0.15, 0.038, 0.045),
+            color: "#969aa1",
+            position: [Math.cos(midA) * r, 0.175, Math.sin(midA) * r],
+            rotation: [0, -midA + Math.PI / 2, 0],
+          });
+        }
+      }
+      addPad(HELIPAD.position, shSolid);
+      break;
+    }
+
+    // ── AI CẬP (EGYPT) ──────────────────────────────────────────────────────
+    // 1. Luxor Obelisk & Temple Columns on FERRIS_WHEEL pad
+    // 2. Abu Simbel Carved Rock Temple on CAROUSEL pad
+    // 3. Nile River Palm Island on POND pad
+    // 4. Step Pyramid of Saqqara on HELIPAD pad
+    case "eg": {
+      const lxSolid: Part[] = [
+        {
+          geometry: box(0.28, 0.04, 0.28),
+          color: "#e3c584",
+          position: [0, 0.02, 0],
+        },
+        {
+          geometry: cyl(0.032, 0.055, 0.48, 4).rotateY(Math.PI / 4),
+          color: "#d9ab62",
+          position: [0, 0.28, 0],
+        },
+        ...[-0.1, 0.1].map((x) => ({
+          geometry: cyl(0.028, 0.032, 0.22, 8),
+          color: "#e6c37c",
+          position: [x, 0.15, -0.09] as Vec3,
+        })),
+      ];
+      const lxMetal: Part[] = [
+        {
+          geometry: cone(0.042, 0.075, 4).rotateY(Math.PI / 4),
+          color: "#ffd959",
+          position: [0, 0.55, 0],
+        },
+      ];
+      addPad(FERRIS_WHEEL.position, lxSolid, lxMetal);
+
+      const asSolid: Part[] = [
+        {
+          geometry: box(0.36, 0.24, 0.2),
+          color: "#cf9b54",
+          position: [0, 0.12, -0.02],
+        },
+        {
+          geometry: box(0.08, 0.12, 0.04),
+          color: "#3d291a",
+          position: [0, 0.07, 0.08],
+        },
+        ...[-0.12, -0.06, 0.06, 0.12].map((x) => ({
+          geometry: box(0.042, 0.15, 0.05),
+          color: "#e6b86a",
+          position: [x, 0.09, 0.09] as Vec3,
+        })),
+      ];
+      addPad(CAROUSEL.position, asSolid);
+
+      const nileSolid: Part[] = [
+        {
+          geometry: cyl(0.08, 0.11, 0.04, 8),
+          color: "#e3c278",
+          position: [-0.07, 0.02, -0.05],
+        },
+        {
+          geometry: cyl(0.014, 0.022, 0.18, 6),
+          color: "#7a522e",
+          position: [-0.07, 0.12, -0.05],
+        },
+        {
+          geometry: cone(0.09, 0.05, 6),
+          color: "#4a9944",
+          position: [-0.07, 0.22, -0.05],
+        },
+      ];
+      addPad(POND.position, nileSolid);
+
+      const sqSolid: Part[] = [0, 1, 2, 3].map((tier) => {
+        const w = 0.34 - tier * 0.075;
+        return {
+          geometry: box(w, 0.065, w),
+          color: tier % 2 === 0 ? "#dfb465" : "#cfa152",
+          position: [0, 0.035 + tier * 0.062, 0] as Vec3,
+        };
+      });
+      addPad(HELIPAD.position, sqSolid);
+      break;
+    }
   }
 
   return {
@@ -1497,17 +1883,26 @@ export function CountryDioramaLandmarks({
           toneMapped={atmosphere === "day"}
         />
       </mesh>
-      {/* Traditional ribbed-sail wooden junk boat cruising Hạ Long Bay (VN) */}
-      {countryMap === "vn" && (
+      {/* Traditional ribbed-sail junk (VN), Venetian gondola (IT), or Nile felucca (EG) */}
+      {(countryMap === "vn" || countryMap === "it" || countryMap === "eg") && (
         <group ref={vesselRef} scale={COUNTRY_LANDMARK_SCALE}>
           <mesh position={[0, 0.014, 0]} castShadow>
             <boxGeometry args={[0.044, 0.022, 0.11]} />
-            <meshStandardMaterial color="#6e3a1f" roughness={0.8} />
+            <meshStandardMaterial
+              color={countryMap === "it" ? "#26282e" : "#6e3a1f"}
+              roughness={0.8}
+            />
           </mesh>
-          <mesh position={[0, 0.072, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <coneGeometry args={[0.046, 0.11, 3]} />
-            <meshStandardMaterial color="#c96b2c" roughness={0.7} flatShading />
-          </mesh>
+          {countryMap !== "it" && (
+            <mesh position={[0, 0.072, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <coneGeometry args={[0.046, 0.11, 3]} />
+              <meshStandardMaterial
+                color={countryMap === "eg" ? "#fff6e0" : "#c96b2c"}
+                roughness={0.7}
+                flatShading
+              />
+            </mesh>
+          )}
         </group>
       )}
     </group>

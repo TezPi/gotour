@@ -274,6 +274,12 @@ test("Playground opens every original card and can recover from a failed image r
     }
     await book.getByRole("button", { name: "Suivante", exact: true }).click();
   }
+  // Card 32 (bank cash loan) renders cleanly via the vector RuleCard SVG.
+  await expect(book.locator(".rule-card")).toBeVisible();
+  await expect(book.locator(".playground-description")).toContainText(
+    "Jouable",
+  );
+  await book.getByRole("button", { name: "Suivante", exact: true }).click();
   await expect(book.locator(".rule-print img")).toHaveAttribute(
     "src",
     "/assets/playground/1.png",

@@ -1,34 +1,37 @@
 import type { Career } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 
-/** A player's career (Sân Chơi rule 30), short in the HUD, its perk on hover. */
+/** Compact badge labels for all 20 professions (kept small for Lobby bundle). */
+const LABELS: Record<Career, readonly [fr: string, en: string, vi: string]> = {
+  contractor: ["Entrepreneur", "Contractor", "Nhà Thầu"],
+  banker: ["Banquier", "Banker", "Ngân Hàng"],
+  broker: ["Agent BĐS", "Broker", "Môi Giới"],
+  lawyer: ["Avocat", "Lawyer", "Luật Sư"],
+  hui_master: ["Chef Hụi", "Hui Master", "Chủ Hụi"],
+  inspector: ["Inspecteur", "Inspector", "Thanh Tra"],
+  kol: ["KOL Média", "KOL Mogul", "KOL / Media"],
+  stock_shark: ["Bourse", "Stock Shark", "Cá Mập CK"],
+  logistics: ["Logistique", "Logistics", "Logistics"],
+  architect: ["Architecte", "Architect", "Kiến Trúc Sư"],
+  appraiser: ["Expert BĐS", "Appraiser", "Thẩm Định"],
+  fnb_owner: ["Chaîne F&B", "F&B Owner", "Chuỗi F&B"],
+  insurer: ["Assureur", "Insurer", "Bảo Hiểm"],
+  pawnbroker: ["Gages", "Pawnbroker", "Cầm Đồ"],
+  ai_founder: ["Tech / AI", "AI Founder", "Founder AI"],
+  detective: ["Détective", "Detective", "Thám Tử"],
+  auctioneer: ["Enchères", "Auctioneer", "Đấu Giá"],
+  accountant: ["Comptable", "Accountant", "Kế Toán"],
+  philanthropist: ["Mécène", "Sponsor", "Tài Trợ CĐ"],
+  green_energy: ["Énergie+", "Green Energy", "Năng Lượng Xanh"],
+};
+
+/** A player's profession (Sân Chơi rule 30), compact badge in the HUD. */
 export default function CareerTag({ career }: { career?: Career }) {
   const { t } = useLocale();
   if (!career) return null;
-  const [name, perk] = {
-    contractor: [
-      t("Entrepreneur", "Contractor", "Nhà thầu"),
-      t("Construction -20 %", "Building costs -20%", "Xây nhà rẻ hơn 20%"),
-    ],
-    banker: [
-      t("Banquier", "Banker", "Ngân hàng"),
-      t("Plafond de prêt doublé", "Double loan limit", "Hạn mức vay gấp đôi"),
-    ],
-    broker: [
-      t("Agent", "Broker", "Môi giới"),
-      t("Rachats -15 %", "Buyouts -15%", "Mua lại rẻ hơn 15%"),
-    ],
-    lawyer: [
-      t("Avocat", "Lawyer", "Luật sư"),
-      t("Sortie d’île gratuite", "Free Island exit", "Ra Đảo miễn phí"),
-    ],
-  }[career];
+  const name = t(...LABELS[career]);
   return (
-    <span
-      className="player-career"
-      data-career={career}
-      title={`${name} · ${perk}`}
-    >
+    <span className="player-career" data-career={career} title={name}>
       {name}
     </span>
   );

@@ -12,21 +12,28 @@ import {
   type Action,
   actionCost,
   arrivalSalary,
+  bankLoanOffer,
   buildLoanOffer,
   buyoutPriceAt,
+  type Career,
+  careerOf,
+  careerSkillStatus,
   cashRankedOpponent,
   championshipCost,
+  earlyRepayCost,
   economyRule,
   getProperty,
   huiOf,
   isEscapeCard,
   legalActions,
+  loanRatePercent,
   maxBuildLevel,
+  netSaleRefund,
   nextChampionship,
   nextHuiBid,
   type PublicState,
+  playgroundEstateCost,
   previewPropertyRent,
-  propertyRefund,
   propertyRent,
   rentCardPayment,
   type Seat,
@@ -52,10 +59,14 @@ import {
   isBoardPick,
 } from "./board-pick.js";
 import CardArt from "./CardArt.js";
+import { CareerCard, CareerGallery } from "./CareerCard.js";
 import CityIllustration from "./CityIllustration.js";
+import { CAREER_INFO } from "./careers-data.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import { decisionRule } from "./PlaygroundActions.js";
+import { PlaygroundCard } from "./PlaygroundCard.js";
+import { PLAYGROUND_CARD_INFO } from "./playground-cards-data.js";
 import RulePrint from "./RulePrint.js";
 import "./DecisionPanel.css";
 
@@ -314,7 +325,11 @@ function settledSale(state: PublicState): boolean {
   );
 }
 function actionKey(action: Action): string {
-  return `${action.type}:${"level" in action ? action.level : "tile" in action ? action.tile : "card" in action ? action.card : "seat" in action ? action.seat : "index" in action ? action.index : "career" in action ? action.career : "cover" in action ? action.cover : "country" in action ? action.country : "offer" in action ? `${action.to}:${JSON.stringify(action.offer)}` : ""}${"loan" in action && action.loan ? ":loan" : ""}`;
+  if (action.type === "UseCareerSkill")
+    return `UseCareerSkill:${action.tile ?? ""}:${action.target ?? ""}:${action.delta ?? ""}`;
+  if (action.type === "PlaygroundEstate")
+    return `PlaygroundEstate:${action.kind}:${action.tile}`;
+  return `${action.type}:${"level" in action ? action.level : "tile" in action ? (action.tile ?? "none") : "card" in action ? action.card : "seat" in action ? action.seat : "index" in action ? action.index : "career" in action ? action.career : "cover" in action ? action.cover : "country" in action ? action.country : "offer" in action ? `${action.to}:${JSON.stringify(action.offer)}` : ""}${"loan" in action && action.loan ? ":loan" : ""}`;
 }
 /** The construction loan a Build action takes, or 0. */
 function loanFor(action: Action, state: PublicState): number {
@@ -450,29 +465,63 @@ function actionLabel(action: Action, state: PublicState): string {
         `Auction ${tileName(action.tile, state.config)}`,
         `Đấu giá ${tileName(action.tile, state.config)}`,
       );
-    case "ChooseCareer":
-      return {
-        contractor: t(
-          "Entrepreneur · -20 % de construction",
-          "Contractor · building -20%",
-          "Nhà thầu · xây rẻ 20%",
-        ),
-        banker: t(
-          "Banquier · plafond de prêt doublé",
-          "Banker · double loan limit",
-          "Chủ ngân hàng · hạn mức vay x2",
-        ),
-        broker: t(
-          "Agent · rachats -15 %",
-          "Broker · buyouts -15%",
-          "Môi giới · mua lại rẻ 15%",
-        ),
-        lawyer: t(
-          "Avocat · sortie d’île gratuite",
-          "Lawyer · free Island exit",
-          "Luật sư · ra Đảo miễn phí",
-        ),
-      }[action.career];
+    case "ChooseCareer": {
+      const info = CAREER_INFO[action.career];
+      return `${t(...info.name)} · ${t(...info.tagline)}`;
+    }
+    case "UseCareerSkill": {
+      const actor = state.pending?.seat ?? state.activeSeat;
+      const career = careerOf(state, actor);
+      const skillName = career
+        ? t(...CAREER_INFO[career].skillName)
+        : t("Compétence", "Career skill", "Kỹ năng nghề");
+      const place =
+        action.tile !== undefined ? tileName(action.tile, state.config) : null;
+      const who =
+        action.target !== undefined
+          ? (state.players.find((player) => player.seat === action.target)
+              ?.name ?? `#${action.target + 1}`)
+          : null;
+      if (career === "logistics" && action.delta !== undefined)
+        return t(
+          `Dés ${action.delta > 0 ? `+${action.delta}` : action.delta} au prochain lancer`,
+          `Dice ${action.delta > 0 ? `+${action.delta}` : action.delta} on next roll`,
+          `Xúc xắc ${action.delta > 0 ? `+${action.delta}` : action.delta} lượt đổ tới`,
+        );
+      if (career === "banker" && action.delta !== undefined)
+        return action.delta > 0
+          ? t(
+              "Cycle +1 (hausse) & -10 % rachat",
+              "Shift cycle +1 (boom) & -10% buyout",
+              "Tăng 1 bậc chu kỳ & giảm 10% mua nợ xấu",
+            )
+          : t(
+              "Cycle -1 (baisse) & -10 % rachat",
+              "Shift cycle -1 (cool) & -10% buyout",
+              "Hạ 1 bậc chu kỳ & giảm 10% mua nợ xấu",
+            );
+      if (career === "appraiser" && place && action.delta !== undefined)
+        return action.delta > 0
+          ? t(
+              `Réévaluer ${place} +20 %`,
+              `Revalue ${place} +20%`,
+              `Tăng định giá ${place} +20%`,
+            )
+          : t(
+              `Réévaluer ${place} -20 %`,
+              `Revalue ${place} -20%`,
+              `Giảm định giá ${place} -20%`,
+            );
+      if (career === "broker" && place === null)
+        return t(
+          "Acompte gratuit (-15 % prochain achat)",
+          "Free deposit (-15% next land buy)",
+          "Đặt cọc lướt sóng (-15% lần mua đất tới)",
+        );
+      if (place) return `${skillName} · ${place}`;
+      if (who) return `${skillName} · ${who}`;
+      return skillName;
+    }
     case "Refinance":
       return state.pending?.kind === "loan-due"
         ? t(
@@ -481,6 +530,80 @@ function actionLabel(action: Action, state: PublicState): string {
             `Đảo nợ · trả lãi ${money(state.pending.interest)}`,
           )
         : t("Refinancer", "Refinance", "Đảo nợ");
+    case "TakeBankLoan": {
+      const borrower = state.pending?.seat ?? state.activeSeat;
+      const amount = bankLoanOffer(state, borrower, action.tile);
+      const rate = loanRatePercent(state, borrower);
+      return action.tile === null
+        ? t(
+            `Prêt bancaire sans garantie · +${money(amount)} (${rate} %/tour)`,
+            `Unsecured bank loan · +${money(amount)} (${rate}%/lap)`,
+            `Vay tín chấp ngân hàng · +${money(amount)} (${rate}%/vòng)`,
+          )
+        : t(
+            `Prêt bancaire (${tileName(action.tile, state.config)}) · +${money(amount)} (${rate} %/tour)`,
+            `Bank loan (${tileName(action.tile, state.config)}) · +${money(amount)} (${rate}%/lap)`,
+            `Vay ngân hàng (thế chấp ${tileName(action.tile, state.config)}) · +${money(amount)} (${rate}%/vòng)`,
+          );
+    }
+    case "RepayLoan": {
+      const borrower = state.pending?.seat ?? state.activeSeat;
+      const loan = state.players.find(
+        (player) => player.seat === borrower,
+      )?.buildLoan;
+      const due = loan ? earlyRepayCost(loan) : 0;
+      return t(
+        `Rembourser le prêt · ${money(due)}`,
+        `Repay bank loan early · ${money(due)}`,
+        `Trả nợ ngân hàng sớm · ${money(due)}`,
+      );
+    }
+    case "PlaygroundEstate": {
+      const actor = state.pending?.seat ?? state.activeSeat;
+      const cost = playgroundEstateCost(state, actor, action.kind);
+      const place = tileName(action.tile, state.config);
+      if (action.kind === "homestay")
+        return t(
+          `Homestay · ${place} (${money(cost)})`,
+          `Homestay · ${place} (${money(cost)})`,
+          `Mở Homestay · ${place} (${money(cost)})`,
+        );
+      if (action.kind === "heritage")
+        return t(
+          `Quartier historique · ${place} (${money(cost)})`,
+          `Heritage zone · ${place} (${money(cost)})`,
+          `Bảo tồn Phố Cổ · ${place} (${money(cost)})`,
+        );
+      if (action.kind === "compound")
+        return t(
+          `Compound · ${place} (${money(cost)})`,
+          `Compound estate · ${place} (${money(cost)})`,
+          `Khu Compound · ${place} (${money(cost)})`,
+        );
+      return cost > 0
+        ? t(
+            `Lên thổ cư · ${place} (${money(cost)})`,
+            `Zone residential · ${place} (${money(cost)})`,
+            `Lên thổ cư · ${place} (${money(cost)})`,
+          )
+        : t(
+            `Lên thổ cư · ${place} (gratuit)`,
+            `Zone residential · ${place} (free)`,
+            `Lên thổ cư · ${place} (miễn phí)`,
+          );
+    }
+    case "TakeHotLoan":
+      return t(
+        "Prêt express (+100k)",
+        "Hot cash loan (+100k)",
+        "Vay vốn nóng (+100k)",
+      );
+    case "DrawPlaygroundCard":
+      return t(
+        "Tirer une carte Terrain",
+        "Draw Playground card",
+        "Rút thẻ Sân Chơi",
+      );
     case "Roll":
       return t("Lancer les dés", "Roll the dice");
     case "RequestPause":
@@ -582,7 +705,13 @@ function actionLabel(action: Action, state: PublicState): string {
           ? t("Terminer les ventes", "Finish selling")
           : t("Déclarer faillite", "Declare bankruptcy")
         : state.pending?.kind === "loan-due"
-          ? t("Laisser la banque saisir", "Let the bank foreclose")
+          ? state.pending.tile === null
+            ? t(
+                "Défaut · prélever sur vos biens",
+                "Default · settle from assets",
+                "Vỡ nợ · trừ vào tài sản",
+              )
+            : t("Laisser la banque saisir", "Let the bank foreclose")
           : state.pending?.kind === "rent-card"
             ? t(
                 `Payer le loyer · ${money(rentCardPayment(state.pending.amount, null))}`,
@@ -669,7 +798,7 @@ function pickDetail(action: BoardPickAction, state: PublicState): string {
         `Thành phố chưa có chủ · đất ${money(tilePrice(tile, state) ?? 0)}`,
       );
 }
-function confirmLabel(action: Action, state: PublicState): string {
+function confirmLabel(action: Action, state: PublicState, seat: Seat): string {
   switch (action.type) {
     case "Buy":
       return t(
@@ -691,9 +820,9 @@ function confirmLabel(action: Action, state: PublicState): string {
       );
     case "Sell":
       return t(
-        `Vendre · ${money(propertyRefund(state, action.tile))}`,
-        `Sell · ${money(propertyRefund(state, action.tile))}`,
-        `Bán · ${money(propertyRefund(state, action.tile))}`,
+        `Vendre · ${money(netSaleRefund(state, seat, action.tile))}`,
+        `Sell · ${money(netSaleRefund(state, seat, action.tile))}`,
+        `Bán · ${money(netSaleRefund(state, seat, action.tile))}`,
       );
     case "Travel":
       return t(
@@ -733,6 +862,22 @@ export default function DecisionPanel({
     tile: number | null;
   } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [skillDialogOpen, setSkillDialogOpen] = useState(false);
+  const skillDialogRef = useRef<HTMLDialogElement>(null);
+  const [pgCardOpen, setPgCardOpen] = useState(false);
+  const pgCardRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!skillDialogOpen) return;
+    const el = skillDialogRef.current;
+    el?.showModal();
+    return () => el?.close();
+  }, [skillDialogOpen]);
+  useEffect(() => {
+    if (!pgCardOpen) return;
+    const el = pgCardRef.current;
+    el?.showModal();
+    return () => el?.close();
+  }, [pgCardOpen]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
@@ -761,8 +906,24 @@ export default function DecisionPanel({
       action.type === "Buy" || action.type === "Build",
   );
   const destinations = actions.filter(
-    (action): action is DestinationAction => "tile" in action,
+    (action): action is DestinationAction =>
+      "tile" in action &&
+      action.tile !== null &&
+      action.type !== "TakeBankLoan" &&
+      action.type !== "PlaygroundEstate",
   );
+  const bankLoanChoices = actions.filter(
+    (action): action is Extract<Action, { type: "TakeBankLoan" }> =>
+      action.type === "TakeBankLoan",
+  );
+  const rescueLoan =
+    bankLoanChoices.find((action) => action.tile === null) ??
+    bankLoanChoices.find((action) => action.tile === selected) ??
+    [...bankLoanChoices].sort(
+      (a, b) =>
+        bankLoanOffer(state, seat, b.tile) -
+          bankLoanOffer(state, seat, a.tile) || (a.tile ?? -1) - (b.tile ?? -1),
+    )[0];
   const freeRoll = actions.find((action) => action.type === "Roll");
   const islandChoices: readonly Action[] = [
     { type: "Roll" },
@@ -797,12 +958,17 @@ export default function DecisionPanel({
         : fallbackChoice;
   const rule = decisionRule(pending, selectedAction);
   const cardLayout =
-    rule !== null && pending?.kind !== "build" && pending?.kind !== "island";
+    rule !== null &&
+    pending?.kind !== "build" &&
+    pending?.kind !== "island" &&
+    pending?.kind !== "career";
   const decline = actions.find((action) => action.type === "Decline");
   const decisionTile =
-    pending && "tile" in pending
+    pending && "tile" in pending && pending.tile !== null
       ? pending.tile
-      : selectedAction && "tile" in selectedAction
+      : selectedAction &&
+          "tile" in selectedAction &&
+          selectedAction.tile !== null
         ? selectedAction.tile
         : undefined;
   const property =
@@ -844,7 +1010,7 @@ export default function DecisionPanel({
     : 0;
   const refund =
     selectedAction?.type === "Sell"
-      ? propertyRefund(state, selectedAction.tile)
+      ? netSaleRefund(state, seat, selectedAction.tile)
       : null;
   // A flight past Start collects the salary on the way.
   const salary =
@@ -998,18 +1164,27 @@ export default function DecisionPanel({
                     )
                   : cardTargetCopy(state, pending.card, pending.seat),
               ]
-            : pending?.kind === "buy" && resort
-              ? [t("Acheter une plage", "Buy a beach"), ""]
-              : pending?.kind === "host" && decline
-                ? [
-                    decisionCopy("host")[0],
-                    t(
-                      `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
-                      `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
-                      `Chuyển giải vô địch tốn ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; gia hạn miễn phí. Mỗi mùa giải cộng ×1 tiền thuê của thành phố đăng cai.`,
-                    ),
-                  ]
-                : decisionCopy(pending?.kind ?? "roll");
+            : pending?.kind === "loan-due" && pending.tile === null
+              ? [
+                  t("Échéance du prêt", "Bank loan due", "Khoản vay đến hạn"),
+                  t(
+                    "Vous ne pouvez pas tout rembourser. Refinancez pour deux tours, ou le montant sera prélevé sur vos biens.",
+                    "You cannot repay it in full. Refinance for two more laps, or the debt will be collected from your assets.",
+                    "Bạn không đủ tiền tất toán. Đảo nợ thêm 2 vòng, hoặc ngân hàng sẽ trừ thẳng vào tài sản và hạ hạng C.",
+                  ),
+                ]
+              : pending?.kind === "buy" && resort
+                ? [t("Acheter une plage", "Buy a beach"), ""]
+                : pending?.kind === "host" && decline
+                  ? [
+                      decisionCopy("host")[0],
+                      t(
+                        `Déplacer le championnat coûte ${money(ruleEconomy(economyRule(state.config)).championshipFee)}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
+                        `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
+                        `Chuyển giải vô địch tốn ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; gia hạn miễn phí. Mỗi mùa giải cộng ×1 tiền thuê của thành phố đăng cai.`,
+                      ),
+                    ]
+                  : decisionCopy(pending?.kind ?? "roll");
   const bankruptcy =
     selectedAction?.type === "Decline" &&
     pending?.kind === "sell" &&
@@ -1046,7 +1221,8 @@ export default function DecisionPanel({
       pending,
       tile: selected,
     });
-    if ("tile" in action) onSelect(action.tile);
+    if ("tile" in action && typeof action.tile === "number")
+      onSelect(action.tile);
   }
   function dismiss() {
     setDismissed(decisionKey);
@@ -1189,18 +1365,34 @@ export default function DecisionPanel({
                 <strong>
                   {decisionTile !== undefined
                     ? tileName(decisionTile, state.config)
-                    : t("Choisissez une ville", "Choose a city")}
+                    : pending.targets.length === 0 && rescueLoan
+                      ? t(
+                          "Prêt bancaire sans garantie",
+                          "Unsecured bank loan",
+                          "Vay tín chấp ngân hàng",
+                        )
+                      : t("Choisissez une ville", "Choose a city")}
                 </strong>
                 <span>
                   {property
                     ? levelName(property.level)
-                    : t(
-                        "Cliquez une ville en surbrillance",
-                        "Click a highlighted city",
-                      )}
+                    : pending.targets.length === 0 && rescueLoan
+                      ? t(
+                          `Rang S · ${loanRatePercent(state, seat)} %/tour`,
+                          `Tier S · ${loanRatePercent(state, seat)}%/lap`,
+                          `Hạng S · lãi ${loanRatePercent(state, seat)}%/vòng`,
+                        )
+                      : t(
+                          "Cliquez une ville en surbrillance",
+                          "Click a highlighted city",
+                        )}
                 </span>
               </div>
-              {refund !== null && <b>+{money(refund)}</b>}
+              {refund !== null ? (
+                <b>+{money(refund)}</b>
+              ) : pending.targets.length === 0 && rescueLoan ? (
+                <b>+{money(bankLoanOffer(state, seat, rescueLoan.tile))}</b>
+              ) : null}
             </div>
           )}
           <div className="sale-confirmation">
@@ -1223,20 +1415,47 @@ export default function DecisionPanel({
                     : t("Déclarer faillite", "Declare bankruptcy")}
               </ActionButton>
             )}
-            <ActionButton
-              type="button"
-              className={`button primary sale-confirm ${bankruptcy ? "decision-bankruptcy" : ""}`}
-              disabled={blocked || !selectedAction}
-              disabledReason={unavailableReason}
-              onClick={confirm}
-            >
-              {blocked
-                ? t("Veuillez patienter…", "Please wait…")
-                : selectedAction
-                  ? confirmLabel(selectedAction, state)
-                  : t("Choisissez une ville", "Choose a city")}
-              <Icon name="arrow" size={18} />
-            </ActionButton>
+            {rescueLoan && !saleSettled && !bankruptcy && (
+              <ActionButton
+                type="button"
+                className={`button ${pending.targets.length === 0 ? "primary sale-confirm" : "secondary sale-loan"}`}
+                disabled={blocked}
+                disabledReason={unavailableReason}
+                title={actionLabel(rescueLoan, state)}
+                onClick={() => act(rescueLoan)}
+              >
+                {rescueLoan.tile === null
+                  ? t(
+                      `Prêt rang S · +${money(bankLoanOffer(state, seat, null))}`,
+                      `Tier S loan · +${money(bankLoanOffer(state, seat, null))}`,
+                      `Vay tín chấp · +${money(bankLoanOffer(state, seat, null))}`,
+                    )
+                  : t(
+                      `Emprunter · +${money(bankLoanOffer(state, seat, rescueLoan.tile))}`,
+                      `Bank loan · +${money(bankLoanOffer(state, seat, rescueLoan.tile))}`,
+                      `Vay thế chấp · +${money(bankLoanOffer(state, seat, rescueLoan.tile))}`,
+                    )}
+                {pending.targets.length === 0 && (
+                  <Icon name="arrow" size={18} />
+                )}
+              </ActionButton>
+            )}
+            {(pending.targets.length > 0 || !rescueLoan) && (
+              <ActionButton
+                type="button"
+                className={`button primary sale-confirm ${bankruptcy ? "decision-bankruptcy" : ""}`}
+                disabled={blocked || !selectedAction}
+                disabledReason={unavailableReason}
+                onClick={confirm}
+              >
+                {blocked
+                  ? t("Veuillez patienter…", "Please wait…")
+                  : selectedAction
+                    ? confirmLabel(selectedAction, state, seat)
+                    : t("Choisissez une ville", "Choose a city")}
+                <Icon name="arrow" size={18} />
+              </ActionButton>
+            )}
           </div>
         </div>
       </section>
@@ -1528,73 +1747,270 @@ export default function DecisionPanel({
           </div>
         )}
         {ownTurn && !busy && !rngBusy && (
-          <div className="decision-actions">
-            {pending && pending.kind !== "roll" ? (
-              <button
-                ref={resumeRef}
-                type="button"
-                className="button primary decision-resume"
-                onClick={() => setDismissed(null)}
-              >
-                <Icon name="screen" size={19} />
-                <span>
-                  {copy[0]}
-                  <small>{t("Reprendre le choix", "Resume decision")}</small>
-                </span>
-                <span className="decision-dock-timer" role="timer">
-                  {countdown}s
-                </span>
-              </button>
-            ) : (
-              <>
-                {actions
-                  .filter((action) => action.type === "Roll")
-                  .map((action) => (
-                    <ActionButton
+          <>
+            {state.economy?.lastPlaygroundCard &&
+              (() => {
+                const lastPg = state.economy.lastPlaygroundCard;
+                const info = PLAYGROUND_CARD_INFO[lastPg.card];
+                return (
+                  <>
+                    <button
                       type="button"
-                      key={actionKey(action)}
-                      className="button primary roll-button"
-                      aria-label={actionLabel(action, state)}
-                      disabled={blocked}
-                      disabledReason={unavailableReason}
-                      onClick={() => act(action)}
+                      className="pg-event-pill"
+                      onClick={() => setPgCardOpen(true)}
                     >
-                      <Icon name="dice" size={24} />
-                      {t("Lancer", "Roll")}
-                    </ActionButton>
-                  ))}
-                {/* Bank operations and offers fold into one menu beside the roll. */}
-                {actions.some((action) => action.type !== "Roll") && (
-                  <details className="roll-extras">
-                    <summary>
-                      {t("Terrain de jeu", "Playground", "Sân Chơi")} ·{" "}
-                      {
-                        actions.filter((action) => action.type !== "Roll")
-                          .length
-                      }
-                    </summary>
-                    <div className="roll-extras-list">
-                      {actions
-                        .filter((action) => action.type !== "Roll")
-                        .map((action) => (
+                      <small>
+                        {t("SÂN CHƠI", "PLAYGROUND", "SÂN CHƠI")} · #
+                        {String(info.number).padStart(2, "0")}
+                      </small>
+                      <span>{t(...info.title)}</span>
+                    </button>
+                    {pgCardOpen &&
+                      createPortal(
+                        <dialog
+                          ref={pgCardRef}
+                          className="playground-dialog career-skill-dialog"
+                          onKeyDown={(event) => event.stopPropagation()}
+                          onCancel={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setPgCardOpen(false);
+                          }}
+                        >
+                          <header className="playground-header">
+                            <h2>{t(...info.title)}</h2>
+                            <span>{`#${String(info.number).padStart(2, "0")} / 50`}</span>
+                            <button
+                              type="button"
+                              aria-label={t("Fermer", "Close", "Đóng")}
+                              onClick={() => setPgCardOpen(false)}
+                            >
+                              <Icon name="close" size={22} />
+                            </button>
+                          </header>
+                          <div className="playground-sheet">
+                            <PlaygroundCard card={lastPg.card} />
+                          </div>
+                        </dialog>,
+                        document.body,
+                      )}
+                  </>
+                );
+              })()}
+            <div className="decision-actions">
+              {pending && pending.kind !== "roll" ? (
+                <button
+                  ref={resumeRef}
+                  type="button"
+                  className="button primary decision-resume"
+                  onClick={() => setDismissed(null)}
+                >
+                  <Icon name="screen" size={19} />
+                  <span>
+                    {copy[0]}
+                    <small>{t("Reprendre le choix", "Resume decision")}</small>
+                  </span>
+                  <span className="decision-dock-timer" role="timer">
+                    {countdown}s
+                  </span>
+                </button>
+              ) : (
+                <>
+                  {actions
+                    .filter((action) => action.type === "Roll")
+                    .map((action) => (
+                      <ActionButton
+                        type="button"
+                        key={actionKey(action)}
+                        className="button primary roll-button"
+                        aria-label={actionLabel(action, state)}
+                        disabled={blocked}
+                        disabledReason={unavailableReason}
+                        onClick={() => act(action)}
+                      >
+                        <Icon name="dice" size={24} />
+                        {t("Lancer", "Roll")}
+                      </ActionButton>
+                    ))}
+                  {/* Dedicated active Career Skill button & modal beside Roll. */}
+                  {seat !== null &&
+                    (() => {
+                      const status = careerSkillStatus(state, seat);
+                      if (!status.career) return null;
+                      const skillActions = actions.filter(
+                        (
+                          action,
+                        ): action is Extract<
+                          Action,
+                          { type: "UseCareerSkill" }
+                        > => action.type === "UseCareerSkill",
+                      );
+                      const badge = status.locked
+                        ? t("Bloqué", "Locked", "Bị khóa")
+                        : status.ready
+                          ? t("Prêt", "Ready", "Sẵn sàng")
+                          : t(
+                              `${status.cooldownLeft} t.`,
+                              `${status.cooldownLeft}r`,
+                              `Hồi ${status.cooldownLeft} vòng`,
+                            );
+                      const career: Career = status.career;
+                      return (
+                        <>
                           <ActionButton
                             type="button"
-                            key={actionKey(action)}
-                            className="button roll-extra"
-                            aria-label={actionLabel(action, state)}
+                            className="button career-skill-trigger"
+                            data-ready={status.ready && skillActions.length > 0}
                             disabled={blocked}
                             disabledReason={unavailableReason}
-                            onClick={() => act(action)}
+                            onClick={() => setSkillDialogOpen(true)}
                           >
-                            {actionLabel(action, state)}
+                            <span>{t("Métier", "Career", "Kỹ năng nghề")}</span>
+                            <span className="career-skill-badge">{badge}</span>
                           </ActionButton>
-                        ))}
-                    </div>
-                  </details>
-                )}
-              </>
-            )}
-          </div>
+                          {skillDialogOpen &&
+                            createPortal(
+                              <dialog
+                                ref={skillDialogRef}
+                                className="playground-dialog career-skill-dialog"
+                                onKeyDown={(event) => event.stopPropagation()}
+                                onCancel={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  setSkillDialogOpen(false);
+                                }}
+                              >
+                                <header className="playground-header">
+                                  <h2>{t(...CAREER_INFO[career].name)}</h2>
+                                  <span>{badge}</span>
+                                  <button
+                                    type="button"
+                                    aria-label={t("Fermer", "Close", "Đóng")}
+                                    onClick={() => setSkillDialogOpen(false)}
+                                  >
+                                    <Icon name="close" size={22} />
+                                  </button>
+                                </header>
+                                <div className="career-skill-body">
+                                  <CareerCard
+                                    career={career}
+                                    compact
+                                    statusBadge={badge}
+                                  />
+                                  <div className="career-skill-targets">
+                                    <h4>
+                                      {t(
+                                        "Activer la compétence",
+                                        "Activate skill",
+                                        "Kích hoạt kỹ năng",
+                                      )}
+                                    </h4>
+                                    {skillActions.length === 0 ? (
+                                      <p className="career-skill-empty">
+                                        {status.locked
+                                          ? t(
+                                              "Votre compétence a été verrouillée par le Détective pour ce tour.",
+                                              "Your career skill was locked by the Detective for this round.",
+                                              "Kỹ năng nghề của bạn đang bị Thám Tử khóa trong vòng này.",
+                                            )
+                                          : !status.ready
+                                            ? t(
+                                                `Disponible dans ${status.cooldownLeft} tour(s) (recharge 3 tours).`,
+                                                `Ready again in ${status.cooldownLeft} round(s) (3-round cooldown).`,
+                                                `Kỹ năng đang hồi chiêu, còn ${status.cooldownLeft} vòng (hồi 3 vòng).`,
+                                              )
+                                            : t(
+                                                "Aucune cible éligible pour activer cette compétence actuellement.",
+                                                "No eligible target is available right now to trigger this skill.",
+                                                "Hiện chưa có mục tiêu hoặc điều kiện phù hợp để kích hoạt kỹ năng.",
+                                              )}
+                                      </p>
+                                    ) : (
+                                      skillActions.map((skillAction) => (
+                                        <ActionButton
+                                          key={actionKey(skillAction)}
+                                          type="button"
+                                          className="button secondary"
+                                          disabled={blocked}
+                                          disabledReason={unavailableReason}
+                                          onClick={() => {
+                                            setSkillDialogOpen(false);
+                                            act(skillAction);
+                                          }}
+                                        >
+                                          {actionLabel(skillAction, state)}
+                                        </ActionButton>
+                                      ))
+                                    )}
+                                  </div>
+                                </div>
+                              </dialog>,
+                              document.body,
+                            )}
+                        </>
+                      );
+                    })()}
+                  {/* Emerald Draw Playground Event Card button (Rule 40). */}
+                  {actions.some(
+                    (action) => action.type === "DrawPlaygroundCard",
+                  ) && (
+                    <ActionButton
+                      type="button"
+                      className="button pg-draw-trigger"
+                      disabled={blocked}
+                      disabledReason={unavailableReason}
+                      onClick={() => act({ type: "DrawPlaygroundCard" })}
+                    >
+                      {t("Carte Terrain", "Playground Card", "Thẻ Sân Chơi")}
+                    </ActionButton>
+                  )}
+                  {/* Bank operations and offers fold into one menu beside the roll. */}
+                  {actions.some(
+                    (action) =>
+                      action.type !== "Roll" &&
+                      action.type !== "UseCareerSkill" &&
+                      action.type !== "DrawPlaygroundCard",
+                  ) && (
+                    <details className="roll-extras">
+                      <summary>
+                        {t("Terrain de jeu", "Playground", "Sân Chơi")} ·{" "}
+                        {
+                          actions.filter(
+                            (action) =>
+                              action.type !== "Roll" &&
+                              action.type !== "UseCareerSkill" &&
+                              action.type !== "DrawPlaygroundCard",
+                          ).length
+                        }
+                      </summary>
+                      <div className="roll-extras-list">
+                        {actions
+                          .filter(
+                            (action) =>
+                              action.type !== "Roll" &&
+                              action.type !== "UseCareerSkill" &&
+                              action.type !== "DrawPlaygroundCard",
+                          )
+                          .map((action) => (
+                            <ActionButton
+                              type="button"
+                              key={actionKey(action)}
+                              className="button roll-extra"
+                              aria-label={actionLabel(action, state)}
+                              disabled={blocked}
+                              disabledReason={unavailableReason}
+                              onClick={() => act(action)}
+                            >
+                              {actionLabel(action, state)}
+                            </ActionButton>
+                          ))}
+                      </div>
+                    </details>
+                  )}
+                </>
+              )}
+            </div>
+          </>
         )}
       </section>
     );
@@ -1677,399 +2093,458 @@ export default function DecisionPanel({
           </p>
         )}
 
-        <div className="decision-popup-story">
-          <div className="decision-illustration">
-            {rule ? (
-              <RulePrint rule={rule} title={copy[0]} />
-            ) : pending?.kind === "island" ? (
-              <CardArt className="decision-island-art" card="Stranded" />
-            ) : (
-              <CityIllustration
-                level={selectedLevel}
-                color={
-                  PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
-                }
-                resort={resort}
-                flag
-              />
-            )}
-            {owner && (
-              <span className="decision-property">
-                <span style={{ color: PLAYER_COLORS[owner.seat] }}>
-                  {owner.name}
-                </span>{" "}
-                · {levelName(property?.level ?? 0)}
-              </span>
-            )}
-          </div>
-          <div className="decision-preview">
-            <span className="decision-preview-name">
-              {bankruptcy
-                ? t("Fin de votre partie", "End of your game")
-                : selectedAction && "level" in selectedAction
-                  ? resort
-                    ? t("Plage", "Beach")
-                    : levelName(selectedAction.level)
-                  : selectedAction
-                    ? actionLabel(selectedAction, state)
-                    : t("Votre choix", "Your choice")}
-            </span>
-            <dl className="decision-ledger">
-              {pending?.kind === "hui" ? (
-                <>
-                  <div>
-                    <dt>{t("Cagnotte", "Current pot", "Quỹ hụi")}</dt>
-                    <dd>{money(huiOf(state).pot)}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      {t(
-                        "Intérêts réservés",
-                        "Interest for final member",
-                        "Lãi để lại cho người hốt chót",
-                      )}
-                    </dt>
-                    <dd>{money(nextHuiBid(pending))}</dd>
-                  </div>
-                  <div className="ledger-main">
-                    <dt>
-                      {t("Gain net", "Net if you win", "Thực nhận nếu thắng")}
-                    </dt>
-                    <dd>+{money(huiOf(state).pot - nextHuiBid(pending))}</dd>
-                  </div>
-                </>
-              ) : pending?.kind === "rent-card" ? (
-                <>
-                  <div>
-                    <dt>
-                      {t("Loyer avant protection", "Rent before protection")}
-                    </dt>
-                    <dd>{money(pending.amount)}</dd>
-                  </div>
-                  <div className="ledger-main">
-                    <dt>{t("À payer", "Amount due")}</dt>
-                    <dd>{money(cost)}</dd>
-                  </div>
-                </>
-              ) : refund !== null ? (
-                <div className="ledger-main">
-                  <dt>{t("Revente à la banque", "Sell back to the bank")}</dt>
-                  <dd>+{money(refund)}</dd>
-                </div>
-              ) : selectedAction && cost > 0 ? (
-                <div className="ledger-main">
-                  <dt>
-                    {pending?.kind === "buy"
-                      ? t("Prix total", "Total price")
-                      : pending?.kind === "build"
-                        ? t("Coût des travaux", "Building cost")
-                        : t("À payer", "Amount due")}
-                  </dt>
-                  <dd>{money(cost)}</dd>
-                </div>
-              ) : (
-                <div className="ledger-main">
-                  <dt>{t("Votre argent", "Your cash")}</dt>
-                  <dd>{money(active?.cash ?? 0)}</dd>
-                </div>
-              )}
-              {rent !== null &&
-                !bankruptcy &&
-                pending?.kind !== "rent-card" && (
-                  <div>
-                    <dt>
-                      {construction || pending?.kind === "buyout" || hosting
-                        ? t("Nouveau loyer", "New rent")
-                        : t("Loyer actuel", "Current rent")}
-                    </dt>
-                    <dd>{money(rent)}</dd>
-                  </div>
+        {pending?.kind === "career" ? (
+          <CareerGallery
+            options={pending.options}
+            selected={
+              selectedAction?.type === "ChooseCareer"
+                ? selectedAction.career
+                : pending.options[0]
+            }
+            disabled={blocked}
+            onSelect={(career) => choose({ type: "ChooseCareer", career })}
+          />
+        ) : (
+          <>
+            <div className="decision-popup-story">
+              <div className="decision-illustration">
+                {rule ? (
+                  <RulePrint rule={rule} title={copy[0]} />
+                ) : pending?.kind === "island" ? (
+                  <CardArt className="decision-island-art" card="Stranded" />
+                ) : (
+                  <CityIllustration
+                    level={selectedLevel}
+                    color={
+                      PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
+                    }
+                    resort={resort}
+                    flag
+                  />
                 )}
-              {salary > 0 && !bankruptcy && (
-                <div>
-                  <dt>{t("Salaire au départ", "Salary at Start")}</dt>
-                  <dd>+{money(salary)}</dd>
-                </div>
-              )}
-              {construction && decisionTile !== undefined && !bankruptcy && (
-                <div className="ledger-buyout">
-                  <dt>{t("Rachat par un adversaire", "Opponent buyout")}</dt>
-                  <dd>
-                    {(() => {
-                      const price = buyoutPriceAt(
-                        state,
-                        decisionTile,
-                        selectedLevel,
-                      );
-                      return price === null
-                        ? t("Protégé", "Protected")
-                        : money(price);
-                    })()}
-                  </dd>
-                </div>
-              )}
-              {projectedCash !== null && !bankruptcy && (
-                <div
-                  className="ledger-balance"
-                  data-negative={projectedCash < 0}
-                >
-                  <dt>
-                    {refund !== null
-                      ? t(
-                          "Disponible pour la dette",
-                          "Available to settle the debt",
-                        )
-                      : pending?.kind === "travel"
-                        ? t("Après le voyage", "After the trip")
-                        : t("Argent restant", "Cash remaining")}
-                  </dt>
-                  <dd>{money(projectedCash)}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        </div>
-
-        <div className="decision-actions">
-          {construction && !bankruptcy ? (
-            levelSteps.length > 0 && (
-              <fieldset
-                className="decision-construction-steps"
-                style={{ "--steps": levelSteps.length } as CSSProperties}
-                aria-label={t(
-                  "Choisir une construction",
-                  "Choose a building level",
+                {owner && (
+                  <span className="decision-property">
+                    <span style={{ color: PLAYER_COLORS[owner.seat] }}>
+                      {owner.name}
+                    </span>{" "}
+                    · {levelName(property?.level ?? 0)}
+                  </span>
                 )}
-              >
-                {levelSteps.map(({ action, legal }) => {
-                  const futureRent =
-                    decisionTile !== undefined
-                      ? previewPropertyRent(
-                          state,
-                          decisionTile,
-                          seat,
-                          action.level,
-                        )
-                      : 0;
-                  const chosen =
-                    legal &&
-                    selectedAction !== undefined &&
-                    actionKey(selectedAction) === actionKey(action);
-                  return (
-                    <ActionButton
-                      type="button"
-                      className="construction-choice"
-                      key={actionKey(action)}
-                      data-locked={!legal}
-                      aria-pressed={legal ? chosen : undefined}
-                      aria-label={
-                        legal
-                          ? t(
-                              `${actionLabel(action, state)} · loyer futur ${money(futureRent)}`,
-                              `${actionLabel(action, state)} · future rent ${money(futureRent)}`,
-                              `${actionLabel(action, state)} · tiền thuê sau này ${money(futureRent)}`,
-                            )
-                          : `${levelName(action.level)} · ${lockedReason(action.level)}`
-                      }
-                      disabledReason={
-                        !legal ? lockedReason(action.level) : unavailableReason
-                      }
-                      disabled={blocked || !legal}
-                      onClick={() => choose(action)}
+              </div>
+              <div className="decision-preview">
+                <span className="decision-preview-name">
+                  {bankruptcy
+                    ? t("Fin de votre partie", "End of your game")
+                    : selectedAction && "level" in selectedAction
+                      ? resort
+                        ? t("Plage", "Beach")
+                        : levelName(selectedAction.level)
+                      : selectedAction
+                        ? actionLabel(selectedAction, state)
+                        : t("Votre choix", "Your choice")}
+                </span>
+                <dl className="decision-ledger">
+                  {pending?.kind === "loan-due" ? (
+                    <>
+                      <div>
+                        <dt>
+                          {t("Montant dû", "Total owed", "Tổng nợ đến hạn")}
+                        </dt>
+                        <dd>{money(pending.owed)}</dd>
+                      </div>
+                      <div className="ledger-main">
+                        <dt>
+                          {t(
+                            "Intérêts pour refinancer",
+                            "Interest to refinance",
+                            "Lãi cần trả để đảo nợ",
+                          )}
+                        </dt>
+                        <dd>{money(pending.interest)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t("Votre argent", "Your cash")}</dt>
+                        <dd>{money(active?.cash ?? 0)}</dd>
+                      </div>
+                    </>
+                  ) : pending?.kind === "hui" ? (
+                    <>
+                      <div>
+                        <dt>{t("Cagnotte", "Current pot", "Quỹ hụi")}</dt>
+                        <dd>{money(huiOf(state).pot)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          {t(
+                            "Intérêts réservés",
+                            "Interest for final member",
+                            "Lãi để lại cho người hốt chót",
+                          )}
+                        </dt>
+                        <dd>{money(nextHuiBid(pending))}</dd>
+                      </div>
+                      <div className="ledger-main">
+                        <dt>
+                          {t(
+                            "Gain net",
+                            "Net if you win",
+                            "Thực nhận nếu thắng",
+                          )}
+                        </dt>
+                        <dd>
+                          +{money(huiOf(state).pot - nextHuiBid(pending))}
+                        </dd>
+                      </div>
+                    </>
+                  ) : pending?.kind === "rent-card" ? (
+                    <>
+                      <div>
+                        <dt>
+                          {t(
+                            "Loyer avant protection",
+                            "Rent before protection",
+                          )}
+                        </dt>
+                        <dd>{money(pending.amount)}</dd>
+                      </div>
+                      <div className="ledger-main">
+                        <dt>{t("À payer", "Amount due")}</dt>
+                        <dd>{money(cost)}</dd>
+                      </div>
+                    </>
+                  ) : refund !== null ? (
+                    <div className="ledger-main">
+                      <dt>
+                        {t("Revente à la banque", "Sell back to the bank")}
+                      </dt>
+                      <dd>+{money(refund)}</dd>
+                    </div>
+                  ) : selectedAction && cost > 0 ? (
+                    <div className="ledger-main">
+                      <dt>
+                        {pending?.kind === "buy"
+                          ? t("Prix total", "Total price")
+                          : pending?.kind === "build"
+                            ? t("Coût des travaux", "Building cost")
+                            : t("À payer", "Amount due")}
+                      </dt>
+                      <dd>{money(cost)}</dd>
+                    </div>
+                  ) : (
+                    <div className="ledger-main">
+                      <dt>{t("Votre argent", "Your cash")}</dt>
+                      <dd>{money(active?.cash ?? 0)}</dd>
+                    </div>
+                  )}
+                  {rent !== null &&
+                    !bankruptcy &&
+                    pending?.kind !== "rent-card" && (
+                      <div>
+                        <dt>
+                          {construction || pending?.kind === "buyout" || hosting
+                            ? t("Nouveau loyer", "New rent")
+                            : t("Loyer actuel", "Current rent")}
+                        </dt>
+                        <dd>{money(rent)}</dd>
+                      </div>
+                    )}
+                  {salary > 0 && !bankruptcy && (
+                    <div>
+                      <dt>{t("Salaire au départ", "Salary at Start")}</dt>
+                      <dd>+{money(salary)}</dd>
+                    </div>
+                  )}
+                  {construction &&
+                    decisionTile !== undefined &&
+                    !bankruptcy && (
+                      <div className="ledger-buyout">
+                        <dt>
+                          {t("Rachat par un adversaire", "Opponent buyout")}
+                        </dt>
+                        <dd>
+                          {(() => {
+                            const price = buyoutPriceAt(
+                              state,
+                              decisionTile,
+                              selectedLevel,
+                            );
+                            return price === null
+                              ? t("Protégé", "Protected")
+                              : money(price);
+                          })()}
+                        </dd>
+                      </div>
+                    )}
+                  {projectedCash !== null && !bankruptcy && (
+                    <div
+                      className="ledger-balance"
+                      data-negative={projectedCash < 0}
                     >
-                      <CityIllustration
-                        level={action.level}
-                        color={PLAYER_COLORS[seat]}
-                      />
-                      <span className="construction-name">
-                        {levelName(action.level)}
-                      </span>
-                      <strong className="construction-cost">
-                        {money(actionCost(state, action))}
-                      </strong>
-                      {legal && loanFor(action, state) > 0 && (
-                        <span className="construction-rent">
-                          {t("Prêt", "Loan", "Vay")}{" "}
-                          {money(loanFor(action, state))}
-                        </span>
+                      <dt>
+                        {refund !== null
+                          ? t(
+                              "Disponible pour la dette",
+                              "Available to settle the debt",
+                            )
+                          : pending?.kind === "travel"
+                            ? t("Après le voyage", "After the trip")
+                            : t("Argent restant", "Cash remaining")}
+                      </dt>
+                      <dd>{money(projectedCash)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            </div>
+
+            <div className="decision-actions">
+              {construction && !bankruptcy ? (
+                levelSteps.length > 0 && (
+                  <fieldset
+                    className="decision-construction-steps"
+                    style={{ "--steps": levelSteps.length } as CSSProperties}
+                    aria-label={t(
+                      "Choisir une construction",
+                      "Choose a building level",
+                    )}
+                  >
+                    {levelSteps.map(({ action, legal }) => {
+                      const futureRent =
+                        decisionTile !== undefined
+                          ? previewPropertyRent(
+                              state,
+                              decisionTile,
+                              seat,
+                              action.level,
+                            )
+                          : 0;
+                      const chosen =
+                        legal &&
+                        selectedAction !== undefined &&
+                        actionKey(selectedAction) === actionKey(action);
+                      return (
+                        <ActionButton
+                          type="button"
+                          className="construction-choice"
+                          key={actionKey(action)}
+                          data-locked={!legal}
+                          aria-pressed={legal ? chosen : undefined}
+                          aria-label={
+                            legal
+                              ? t(
+                                  `${actionLabel(action, state)} · loyer futur ${money(futureRent)}`,
+                                  `${actionLabel(action, state)} · future rent ${money(futureRent)}`,
+                                  `${actionLabel(action, state)} · tiền thuê sau này ${money(futureRent)}`,
+                                )
+                              : `${levelName(action.level)} · ${lockedReason(action.level)}`
+                          }
+                          disabledReason={
+                            !legal
+                              ? lockedReason(action.level)
+                              : unavailableReason
+                          }
+                          disabled={blocked || !legal}
+                          onClick={() => choose(action)}
+                        >
+                          <CityIllustration
+                            level={action.level}
+                            color={PLAYER_COLORS[seat]}
+                          />
+                          <span className="construction-name">
+                            {levelName(action.level)}
+                          </span>
+                          <strong className="construction-cost">
+                            {money(actionCost(state, action))}
+                          </strong>
+                          {legal && loanFor(action, state) > 0 && (
+                            <span className="construction-rent">
+                              {t("Prêt", "Loan", "Vay")}{" "}
+                              {money(loanFor(action, state))}
+                            </span>
+                          )}
+                          <span className="construction-rent">
+                            {t("Loyer", "Rent")} {money(futureRent)}
+                          </span>
+                          <span
+                            className="construction-selected"
+                            aria-hidden="true"
+                          >
+                            {!legal ? (
+                              <Icon name="lock" size={15} />
+                            ) : chosen ? (
+                              <Icon name="check" size={15} />
+                            ) : null}
+                          </span>
+                        </ActionButton>
+                      );
+                    })}
+                  </fieldset>
+                )
+              ) : destinations.length > 0 && !bankruptcy ? (
+                <div className="destination-choice">
+                  <label htmlFor="destination">
+                    {pending?.kind === "sell"
+                      ? t("Propriété à vendre", "Property to sell")
+                      : pending?.kind === "host"
+                        ? t("Ville hôte", "Host city")
+                        : t("Destination", "Destination")}
+                  </label>
+                  <select
+                    id="destination"
+                    value={
+                      selectedAction &&
+                      "tile" in selectedAction &&
+                      selectedAction.tile !== null
+                        ? selectedAction.tile
+                        : destinations[0]?.tile
+                    }
+                    disabled={blocked}
+                    data-disabled-reason={unavailableReason}
+                    onChange={(event) => {
+                      const action = destinations.find(
+                        (choice) => choice.tile === Number(event.target.value),
+                      );
+                      if (action) choose(action);
+                    }}
+                  >
+                    {destinations.map((action) => (
+                      <option key={actionKey(action)} value={action.tile}>
+                        {tileName(action.tile, state.config)}
+                        {action.type === "Sell"
+                          ? ` · ${money(netSaleRefund(state, seat, action.tile))}`
+                          : action.type === "ChooseHost"
+                            ? ` · ×${nextChampionship(state, action.tile).multiplier}${actionCost(state, action) > 0 ? ` · ${money(actionCost(state, action))}` : ""}`
+                            : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {pending?.kind === "travel" && freeRoll && (
+                    <fieldset
+                      className="decision-other-choices"
+                      aria-label={t(
+                        "Choisir le lancer ou le voyage",
+                        "Choose rolling or travel",
                       )}
-                      <span className="construction-rent">
-                        {t("Loyer", "Rent")} {money(futureRent)}
-                      </span>
-                      <span
-                        className="construction-selected"
-                        aria-hidden="true"
+                    >
+                      <ActionButton
+                        type="button"
+                        className="button secondary"
+                        aria-label={t(
+                          "Choisir le lancer gratuit",
+                          "Choose a free roll",
+                        )}
+                        aria-pressed={selectedAction?.type === "Roll"}
+                        disabled={blocked}
+                        disabledReason={unavailableReason}
+                        onClick={() => choose(freeRoll)}
                       >
-                        {!legal ? (
-                          <Icon name="lock" size={15} />
-                        ) : chosen ? (
-                          <Icon name="check" size={15} />
-                        ) : null}
-                      </span>
-                    </ActionButton>
-                  );
-                })}
-              </fieldset>
-            )
-          ) : destinations.length > 0 && !bankruptcy ? (
-            <div className="destination-choice">
-              <label htmlFor="destination">
-                {pending?.kind === "sell"
-                  ? t("Propriété à vendre", "Property to sell")
-                  : pending?.kind === "host"
-                    ? t("Ville hôte", "Host city")
-                    : t("Destination", "Destination")}
-              </label>
-              <select
-                id="destination"
-                value={
-                  selectedAction && "tile" in selectedAction
-                    ? selectedAction.tile
-                    : destinations[0]?.tile
-                }
-                disabled={blocked}
-                data-disabled-reason={unavailableReason}
-                onChange={(event) => {
-                  const action = destinations.find(
-                    (choice) => choice.tile === Number(event.target.value),
-                  );
-                  if (action) choose(action);
-                }}
-              >
-                {destinations.map((action) => (
-                  <option key={actionKey(action)} value={action.tile}>
-                    {tileName(action.tile, state.config)}
-                    {action.type === "Sell"
-                      ? ` · ${money(propertyRefund(state, action.tile))}`
-                      : action.type === "ChooseHost"
-                        ? ` · ×${nextChampionship(state, action.tile).multiplier}${actionCost(state, action) > 0 ? ` · ${money(actionCost(state, action))}` : ""}`
-                        : ""}
-                  </option>
-                ))}
-              </select>
-              {pending?.kind === "travel" && freeRoll && (
+                        {t("Lancer gratuitement", "Roll for free")}
+                      </ActionButton>
+                      {destinationChoice && (
+                        <ActionButton
+                          type="button"
+                          className="button secondary"
+                          aria-label={t(
+                            `Choisir le voyage vers ${tileName(destinationChoice.tile, state.config)}`,
+                            `Choose travel to ${tileName(destinationChoice.tile, state.config)}`,
+                            `Chọn du lịch tới ${tileName(destinationChoice.tile, state.config)}`,
+                          )}
+                          aria-pressed={selectedAction?.type === "Travel"}
+                          disabled={blocked}
+                          disabledReason={unavailableReason}
+                          onClick={() => choose(destinationChoice)}
+                        >
+                          {t("Voyager ici", "Travel here")} ·{" "}
+                          {money(actionCost(state, destinationChoice))}
+                        </ActionButton>
+                      )}
+                    </fieldset>
+                  )}
+                </div>
+              ) : pending?.kind === "island" ? (
                 <fieldset
                   className="decision-other-choices"
                   aria-label={t(
-                    "Choisir le lancer ou le voyage",
-                    "Choose rolling or travel",
+                    "Choisir comment quitter l’île",
+                    "Choose how to leave the Island",
                   )}
                 >
-                  <ActionButton
-                    type="button"
-                    className="button secondary"
-                    aria-label={t(
-                      "Choisir le lancer gratuit",
-                      "Choose a free roll",
-                    )}
-                    aria-pressed={selectedAction?.type === "Roll"}
-                    disabled={blocked}
-                    disabledReason={unavailableReason}
-                    onClick={() => choose(freeRoll)}
-                  >
-                    {t("Lancer gratuitement", "Roll for free")}
-                  </ActionButton>
-                  {destinationChoice && (
+                  {islandChoices.map((action) => {
+                    const legal = actions.find(
+                      (choice) => choice.type === action.type,
+                    );
+                    const reason = blocked
+                      ? unavailableReason
+                      : action.type === "UseEscapeCard"
+                        ? active?.heldCards.some(isEscapeCard)
+                          ? t(
+                              "Cette carte ne peut pas être utilisée maintenant.",
+                              "This card cannot be used right now.",
+                              "Không thể sử dụng thẻ này vào lúc này.",
+                            )
+                          : state.config.escapeCard === true
+                            ? t(
+                                "Vous n’avez pas de carte d’évasion. Obtenez-la sur une case Chance ou Destin.",
+                                "You do not have an escape card. Draw one on a Chance or Fortune space.",
+                                "Bạn chưa có thẻ Ra Tù Miễn Phí. Hãy rút ở ô Cơ Hội hoặc Khí Vận.",
+                              )
+                            : t(
+                                "Les cartes d’évasion ne font pas partie des règles de cette salle.",
+                                "Escape cards are not part of this room’s rules.",
+                                "Phòng này không bật thẻ Ra Tù Miễn Phí.",
+                              )
+                        : t(
+                            "Pas assez d’argent",
+                            "Not enough cash",
+                            "Không đủ tiền mặt",
+                          );
+                    return (
+                      <ActionButton
+                        type="button"
+                        key={actionKey(action)}
+                        className="button secondary"
+                        data-locked={!legal}
+                        aria-pressed={
+                          legal
+                            ? selectedAction?.type === action.type
+                            : undefined
+                        }
+                        disabled={blocked || !legal}
+                        disabledReason={reason}
+                        onClick={() => legal && choose(legal)}
+                      >
+                        {!legal && <Icon name="lock" size={16} />}
+                        {actionLabel(action, state)}
+                      </ActionButton>
+                    );
+                  })}
+                </fieldset>
+              ) : choices.length > 1 && !bankruptcy ? (
+                <fieldset
+                  className="decision-other-choices"
+                  aria-label={t("Choisir une action", "Choose an action")}
+                >
+                  {choices.map((action) => (
                     <ActionButton
                       type="button"
+                      key={actionKey(action)}
                       className="button secondary"
-                      aria-label={t(
-                        `Choisir le voyage vers ${tileName(destinationChoice.tile, state.config)}`,
-                        `Choose travel to ${tileName(destinationChoice.tile, state.config)}`,
-                        `Chọn du lịch tới ${tileName(destinationChoice.tile, state.config)}`,
-                      )}
-                      aria-pressed={selectedAction?.type === "Travel"}
+                      aria-pressed={
+                        selectedAction &&
+                        actionKey(selectedAction) === actionKey(action)
+                      }
                       disabled={blocked}
                       disabledReason={unavailableReason}
-                      onClick={() => choose(destinationChoice)}
+                      onClick={() => choose(action)}
                     >
-                      {t("Voyager ici", "Travel here")} ·{" "}
-                      {money(actionCost(state, destinationChoice))}
+                      {actionLabel(action, state)}
                     </ActionButton>
-                  )}
+                  ))}
                 </fieldset>
-              )}
+              ) : null}
             </div>
-          ) : pending?.kind === "island" ? (
-            <fieldset
-              className="decision-other-choices"
-              aria-label={t(
-                "Choisir comment quitter l’île",
-                "Choose how to leave the Island",
-              )}
-            >
-              {islandChoices.map((action) => {
-                const legal = actions.find(
-                  (choice) => choice.type === action.type,
-                );
-                const reason = blocked
-                  ? unavailableReason
-                  : action.type === "UseEscapeCard"
-                    ? active?.heldCards.some(isEscapeCard)
-                      ? t(
-                          "Cette carte ne peut pas être utilisée maintenant.",
-                          "This card cannot be used right now.",
-                          "Không thể sử dụng thẻ này vào lúc này.",
-                        )
-                      : state.config.escapeCard === true
-                        ? t(
-                            "Vous n’avez pas de carte d’évasion. Obtenez-la sur une case Chance ou Destin.",
-                            "You do not have an escape card. Draw one on a Chance or Fortune space.",
-                            "Bạn chưa có thẻ Ra Tù Miễn Phí. Hãy rút ở ô Cơ Hội hoặc Khí Vận.",
-                          )
-                        : t(
-                            "Les cartes d’évasion ne font pas partie des règles de cette salle.",
-                            "Escape cards are not part of this room’s rules.",
-                            "Phòng này không bật thẻ Ra Tù Miễn Phí.",
-                          )
-                    : t(
-                        "Pas assez d’argent",
-                        "Not enough cash",
-                        "Không đủ tiền mặt",
-                      );
-                return (
-                  <ActionButton
-                    type="button"
-                    key={actionKey(action)}
-                    className="button secondary"
-                    data-locked={!legal}
-                    aria-pressed={
-                      legal ? selectedAction?.type === action.type : undefined
-                    }
-                    disabled={blocked || !legal}
-                    disabledReason={reason}
-                    onClick={() => legal && choose(legal)}
-                  >
-                    {!legal && <Icon name="lock" size={16} />}
-                    {actionLabel(action, state)}
-                  </ActionButton>
-                );
-              })}
-            </fieldset>
-          ) : choices.length > 1 && !bankruptcy ? (
-            <fieldset
-              className="decision-other-choices"
-              aria-label={t("Choisir une action", "Choose an action")}
-            >
-              {choices.map((action) => (
-                <ActionButton
-                  type="button"
-                  key={actionKey(action)}
-                  className="button secondary"
-                  aria-pressed={
-                    selectedAction &&
-                    actionKey(selectedAction) === actionKey(action)
-                  }
-                  disabled={blocked}
-                  disabledReason={unavailableReason}
-                  onClick={() => choose(action)}
-                >
-                  {actionLabel(action, state)}
-                </ActionButton>
-              ))}
-            </fieldset>
-          ) : null}
-        </div>
+          </>
+        )}
         <div className="decision-confirmation">
           {decline && (
             <ActionButton
@@ -2099,7 +2574,7 @@ export default function DecisionPanel({
             {blocked
               ? t("Veuillez patienter…", "Please wait…")
               : selectedAction
-                ? confirmLabel(selectedAction, state)
+                ? confirmLabel(selectedAction, state, seat)
                 : t("Choisir une option", "Choose an option")}
             <Icon name="arrow" size={20} />
           </ActionButton>

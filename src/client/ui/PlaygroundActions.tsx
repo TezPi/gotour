@@ -44,6 +44,9 @@ export function decisionRule(
 
 function operationRule(action: Action): RuleKey | null {
   switch (action.type) {
+    case "TakeBankLoan":
+    case "RepayLoan":
+      return "bankLoans";
     case "BuyBond":
     case "SellBond":
       return "bonds";
@@ -56,6 +59,20 @@ function operationRule(action: Action): RuleKey | null {
       return "venture";
     case "Chapter11":
       return "chapter11";
+    case "UseCareerSkill":
+      return "careers";
+    case "PlaygroundEstate":
+      return action.kind === "homestay"
+        ? "homestay"
+        : action.kind === "heritage"
+          ? "heritageZone"
+          : action.kind === "compound"
+            ? "compoundEstate"
+            : "residentialZoning";
+    case "TakeHotLoan":
+      return "hotLoan";
+    case "DrawPlaygroundCard":
+      return "playgroundEvents";
     case "Propose":
       return OFFER_RULES[action.offer.type];
     default:

@@ -99,11 +99,23 @@ describe("Saved state migrations", () => {
       economy: { fund: 10_000, phase: "stable", doubles: 0 },
       pending: { kind: "roll", seat: 2, deadline: 45_000 },
     };
-    expect(migrateSavedState(saved, 4)).toEqual({
+    expect(migrateSavedState(saved, 4, 5)).toEqual({
       state: saved,
       changed: true,
     });
-    expect(migrateSavedState(null, 4).state).toBeNull();
+    expect(migrateSavedState(null, 4, 5).state).toBeNull();
+  });
+
+  it("keeps a version-5 match unchanged when climbing to version 6", () => {
+    const saved = {
+      config: { extraRules: ["choiHui"] },
+      players: [{ seat: 0, buildLoan: { tile: 3, principal: 100_000 } }],
+      pending: { kind: "roll", seat: 0, deadline: 45_000 },
+    };
+    expect(migrateSavedState(saved, 5)).toEqual({
+      state: saved,
+      changed: true,
+    });
   });
 
   it("renames the island release card in a replayed event row", () => {

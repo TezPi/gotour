@@ -26,13 +26,15 @@ import type {
 import {
   careerOf,
   chanceDeck,
+  creditOf,
   decisionWindow,
   getProperty,
   legalActions,
+  netSaleRefund,
   netWorth,
-  propertyRefund,
   propertyRent,
   resortFestivals,
+  ruleOn,
 } from "../shared/engine/index.js";
 import type {
   RandomnessStatus,
@@ -79,19 +81,17 @@ import {
 import { botDifficultyName } from "./ui/bot-display.js";
 import CareerTag from "./ui/CareerTag.js";
 import Changelog from "./ui/Changelog.js";
-import CityCard from "./ui/CityCard.js";
 import {
   BoardSizePicker,
   CountryPicker,
   PlayerCountPicker,
 } from "./ui/CountryPicker.js";
 import { cardName } from "./ui/card-names.js";
-import DiceExplanation from "./ui/DiceExplanation.js";
 import EconomyStatus from "./ui/EconomyStatus.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LanguagePicker from "./ui/LanguagePicker.js";
-import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
+import type { SettingsTab } from "./ui/PauseMenu.js";
 import {
   deviceSeats,
   LobbySeats,
@@ -103,18 +103,21 @@ import {
   WaitingRoom,
 } from "./ui/RoomPeople.js";
 import { QuickSettings } from "./ui/RoomSettings.js";
-import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
 const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
 const Playground = lazy(() => import("./ui/Playground.js"));
-// Match-only card and decision UI stays out of the lobby download.
+// Match-only card, dialog and decision UI stays out of the lobby download.
 const CardMoment = lazy(() => import("./ui/CardMoment.js"));
+const CityCard = lazy(() => import("./ui/CityCard.js"));
 const DecisionPanel = lazy(() => import("./ui/DecisionPanel.js"));
+const DiceExplanation = lazy(() => import("./ui/DiceExplanation.js"));
 const HeldCardHand = lazy(() => import("./ui/HeldCardHand.js"));
 const LuckCardHelp = lazy(() => import("./ui/LuckCardHelp.js"));
+const PauseMenu = lazy(() => import("./ui/PauseMenu.js"));
+const StartOrderMoment = lazy(() => import("./ui/StartOrderMoment.js"));
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 class SceneBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -359,9 +362,9 @@ function BoardFallback({
             aria-label={
               state && saleTargets?.includes(tile.index)
                 ? t(
-                    `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
-                    `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
-                    `Chọn bán ${tileName(tile.index, boardConfig)} · ${money(propertyRefund(state, tile.index))}`,
+                    `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(netSaleRefund(state, state.pending?.seat ?? state.activeSeat, tile.index))}`,
+                    `Select ${tileName(tile.index, boardConfig)} to sell · ${money(netSaleRefund(state, state.pending?.seat ?? state.activeSeat, tile.index))}`,
+                    `Chọn bán ${tileName(tile.index, boardConfig)} · ${money(netSaleRefund(state, state.pending?.seat ?? state.activeSeat, tile.index))}`,
                   )
                 : undefined
             }
@@ -389,7 +392,7 @@ function BoardFallback({
               }
             >
               {state && saleTargets?.includes(tile.index)
-                ? `+${money(propertyRefund(state, tile.index))}`
+                ? `+${money(netSaleRefund(state, state.pending?.seat ?? state.activeSeat, tile.index))}`
                 : state && owner != null
                   ? money(propertyRent(state, tile.index))
                   : tilePrice(
@@ -664,6 +667,36 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           )
         : null;
     case "MoneyTransferred":
+      if (
+        (event.reason === "BankLoan" || event.reason === "ConstructionLoan") &&
+        event.from === null &&
+        event.to !== null
+      )
+        return entry(
+          "bank",
+          <>
+            {name(event.to)}{" "}
+            {t(
+              "emprunte à la banque",
+              "borrows from the bank",
+              "vay ngân hàng",
+            )}{" "}
+            · {money(event.amount)}
+          </>,
+        );
+      if (
+        (event.reason === "BankLoan" || event.reason === "ConstructionLoan") &&
+        event.from !== null &&
+        event.to === null
+      )
+        return entry(
+          "bank",
+          <>
+            {name(event.from)}{" "}
+            {t("rembourse la banque", "repays the bank", "trả nợ ngân hàng")} ·{" "}
+            {money(event.amount)}
+          </>,
+        );
       if (event.reason === "HuiContribution" && event.from !== null)
         return entry(
           "bank",
@@ -711,6 +744,33 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           )}{" "}
           {event.to === null ? t("la banque", "the bank") : name(event.to)}
         </>,
+      );
+    case "CreditChanged":
+      return entry(
+        "bank",
+        <>
+          {name(event.seat)}{" "}
+          {t(
+            `passe au rang de crédit ${event.tier}`,
+            `moves to credit tier ${event.tier}`,
+            `đạt hạng tín dụng ${event.tier}`,
+          )}
+        </>,
+      );
+    case "ForeclosureChanged":
+      return entry(
+        "bank",
+        event.debt === null
+          ? t(
+              `${tileName(event.tile, state.config)} est libéré de saisie`,
+              `${tileName(event.tile, state.config)} is released from foreclosure`,
+              `${tileName(event.tile, state.config)} đã được giải tỏa phong tỏa`,
+            )
+          : t(
+              `${tileName(event.tile, state.config)} est saisi · dette ${money(event.debt)}`,
+              `${tileName(event.tile, state.config)} is foreclosed · debt ${money(event.debt)}`,
+              `${tileName(event.tile, state.config)} bị tịch thu · nợ ${money(event.debt)}`,
+            ),
       );
     case "GameOver":
       return entry(
@@ -993,7 +1053,9 @@ function Help({
           {t("Le tirage des dés", "How dice are rolled")}
         </h3>
         {mode === "secure" ? (
-          <DiceExplanation />
+          <Suspense fallback={null}>
+            <DiceExplanation />
+          </Suspense>
         ) : (
           <p>
             {t(
@@ -1730,6 +1792,37 @@ function MatchView({
                     </span>
                   )}
                   <CareerTag career={careerOf(game, player.seat)} />
+                  {(game.config.constructionLoans === true ||
+                    ruleOn(game, "bankLoans")) &&
+                    !player.bankrupt &&
+                    (() => {
+                      const credit = creditOf(player);
+                      const loan = player.buildLoan;
+                      return (
+                        <span
+                          className="player-credit"
+                          data-tier={credit.tier}
+                          data-debt={Boolean(loan)}
+                          title={
+                            loan
+                              ? t(
+                                  `Rang ${credit.tier} · prêt ${money(loan.owed)} (${loan.rate} %/tour, échéance tour ${loan.dueLap})`,
+                                  `Tier ${credit.tier} · loan ${money(loan.owed)} (${loan.rate}%/lap, due lap ${loan.dueLap})`,
+                                  `Hạng ${credit.tier} · nợ ${money(loan.owed)} (lãi ${loan.rate}%/vòng, hạn vòng ${loan.dueLap})`,
+                                )
+                              : t(
+                                  `Rang de crédit ${credit.tier} (${credit.onTime} remboursement${credit.onTime > 1 ? "s" : ""})`,
+                                  `Credit tier ${credit.tier} (${credit.onTime} on-time)`,
+                                  `Hạng tín dụng ${credit.tier} (${credit.onTime} lần trả đúng hạn)`,
+                                )
+                          }
+                        >
+                          {loan
+                            ? `${credit.tier} · -${money(loan.owed)}`
+                            : credit.tier}
+                        </span>
+                      );
+                    })()}
                 </div>
                 <TurnTimer
                   // A new decision restarts the bar, even for the same seat.
@@ -1902,12 +1995,14 @@ function MatchView({
       </AnimatePresence>
 
       {inspectorOpen && (
-        <CityCard
-          state={game}
-          seat={controlSeat}
-          selected={selected}
-          onClose={closeTools}
-        />
+        <Suspense fallback={null}>
+          <CityCard
+            state={game}
+            seat={controlSeat}
+            selected={selected}
+            onClose={closeTools}
+          />
+        </Suspense>
       )}
       <AnimatePresence>
         {tool && (
@@ -2067,50 +2162,53 @@ function MatchView({
         />
       )}
       {pauseOpen && (
-        <PauseMenu
-          initialSettingsTab={pauseSettingsTab}
-          rules={{ config, disabled: true, onChange: () => {} }}
-          willPause={menuPauses}
-          returnFocus={overlayTrigger}
-          game={authoritative}
-          mySeats={mySeats}
-          blocked={pauseBlocked}
-          solo={solo}
-          error={room.error}
-          onRequestPause={() => {
-            if (pauseSeat !== null)
-              room.act({ type: "RequestPause" }, pauseSeat);
-          }}
-          onVote={(seat, accept) =>
-            room.act({ type: "VotePause", accept }, seat)
-          }
-          onResume={() => {
-            if (pauseSeat !== null) room.act({ type: "ResumeGame" }, pauseSeat);
-            setPauseOpen(false);
-          }}
-          onClose={() => {
-            setPauseOpen(false);
-          }}
-          onLeave={() => {
-            setPauseOpen(false);
-            onLeave();
-          }}
-          onViewReset={onViewReset}
-          zoomAvailable={boardZoomAvailable}
-          streamer={streamer}
-          onStreamerChange={onStreamerChange}
-          debugAvailable={debug}
-          connection={room.connection}
-          ping={cloudflarePing}
-          roomDebug={room.roomDebug}
-          ownSeat={own}
-          onDebugActiveChange={room.setDebugActive}
-          bank={{
-            received: authoritative.bankReceived,
-            paidOut: authoritative.bankPaidOut,
-            balance: authoritative.bankReceived - authoritative.bankPaidOut,
-          }}
-        />
+        <Suspense fallback={null}>
+          <PauseMenu
+            initialSettingsTab={pauseSettingsTab}
+            rules={{ config, disabled: true, onChange: () => {} }}
+            willPause={menuPauses}
+            returnFocus={overlayTrigger}
+            game={authoritative}
+            mySeats={mySeats}
+            blocked={pauseBlocked}
+            solo={solo}
+            error={room.error}
+            onRequestPause={() => {
+              if (pauseSeat !== null)
+                room.act({ type: "RequestPause" }, pauseSeat);
+            }}
+            onVote={(seat, accept) =>
+              room.act({ type: "VotePause", accept }, seat)
+            }
+            onResume={() => {
+              if (pauseSeat !== null)
+                room.act({ type: "ResumeGame" }, pauseSeat);
+              setPauseOpen(false);
+            }}
+            onClose={() => {
+              setPauseOpen(false);
+            }}
+            onLeave={() => {
+              setPauseOpen(false);
+              onLeave();
+            }}
+            onViewReset={onViewReset}
+            zoomAvailable={boardZoomAvailable}
+            streamer={streamer}
+            onStreamerChange={onStreamerChange}
+            debugAvailable={debug}
+            connection={room.connection}
+            ping={cloudflarePing}
+            roomDebug={room.roomDebug}
+            ownSeat={own}
+            onDebugActiveChange={room.setDebugActive}
+            bank={{
+              received: authoritative.bankReceived,
+              paidOut: authoritative.bankPaidOut,
+              balance: authoritative.bankReceived - authoritative.bankPaidOut,
+            }}
+          />
+        </Suspense>
       )}
       {debug && (
         <div id="frame-monitor" className="frame-monitor">
@@ -2349,7 +2447,9 @@ function App() {
       data-atmosphere={atmosphere}
       data-reduced-motion={reducedMotion}
     >
-      <StartOrderMoment />
+      <Suspense fallback={null}>
+        <StartOrderMoment />
+      </Suspense>
       {!isGame && (
         <header className="topbar">
           <span className="brand-button">
@@ -2382,24 +2482,29 @@ function App() {
               <span>{t("Réglages", "Settings")}</span>
             </button>
             <Suspense fallback={null}>
-              <Playground
-                hui={
+              {(() => {
+                const toggle = (rule: RoomConfig["extraRules"][number]) =>
                   !credentials && invitationCode === null
                     ? {
-                        enabled: config.extraRules.includes("choiHui"),
-                        onChange: (enabled) =>
+                        enabled: config.extraRules.includes(rule),
+                        onChange: (enabled: boolean) =>
                           setConfig((current) => ({
                             ...current,
                             extraRules: enabled
-                              ? [...current.extraRules, "choiHui"]
-                              : current.extraRules.filter(
-                                  (rule) => rule !== "choiHui",
-                                ),
+                              ? [...current.extraRules, rule]
+                              : current.extraRules.filter((r) => r !== rule),
                           })),
                       }
-                    : undefined
-                }
-              />
+                    : undefined;
+                return (
+                  <Playground
+                    hui={toggle("choiHui")}
+                    bankLoans={toggle("bankLoans")}
+                    careers={toggle("careers")}
+                    playgroundEvents={toggle("playgroundEvents")}
+                  />
+                );
+              })()}
             </Suspense>
             <button
               type="button"
@@ -2442,9 +2547,9 @@ function App() {
               <span className="travel-stamp">
                 <Icon name="people" size={17} />
                 {t(
-                  "2-8 places · 6 pays · 24-39 lieux",
-                  "2-8 seats · 6 countries · 24-39 places",
-                  "2-8 người chơi · 6 quốc gia · 24-39 địa danh",
+                  "2-8 places · 10 pays · 24-39 lieux",
+                  "2-8 seats · 10 countries · 24-39 places",
+                  "2-8 người chơi · 10 quốc gia · 24-39 địa danh",
                 )}
               </span>
               <h1>{t("Nouvelle partie", "New game", "Ván đấu mới")}</h1>
@@ -2910,45 +3015,47 @@ function App() {
         config={game?.config ?? previewConfig}
       />
       {!isGame && homeSettingsTab !== null && (
-        <PauseMenu
-          game={null}
-          initialSettingsTab={homeSettingsTab}
-          mySeats={[]}
-          blocked={false}
-          solo={false}
-          onRequestPause={() => {}}
-          onVote={() => {}}
-          onResume={() => {}}
-          error={null}
-          onClose={() => setHomeSettingsTab(null)}
-          onLeave={() => {}}
-          onViewReset={resetBoardView}
-          zoomAvailable={previewZoomAvailable}
-          streamer={streamer}
-          onStreamerChange={changeStreamer}
-          debugAvailable={debug}
-          connection={room.connection}
-          ping={cloudflarePing}
-          roomDebug={credentials ? room.roomDebug : null}
-          ownSeat={room.you?.seat ?? null}
-          onDebugActiveChange={room.setDebugActive}
-          bank={null}
-          rules={
-            room.lobby
-              ? {
-                  config,
-                  disabled: !leader || roomOffline,
-                  onChange: setConfig,
-                  save: leader
-                    ? {
-                        dirty: settingsDirty,
-                        onSave: () => room.settings(config),
-                      }
-                    : undefined,
-                }
-              : null
-          }
-        />
+        <Suspense fallback={null}>
+          <PauseMenu
+            game={null}
+            initialSettingsTab={homeSettingsTab}
+            mySeats={[]}
+            blocked={false}
+            solo={false}
+            onRequestPause={() => {}}
+            onVote={() => {}}
+            onResume={() => {}}
+            error={null}
+            onClose={() => setHomeSettingsTab(null)}
+            onLeave={() => {}}
+            onViewReset={resetBoardView}
+            zoomAvailable={previewZoomAvailable}
+            streamer={streamer}
+            onStreamerChange={changeStreamer}
+            debugAvailable={debug}
+            connection={room.connection}
+            ping={cloudflarePing}
+            roomDebug={credentials ? room.roomDebug : null}
+            ownSeat={room.you?.seat ?? null}
+            onDebugActiveChange={room.setDebugActive}
+            bank={null}
+            rules={
+              room.lobby
+                ? {
+                    config,
+                    disabled: !leader || roomOffline,
+                    onChange: setConfig,
+                    save: leader
+                      ? {
+                          dirty: settingsDirty,
+                          onSave: () => room.settings(config),
+                        }
+                      : undefined,
+                  }
+                : null
+            }
+          />
+        </Suspense>
       )}
       {!isGame && (
         <footer className="lobby-footer">

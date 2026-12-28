@@ -24,7 +24,10 @@ import type { RoomDiagnostics } from "./room-diagnostics.js";
 // added the public PurchaseUnaffordable notice; version 9 added per-bot lobby
 // choices and frozen player difficulty. Stale clients reload.
 // Version 15 adds savings circle bids to the optional Playground rules.
-export const PROTOCOL_VERSION = 15;
+// Version 16 adds bank cash loans, early repayment and unsecured tier-S loans.
+// Version 17 expands Career cards to 20 professions with active 3-round skills.
+// Version 18 adds 8 San Choi rules and the 50-card San Choi event/policy deck.
+export const PROTOCOL_VERSION = 18;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -133,6 +136,8 @@ export const ActionSchema = z.discriminatedUnion("type", [
     })
     .strict(),
   z.object({ type: z.literal("Refinance") }).strict(),
+  z.object({ type: z.literal("TakeBankLoan"), tile: tile.nullable() }).strict(),
+  z.object({ type: z.literal("RepayLoan") }).strict(),
   z.object({ type: z.literal("BuyBond") }).strict(),
   z
     .object({
@@ -171,6 +176,25 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("ChooseCareer"), career: z.enum(CAREERS) })
     .strict(),
+  z
+    .object({
+      type: z.literal("UseCareerSkill"),
+      tile: tile.optional(),
+      target: SeatSchema.optional(),
+      delta: z
+        .union([z.literal(-2), z.literal(-1), z.literal(1), z.literal(2)])
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("PlaygroundEstate"),
+      kind: z.enum(["homestay", "heritage", "compound", "zone"]),
+      tile,
+    })
+    .strict(),
+  z.object({ type: z.literal("TakeHotLoan") }).strict(),
+  z.object({ type: z.literal("DrawPlaygroundCard") }).strict(),
   z
     .object({
       type: z.literal("UseRentCard"),

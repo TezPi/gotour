@@ -1,10 +1,24 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LOAN_RULES } from "../../shared/board/index.js";
+import {
+  CAREERS,
+  type Career,
+  PLAYGROUND_CARDS,
+  type PlaygroundCardId,
+} from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
+import { CareerCard } from "./CareerCard.js";
+import { CAREER_INFO } from "./careers-data.js";
 import Icon from "./Icon.js";
-import type { RuleKey } from "./playground-art.js";
+import { PlaygroundCard } from "./PlaygroundCard.js";
+import {
+  careerImage,
+  playgroundCardImage,
+  type RuleKey,
+} from "./playground-art.js";
+import { PLAYGROUND_CARD_INFO } from "./playground-cards-data.js";
 import RuleCard from "./RuleCard.js";
 import RulePrint from "./RulePrint.js";
 import "./Playground.css";
@@ -15,6 +29,22 @@ type Rule = {
   readonly title: Text;
   /** English stands in for French until the French copy is written. */
   readonly text: readonly [en: string, vi: string];
+  /** Optional Profession synergy note displayed on emerald San Choi cards. */
+  readonly synergy?: readonly [en: string, vi: string];
+  /** Optional emerald card icon for new structural San Choi rules. */
+  readonly cardIcon?:
+    | "coin"
+    | "house"
+    | "bank"
+    | "gavel"
+    | "bolt"
+    | "globe"
+    | "shield"
+    | "chart"
+    | "train"
+    | "megaphone";
+  /** Override the fallback RuleCard illustration scene when the rule borrows another theme's art. */
+  readonly scene?: number;
 };
 type Group = { readonly title: Text; readonly rules: readonly Rule[] };
 
@@ -374,10 +404,14 @@ const GROUPS: readonly Group[] = [
       },
       {
         key: "careers",
-        title: ["Métiers", "Career cards", "Thẻ đặc quyền nghề nghiệp"],
+        title: [
+          "Métiers (20)",
+          "Career cards (20)",
+          "Thẻ nghề nghiệp (20 nghề)",
+        ],
         text: [
-          "Pick a career at the start: Contractor, Banker, Broker or Lawyer, each with its own perk.",
-          "Đầu trận chọn 1 nghề: Nhà thầu, Chủ ngân hàng, Môi giới hoặc Luật sư, mỗi nghề có đặc quyền riêng.",
+          "Pick 1 of 20 distinct professions before your first roll - each with a Passive perk, a 3-round Active Skill and a Weakness.",
+          "Đầu trận chọn 1 trong 20 nghề nghiệp riêng biệt (Chủ Hụi, Môi Giới, Nhà Thầu, Giám Đốc Ngân Hàng, Luật Sư, Thanh Tra, KOL, Cá Mập CK, Logistics, Kiến Trúc Sư, Thẩm Định, F&B, Bảo Hiểm, Cầm Đồ, Founder AI, Thám Tử, Đấu Giá, Kế Toán, Tài Trợ CĐ, Năng Lượng Xanh) - mỗi nghề có Nội tại, Kỹ năng hồi 3 vòng và Điểm yếu riêng.",
         ],
       },
       {
@@ -386,6 +420,136 @@ const GROUPS: readonly Group[] = [
         text: [
           "Pay 20,000 at Start. Once everyone pays, bid for the pot. Winners pay 25,000 per lap. The last member gets the pot and saved interest. Missed payments trigger property sales.",
           "Qua Bắt Đầu góp 20.000đ. Khi đủ người góp, đấu lãi để hốt hụi. Đã hốt thì đóng 25.000đ mỗi vòng. Người hốt chót nhận cả quỹ và lãi. Thiếu tiền sẽ bị siết đất.",
+        ],
+      },
+      {
+        key: "bankLoans",
+        scene: 0,
+        title: ["Prêt bancaire", "Bank cash loan", "Vay tiền ngân hàng"],
+        text: [
+          `Borrow cash before rolling or when settling a debt using your credit tier: tiers B/A/C pledge one property (up to ${B.B.loanToValuePercent}% of its value and tier limit), tier S borrows up to ${money(B.S.limit)} unsecured. Repay early before rolling (at least one lap of interest) or after ${LOAN_RULES.termLaps} laps; refinance or face foreclosure/collection on default.`,
+          `Chủ động vay tiền mặt ngân hàng trước khi đổ xúc xắc hoặc khi thiếu tiền tránh bán đất, theo hạng tín dụng: hạng B/A/C thế chấp 1 ô đất (tối đa ${B.B.loanToValuePercent}% giá trị và hạn mức hạng), hạng S vay tín chấp tới ${money(B.S.limit)} không cần thế chấp. Có thể trả nợ sớm trước khi đổ (tối thiểu 1 vòng lãi) hoặc tất toán sau ${LOAN_RULES.termLaps} vòng; đến hạn có thể đảo nợ hoặc bị tịch thu/truy thu.`,
+        ],
+      },
+    ],
+  },
+  {
+    title: [
+      "Extensions Terrain de jeu Pro",
+      "Playground Pro Expansion",
+      "Mở rộng Sân Chơi Chuyên Sâu (57 thẻ)",
+    ],
+    rules: [
+      {
+        key: "cornerGoldLand",
+        cardIcon: "house",
+        title: [
+          "Terrain d'angle doré",
+          "Corner Gold Land",
+          "Đất Vàng 2 Mặt Tiền",
+        ],
+        text: [
+          "Cities immediately next to any board corner earn +25% rent (+35% Architect) and cost +20% to build (Contractor exempt).",
+          "Các ô đất nằm sát 4 góc bàn cờ tăng 25% tiền thuê (Kiến Trúc Sư +35%) nhưng chi phí xây tăng 20% (Nhà Thầu miễn phí tăng).",
+        ],
+        synergy: [
+          "Architect (+35% rent), Contractor (no +20% build), F&B (+15k drinks).",
+          "Kiến Trúc Sư (+35% thuê), Nhà Thầu (miễn tăng phí xây), F&B (+15k đồ uống).",
+        ],
+      },
+      {
+        key: "homestay",
+        cardIcon: "coin",
+        title: ["Homestay / Airbnb", "Homestay / Airbnb", "Homestay / Airbnb"],
+        text: [
+          "Pay 40,000 (25,000 Architect) on any built city: earn 20,000 from the bank whenever anyone rolls 7 or 11 (9 too for AI Founder).",
+          "Đầu tư 40.000đ (Kiến Trúc Sư 25.000đ) trên ô đã xây: mỗi khi bất kỳ ai đổ tổng 7 hoặc 11 (Founder AI thêm số 9), nhận ngay 20.000đ.",
+        ],
+        synergy: [
+          "KOL (30k payout), F&B (+10k), Architect (25k setup), AI Founder (also hits 9).",
+          "KOL (nhận 30k), F&B (+10k), Kiến Trúc Sư (phí 25k), Founder AI (ăn cả số 9).",
+        ],
+      },
+      {
+        key: "heritageZone",
+        cardIcon: "shield",
+        title: ["Quartier historique", "Heritage Zone", "Bảo Tồn Phố Cổ"],
+        text: [
+          "Pay 50,000 (50% off Architect) on a city with 1-3 houses: +40% rent, immune to buyout/earthquake/eminent domain, capped below Hotel.",
+          "Chi 50.000đ (Kiến Trúc Sư giảm 50%) công nhận Phố Cổ: tăng 40% thuê, miễn mua lại/động đất/giải tỏa, nhưng không được xây Khách sạn.",
+        ],
+        synergy: [
+          "Appraiser (+70% rent), Inspector (+50% rent), Architect (-50% cost).",
+          "Thẩm Định (+70% thuê), Thanh Tra (+50% thuê), Kiến Trúc Sư (giảm 50% phí).",
+        ],
+      },
+      {
+        key: "compoundEstate",
+        cardIcon: "globe",
+        title: ["Résidence Compound", "Compound Estate", "Khu Đô Thị Compound"],
+        text: [
+          "On a complete colour set with 2+ houses each (1+ Architect/Contractor), pay 80,000 to enclose it: +20% rent (+30% AI/Green) and buyout/swap immunity.",
+          "Khi đủ bộ màu có từ 2 nhà/ô (Kiến Trúc Sư/Nhà Thầu từ 1 nhà), chi 80.000đ nâng cấp Compound: +20% thuê (AI/Xanh +30%), miễn mua lại/tráo đất.",
+        ],
+        synergy: [
+          "AI Founder / Green Energy (60k cost & +30% rent), Architect / Contractor (1+ house).",
+          "Founder AI / Năng Lượng Xanh (phí 60k, +30% thuê), Kiến Trúc Sư / Nhà Thầu (từ 1 nhà).",
+        ],
+      },
+      {
+        key: "foundationCollapse",
+        cardIcon: "bolt",
+        title: [
+          "Affaissement de chantier",
+          "Foundation Collapse",
+          "Sự Cố Sập Móng",
+        ],
+        text: [
+          "Raising 2+ levels in a single build rolls a safety die: on 1, pay 40,000 or lose 1 level (Contractor rerolls 1 once; Insurer/insured immune).",
+          "Xây vượt từ 2 cấp trong 1 lượt phải tung xúc xắc kiểm định: ra 1 phải nộp 40.000đ gia cố hoặc sập 1 cấp nhà (Nhà Thầu tung lại 1 lần; Bảo Hiểm miễn).",
+        ],
+        synergy: [
+          "Insurer / Insured (immune), Contractor (rerolls 1 once).",
+          "Bảo Hiểm / Đã mua bảo hiểm (miễn sự cố), Nhà Thầu (đổ lại số 1 một lần).",
+        ],
+      },
+      {
+        key: "residentialZoning",
+        cardIcon: "gavel",
+        title: ["Changement de zonage", "Residential Zoning", "Lên Thổ Cư"],
+        text: [
+          "Unowned cities cost 30% less as raw land, but wait 2 rounds and pay 30,000 (15,000 Appraiser, free/instant Inspector) to zone before building.",
+          "Mua ô đất trống rẻ hơn 30% (đất nông nghiệp), nhưng phải chờ 2 vòng và nộp 30.000đ lên thổ cư mới được xây nhà.",
+        ],
+        synergy: [
+          "Inspector (instant & free zoning), Appraiser (15k zoning fee).",
+          "Thanh Tra (lên thổ cư miễn phí & tức thì), Thẩm Định (phí chỉ 15k).",
+        ],
+      },
+      {
+        key: "hotLoan",
+        cardIcon: "bank",
+        title: ["Prêt express", "Hot Cash Loan", "Vay Vốn Nóng"],
+        text: [
+          "Borrow 100,000 instantly (130,000 Banker) before rolling; repay +20%/lap (10% Pawnbroker) after 2 laps (3 laps Accountant) or drop credit tier.",
+          "Vay nóng 100.000đ ngay lập tức (Ngân Hàng 130.000đ), trả lãi 20%/vòng (Cầm Đồ 10%) sau 2 vòng (Kế Toán 3 vòng); trễ hạn hạ bậc tín dụng.",
+        ],
+        synergy: [
+          "Banker (130k limit), Pawnbroker (10%/lap), Accountant (3-lap term).",
+          "Ngân Hàng (vay 130k), Cầm Đồ (lãi 10%/vòng), Kế Toán Trưởng (kỳ hạn 3 vòng).",
+        ],
+      },
+      {
+        key: "playgroundEvents",
+        cardIcon: "megaphone",
+        title: [
+          "Paquet 50 cartes Terrain",
+          "50-Card Playground Deck",
+          "Bộ 50 Thẻ Sự Kiện Sân Chơi",
+        ],
+        text: [
+          "Once per round before rolling, draw 1 of 50 emerald Playground policy & event cards (market swings, urban planning, legal battles, macro shocks) with full 20-Profession synergies.",
+          "Mỗi vòng trước khi đổ xúc xắc có thể rút 1 trong 50 thẻ Sân Chơi (Thị trường, Tài chính, Quy hoạch, Pháp lý, Vĩ mô) tương tác trực tiếp với cả 20 Nghề Nghiệp.",
         ],
       },
     ],
@@ -399,17 +563,26 @@ const SECTIONS: readonly Text[] = [
   ["Stratégie", "Tactics", "Chiến thuật"],
   ["Société", "Society", "Xã hội"],
   ["Finances", "Finance", "Tài chính"],
+  ["Pro (57)", "Pro (57)", "Mở rộng (57)"],
 ];
 
-type HuiSetting = { enabled: boolean; onChange: (enabled: boolean) => void };
+type RuleToggle = { enabled: boolean; onChange: (enabled: boolean) => void };
+type QuickToggles = {
+  hui?: RuleToggle;
+  bankLoans?: RuleToggle;
+  careers?: RuleToggle;
+  playgroundEvents?: RuleToggle;
+};
 
 export default function Playground({
   compact = false,
   hui,
+  bankLoans,
+  careers,
+  playgroundEvents,
 }: {
   compact?: boolean;
-  hui?: HuiSetting;
-}) {
+} & QuickToggles) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const label = t("Terrain de jeu", "Playground", "Sân Chơi");
@@ -427,7 +600,15 @@ export default function Playground({
         <Icon name="book" size={18} />
         <span>{label}</span>
       </button>
-      {open && <RuleBook hui={hui} onClose={() => setOpen(false)} />}
+      {open && (
+        <RuleBook
+          hui={hui}
+          bankLoans={bankLoans}
+          careers={careers}
+          playgroundEvents={playgroundEvents}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -435,15 +616,21 @@ export default function Playground({
 export function RuleBook({
   start = "constructionLoans",
   hui,
+  bankLoans,
+  careers,
+  playgroundEvents,
   onClose,
 }: {
   start?: RuleKey;
-  hui?: HuiSetting;
   onClose: () => void;
-}) {
+} & QuickToggles) {
   const { t } = useLocale();
   const id = useId();
   const [selected, setSelected] = useState(start);
+  const [previewCareer, setPreviewCareer] = useState<Career>(CAREERS[0]);
+  const [previewPgCard, setPreviewPgCard] = useState<PlaygroundCardId>(
+    PLAYGROUND_CARDS[0],
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [direction, setDirection] = useState(1);
@@ -526,17 +713,130 @@ export function RuleBook({
       <div className="playground-body">
         <div className="playground-stage">
           <div className="playground-sheet">
-            <RulePrint rule={rule.key} title={title} direction={direction}>
-              <RuleCard
-                key={rule.key}
-                scene={section}
-                number={String(index + 1)}
-                title={title}
-                text={description}
-                banner={t("TERRAIN", "PLAYGROUND", "SÂN CHƠI")}
-              />
-            </RulePrint>
+            {rule.key === "careers" ? (
+              <RulePrint
+                rule="careers"
+                src={careerImage(previewCareer)}
+                title={t(...CAREER_INFO[previewCareer].name)}
+                direction={direction}
+              >
+                <CareerCard career={previewCareer} />
+              </RulePrint>
+            ) : rule.key === "playgroundEvents" ? (
+              <RulePrint
+                rule="playgroundEvents"
+                src={playgroundCardImage(previewPgCard)}
+                title={t(...PLAYGROUND_CARD_INFO[previewPgCard].title)}
+                direction={direction}
+              >
+                <PlaygroundCard card={previewPgCard} />
+              </RulePrint>
+            ) : rule.cardIcon ? (
+              <RulePrint rule={rule.key} title={title} direction={direction}>
+                <PlaygroundCard
+                  custom={{
+                    number: index + 1,
+                    icon: rule.cardIcon,
+                    title,
+                    body: description,
+                    synergy: rule.synergy
+                      ? t(rule.synergy[0], rule.synergy[0], rule.synergy[1])
+                      : undefined,
+                  }}
+                />
+              </RulePrint>
+            ) : (
+              <RulePrint rule={rule.key} title={title} direction={direction}>
+                <RuleCard
+                  key={rule.key}
+                  scene={rule.scene ?? section}
+                  number={String(index + 1)}
+                  title={title}
+                  text={description}
+                  banner={t("TERRAIN", "PLAYGROUND", "SÂN CHƠI")}
+                />
+              </RulePrint>
+            )}
           </div>
+          {rule.key === "playgroundEvents" && (
+            <div className="playground-pager">
+              <button
+                type="button"
+                aria-label={t(
+                  "Carte précédente",
+                  "Previous event card",
+                  "Thẻ sự kiện trước",
+                )}
+                onClick={() => {
+                  setDirection(-1);
+                  const i = PLAYGROUND_CARDS.indexOf(previewPgCard);
+                  setPreviewPgCard(
+                    PLAYGROUND_CARDS[
+                      (i - 1 + PLAYGROUND_CARDS.length) %
+                        PLAYGROUND_CARDS.length
+                    ],
+                  );
+                }}
+              >
+                <Icon name="arrow" size={20} />
+              </button>
+              <span>
+                {`${String(PLAYGROUND_CARDS.indexOf(previewPgCard) + 1).padStart(2, "0")} / ${PLAYGROUND_CARDS.length}`}
+              </span>
+              <button
+                type="button"
+                aria-label={t(
+                  "Carte suivante",
+                  "Next event card",
+                  "Thẻ sự kiện sau",
+                )}
+                onClick={() => {
+                  setDirection(1);
+                  const i = PLAYGROUND_CARDS.indexOf(previewPgCard);
+                  setPreviewPgCard(
+                    PLAYGROUND_CARDS[(i + 1) % PLAYGROUND_CARDS.length],
+                  );
+                }}
+              >
+                <Icon name="arrow" size={20} />
+              </button>
+            </div>
+          )}
+          {rule.key === "careers" && (
+            <div className="playground-pager">
+              <button
+                type="button"
+                aria-label={t(
+                  "Métier précédent",
+                  "Previous career",
+                  "Nghề trước",
+                )}
+                onClick={() => {
+                  setDirection(-1);
+                  const i = CAREERS.indexOf(previewCareer);
+                  setPreviewCareer(
+                    CAREERS[(i - 1 + CAREERS.length) % CAREERS.length],
+                  );
+                }}
+              >
+                <Icon name="arrow" size={20} />
+              </button>
+              <span>
+                {`${String(CAREERS.indexOf(previewCareer) + 1).padStart(2, "0")} / ${CAREERS.length}`}
+              </span>
+              <button
+                type="button"
+                aria-label={t("Métier suivant", "Next career", "Nghề sau")}
+                onClick={() => {
+                  setDirection(1);
+                  const i = CAREERS.indexOf(previewCareer);
+                  setPreviewCareer(CAREERS[(i + 1) % CAREERS.length]);
+                }}
+              >
+                <Icon name="arrow" size={20} />
+              </button>
+            </div>
+          )}
           <div className="playground-pager">
             <button
               type="button"
@@ -594,12 +894,22 @@ export function RuleBook({
             aria-atomic="true"
           >
             <h4>
-              {t("Règle du jeu", "In-game rule", "Luật trong game")}
+              {rule.key === "careers"
+                ? `${String(CAREER_INFO[previewCareer].number).padStart(2, "0")}. ${t(...CAREER_INFO[previewCareer].name)}`
+                : rule.key === "playgroundEvents"
+                  ? `${String(PLAYGROUND_CARD_INFO[previewPgCard].number).padStart(2, "0")}. ${t(...PLAYGROUND_CARD_INFO[previewPgCard].title)}`
+                  : t("Règle du jeu", "In-game rule", "Luật trong game")}
               <span data-live="true">
                 {t("Jouable", "Playable", "Đã chơi được")}
               </span>
             </h4>
-            <p>{description}</p>
+            <p>
+              {rule.key === "careers"
+                ? `${t(...CAREER_INFO[previewCareer].passive)} | ${t(...CAREER_INFO[previewCareer].skillName)}: ${t(...CAREER_INFO[previewCareer].skill)}`
+                : rule.key === "playgroundEvents"
+                  ? `${t(...PLAYGROUND_CARD_INFO[previewPgCard].body)} (${t("Métiers :", "Careers:", "Nghề:")} ${t(...PLAYGROUND_CARD_INFO[previewPgCard].synergy)})`
+                  : description}
+            </p>
             {rule.key === "choiHui" && hui ? (
               <label className="hui-setting">
                 <input
@@ -613,6 +923,51 @@ export function RuleBook({
                   "Activer la tontine pour la prochaine partie",
                   "Enable savings circle for the next game",
                   "Bật Chơi hụi cho ván mới",
+                )}
+              </label>
+            ) : rule.key === "bankLoans" && bankLoans ? (
+              <label className="hui-setting">
+                <input
+                  type="checkbox"
+                  checked={bankLoans.enabled}
+                  onChange={(event) =>
+                    bankLoans.onChange(event.currentTarget.checked)
+                  }
+                />
+                {t(
+                  "Activer le prêt bancaire pour la prochaine partie",
+                  "Enable bank cash loans for the next game",
+                  "Bật Vay tiền ngân hàng cho ván mới",
+                )}
+              </label>
+            ) : rule.key === "careers" && careers ? (
+              <label className="hui-setting">
+                <input
+                  type="checkbox"
+                  checked={careers.enabled}
+                  onChange={(event) =>
+                    careers.onChange(event.currentTarget.checked)
+                  }
+                />
+                {t(
+                  "Activer les 20 métiers pour la prochaine partie",
+                  "Enable 20 Career cards for the next game",
+                  "Bật 20 Thẻ nghề nghiệp cho ván mới",
+                )}
+              </label>
+            ) : rule.key === "playgroundEvents" && playgroundEvents ? (
+              <label className="hui-setting">
+                <input
+                  type="checkbox"
+                  checked={playgroundEvents.enabled}
+                  onChange={(event) =>
+                    playgroundEvents.onChange(event.currentTarget.checked)
+                  }
+                />
+                {t(
+                  "Activer les 50 cartes Terrain de jeu pour la prochaine partie",
+                  "Enable 50 Playground Event cards for the next game",
+                  "Bật Bộ 50 Thẻ Sân Chơi cho ván mới",
                 )}
               </label>
             ) : (

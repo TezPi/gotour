@@ -1,0 +1,417 @@
+/* Ornate purple-and-gold vintage Profession ("NGHE NGHIEP") card & gallery */
+
+.career-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 310px);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+}
+
+.career-gallery-list-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.career-category-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.career-category-bar button {
+  appearance: none;
+  border: 1px solid rgba(88, 36, 122, 0.22);
+  background: #fdf9f0;
+  color: #421d61;
+  font: 600 11.5px / 1.2 inherit;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.career-category-bar button[aria-selected="true"] {
+  background: #4b1d6b;
+  color: #f9e8b8;
+  border-color: #c89b3c;
+}
+
+.career-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+}
+
+.career-tile {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(75, 29, 107, 0.16);
+  background: linear-gradient(180deg, #fffdf8 0%, #f6eedb 100%);
+  color: #2c173d;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.career-tile:hover:not(:disabled) {
+  border-color: #c89b3c;
+  transform: translateY(-1px);
+}
+
+.career-tile[aria-selected="true"] {
+  border-color: #4b1d6b;
+  background: linear-gradient(180deg, #f8f0ff 0%, #efe1fa 100%);
+  box-shadow: 0 0 0 2px rgba(200, 155, 60, 0.45);
+}
+
+.career-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1.5px solid
+    color-mix(in srgb, var(--career-accent, #4b1d6b) 45%, #d4af37);
+}
+
+.career-tile-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 34%;
+  transform: scale(1.65);
+}
+
+.career-card-print-wrap {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+}
+
+.career-card-print-wrap .rule-print {
+  width: 100%;
+  height: clamp(350px, 49vh, 450px);
+  color: #3a1557;
+}
+
+.career-card-print-wrap[data-compact="true"] {
+  max-width: 280px;
+}
+
+.career-card-print-wrap[data-compact="true"] .rule-print {
+  height: clamp(310px, 44vh, 390px);
+}
+
+.career-card-floating-status {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  background: #4b1d6b;
+  color: #f9e8b8;
+  border: 1.5px solid #d4af37;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(32, 10, 48, 0.35);
+}
+
+.career-tile-icon .career-emblem {
+  width: 18px;
+  height: 18px;
+}
+
+.career-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.career-tile-body strong {
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: #3a1557;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.career-tile-body small {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: #6b5678;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.career-tile-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: #9e7724;
+  align-self: start;
+}
+
+/* Ornate Vintage Card */
+.career-card-ornate {
+  background: linear-gradient(180deg, #faf3e0 0%, #f1e4c4 100%);
+  border: 3px solid #4b1d6b;
+  border-radius: 14px;
+  padding: 5px;
+  box-shadow:
+    0 12px 28px rgba(42, 16, 62, 0.28),
+    inset 0 0 0 1px rgba(212, 175, 55, 0.7);
+  color: #2b153c;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+
+.career-card-frame {
+  border: 1.5px solid #c89b3c;
+  border-radius: 9px;
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.career-card-banner {
+  background: linear-gradient(180deg, #5c2585 0%, #3d155c 100%);
+  border: 1.5px solid #d4af37;
+  border-radius: 8px;
+  padding: 4px 14px;
+  color: #f8e7b4;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 2px 6px rgba(45, 16, 68, 0.3);
+}
+
+.career-card-status {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  background: #f5d26a;
+  color: #3a1557;
+  padding: 2px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.career-card-medallion {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #e7c76a 0%, #b58425 100%);
+  padding: 3px;
+  box-shadow: 0 4px 12px rgba(58, 21, 87, 0.2);
+}
+
+.career-card-medallion-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f5ebd1 100%);
+  display: grid;
+  place-items: center;
+}
+
+.career-card-medallion-inner .career-emblem {
+  width: 34px;
+  height: 34px;
+}
+
+.career-card-code {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #4b1d6b;
+  color: #f8e7b4;
+  border: 1px solid #d4af37;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.career-card-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #3d155c;
+  text-align: center;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.career-card-rules {
+  margin: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.38;
+}
+
+.career-card-rules > div {
+  background: rgba(255, 255, 255, 0.62);
+  border-left: 3px solid #6b2fa0;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.career-card-rules > div.career-card-weakness {
+  border-left-color: #b91c1c;
+  background: rgba(254, 242, 242, 0.72);
+}
+
+.career-card-rules dt {
+  font-weight: 800;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b1d6b;
+  margin-bottom: 2px;
+}
+
+.career-card-rules .career-card-weakness dt {
+  color: #991b1b;
+}
+
+.career-card-rules dd {
+  margin: 0;
+  color: #2b183a;
+}
+
+.career-card-footer {
+  margin-top: 2px;
+  background: #4b1d6b;
+  border: 1px solid #d4af37;
+  color: #f8e7b4;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.career-card-ornate[data-compact="true"] .career-card-medallion {
+  width: 52px;
+  height: 52px;
+}
+
+.career-card-ornate[data-compact="true"]
+  .career-card-medallion-inner
+  .career-emblem {
+  width: 26px;
+  height: 26px;
+}
+
+.career-card-ornate[data-compact="true"] .career-card-rules {
+  font-size: 11.5px;
+}
+
+/* Active career skill button beside Roll & skill dialog */
+.decision-actions .button.career-skill-trigger {
+  background: linear-gradient(180deg, #5d2687 0%, #411761 100%);
+  color: #fbecc1;
+  border: 1.5px solid #d4af37;
+  gap: 6px;
+}
+
+.decision-actions .button.career-skill-trigger[data-ready="false"] {
+  opacity: 0.78;
+  background: linear-gradient(180deg, #5b4b6b 0%, #423552 100%);
+}
+
+.career-skill-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #f5d26a;
+  color: #3a1557;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.career-skill-dialog {
+  width: min(720px, 94vw);
+}
+
+.career-skill-body {
+  display: grid;
+  grid-template-columns: minmax(240px, 290px) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px 16px;
+  align-items: start;
+}
+
+.career-skill-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.career-skill-targets h4 {
+  margin: 0;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b1d6b;
+}
+
+.career-skill-empty {
+  margin: 0;
+  font-size: 13px;
+  color: #5c4b69;
+  background: #f7f1e3;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+@media (max-width: 780px) {
+  .career-gallery,
+  .career-skill-body {
+    grid-template-columns: 1fr;
+  }
+  .career-grid {
+    grid-template-columns: 1fr;
+    max-height: 240px;
+  }
+}

@@ -1,9 +1,16 @@
 # Visual direction & animation
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
-filling the play viewport, pieces with weight and bounce, money that *flies*. A
-sky-blue surround, a small living town in the center and an ivory track support
-the original geometry.
+filling the play viewport, pieces with weight and bounce, money that *flies*. Four
+coordinated environment layers frame all 10 country maps: a multi-tier sliced
+**Isometric Floating Island Diorama** with raised corner hills, lowered cliff
+balconies, geological cliff strata and orbiting satellite islets; a **Board
+Environment** with recessed inner courtyard retaining walls, flagstone player
+reserve pads and corner stepping-stone paths; **Scenic Border** vignettes tailored
+to each map (gateway archways, summit pavilions/windmills/towers, multi-tier
+waterfalls, biome trees, fences and glowing lanterns); and a 3D **Backdrop /
+Skybox** with a cloud-sea mist deck, drifting parallax clouds, distant floating
+archipelago silhouettes, sun/moon glow, soaring birds and night stars.
 Four compact player HUDs sit at the corners; only the current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the

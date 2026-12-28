@@ -472,7 +472,9 @@ game:
 - Protocol 15 makes older clients reload before handling savings circle bids.
   State version 5 protects a pending bid from rollback. The migration preserves
   existing matches unchanged because only rooms opting in before play can
-  create a savings circle. Internal rule markers are server-owned and cannot
+  create a savings circle. Protocol 16 and state version 6 do the same for
+  `bankLoans`, whose tier-S loans store `tile: null`. Internal rule markers are
+  server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
   before engine access; no Durable Object class migration is introduced.
 - Fresh live Chance selection preserves the saved remaining deck, discard and held

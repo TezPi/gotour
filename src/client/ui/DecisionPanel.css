@@ -523,7 +523,13 @@
 }
 .sale-confirmation {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.game-shell .sale-confirmation .sale-loan {
+  background: #10493c;
+  color: #fff3cc;
+  box-shadow: 0 4px 0 #0a3128;
 }
 .game-shell .sale-confirmation .button {
   min-height: 40px;

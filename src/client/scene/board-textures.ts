@@ -1258,6 +1258,30 @@ export function lawnTexture(
       // Subtle imperial octagonal court border
       ring(0.76, 0.018, mix(theme.plazaFill, "#c93b2b", 0.38));
       disc(0, 0, 0.13, mix(theme.plazaRing, "#d9a236", 0.5));
+    } else if (countryMap === "fr") {
+      // Subtle radial star (Place de l'Étoile) medallion
+      context.strokeStyle = mix(theme.plazaFill, "#6e5aa8", 0.45);
+      context.lineWidth = 0.014;
+      for (let ray = 0; ray < 8; ray++) {
+        const angle = (ray * Math.PI) / 4;
+        context.beginPath();
+        context.moveTo(Math.cos(angle) * 0.14, Math.sin(angle) * 0.14);
+        context.lineTo(Math.cos(angle) * 0.36, Math.sin(angle) * 0.36);
+        context.stroke();
+      }
+      disc(0, 0, 0.12, mix(theme.plazaRing, "#8a6ec9", 0.4));
+    } else if (countryMap === "it") {
+      // Subtle terracotta Roman sunburst mosaic ring
+      ring(0.42, 0.018, mix(theme.plazaFill, "#c96240", 0.42));
+      disc(0, 0, 0.13, mix(theme.plazaRing, "#c96240", 0.45));
+    } else if (countryMap === "gb") {
+      // Subtle slate compass cross medallion
+      ring(0.38, 0.016, mix(theme.plazaFill, "#2c4c82", 0.4));
+      disc(0, 0, 0.12, mix(theme.plazaRing, "#2c4c82", 0.45));
+    } else if (countryMap === "eg") {
+      // Subtle golden Egyptian solar disc & scarab ring
+      ring(0.46, 0.02, mix(theme.plazaFill, "#24a8b8", 0.48));
+      disc(0, 0, 0.14, mix(theme.plazaRing, "#d99d2b", 0.6));
     } else {
       disc(0, 0, 0.12, theme.plazaRing);
     }
@@ -1363,7 +1387,15 @@ export function lawnTexture(
               ? "#dce6ee"
               : countryMap === "cn"
                 ? "#f0e1c4"
-                : "#eedfbd";
+                : countryMap === "fr"
+                  ? "#ebe2f2"
+                  : countryMap === "it"
+                    ? "#f2e2cb"
+                    : countryMap === "gb"
+                      ? "#dde3e8"
+                      : countryMap === "eg"
+                        ? "#edd39a"
+                        : "#eedfbd";
     disc(...FERRIS_WHEEL.position, 0.31, towerPadFill);
     context.strokeStyle = mix(theme.boardRimLight, "#d4b06a", 0.5);
     context.lineWidth = 0.018;
@@ -1457,6 +1489,22 @@ export function lawnTexture(
       context.beginPath();
       context.arc(...HELIPAD.position, HELIPAD.radius - 0.03, 0, Math.PI * 2);
       context.stroke();
+    } else if (countryMap === "fr") {
+      // Provence lavender garden terrace
+      disc(...HELIPAD.position, HELIPAD.radius + 0.01, "#b498d9");
+      disc(...HELIPAD.position, HELIPAD.radius - 0.055, "#ece3d2");
+    } else if (countryMap === "it") {
+      // Terracotta Tuscan hillside terrace
+      disc(...HELIPAD.position, HELIPAD.radius + 0.01, "#d99d73");
+      disc(...HELIPAD.position, HELIPAD.radius - 0.055, "#f0e2ca");
+    } else if (countryMap === "gb") {
+      // Scottish highland heather & stone circle turf
+      disc(...HELIPAD.position, HELIPAD.radius + 0.01, "#7da868");
+      disc(...HELIPAD.position, HELIPAD.radius - 0.055, "#9bb884");
+    } else if (countryMap === "eg") {
+      // Sahara sandstone courtyard around step pyramid & oasis
+      disc(...HELIPAD.position, HELIPAD.radius + 0.015, "#e5c37a");
+      disc(...HELIPAD.position, HELIPAD.radius - 0.05, "#f0d394");
     } else {
       // US Hollywood hillside & NASA space launch terrace
       disc(...HELIPAD.position, HELIPAD.radius, "#c8b896");

@@ -10,7 +10,7 @@
 // match keeps the rules it started with until it ends.
 
 /** The shape this build writes. Bump it together with a new ladder step. */
-export const CURRENT_STATE_VERSION = 5;
+export const CURRENT_STATE_VERSION = 6;
 
 /**
  * Chance cards an older build persisted under a name this one no longer plays
@@ -107,6 +107,12 @@ export const STATE_MIGRATIONS: readonly StateMigration[] = [
     // A rollback must not resume a hui bid as an unknown decision. Older
     // matches have no circle and keep their exact settings and pending turn.
     to: 5,
+    migrate: (saved) => saved,
+  },
+  {
+    // A rollback must not read an unsecured tier-S bank loan (`tile: null`).
+    // Older matches do not opt into `bankLoans` and keep their saved state.
+    to: 6,
     migrate: (saved) => saved,
   },
 ];

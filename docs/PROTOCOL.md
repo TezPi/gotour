@@ -110,6 +110,11 @@ debug socket has been removed; `/api/health` remains.
   `economy.hui` (pot, reserved interest, paid and collected seats) through
   `EconomyChanged`. Cash uses `MoneyTransferred` with reasons `HuiContribution`,
   `HuiPayout`, `HuiInterest` and `HuiFinal`.
+- Protocol 16 adds `bankLoans` to `config.extraRules` and two actions:
+  `TakeBankLoan {tile: TileId | null}` (before rolling or during forced sale
+  while insolvent) and `RepayLoan` (early payoff before rolling). `BuildLoan`
+  and `loan-due` now accept `tile: null` for unsecured tier-S loans; older
+  clients reload on the version mismatch.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,

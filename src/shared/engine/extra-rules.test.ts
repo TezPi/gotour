@@ -116,10 +116,17 @@ function rollFrom(
 
 describe("expanded Sân Chơi rules", () => {
   it("leaves every rule off unless the room switches it on", () => {
-    const plain = grant(game([]), cities[0], 0, 1);
-    const all = grant(game(EXTRA_RULES), cities[0], 0, 1);
-    expect(propertyRent({ ...all, round: 1 }, cities[0])).toBe(
-      propertyRent(plain, cities[0]),
+    const midCity = cities[1];
+    const plain = grant(game([]), midCity, 0, 1);
+    const all = grant(game(EXTRA_RULES), midCity, 0, 1);
+    expect(propertyRent({ ...all, round: 1 }, midCity)).toBe(
+      propertyRent(plain, midCity),
+    );
+    // Corner-adjacent cities only get the +25% bonus when cornerGoldLand is on.
+    const plainCorner = grant(game([]), cities[0], 0, 1);
+    const goldCorner = grant(game(["cornerGoldLand"]), cities[0], 0, 1);
+    expect(propertyRent(goldCorner, cities[0])).toBeGreaterThan(
+      propertyRent(plainCorner, cities[0]),
     );
   });
 

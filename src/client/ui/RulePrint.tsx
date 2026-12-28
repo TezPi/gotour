@@ -38,11 +38,14 @@ const DEAL = {
 
 export default function RulePrint({
   rule,
+  src: srcOverride,
   title,
   direction = 1,
   children,
 }: {
   rule: RuleKey;
+  /** Optional direct image URL (for individual Career or 50-card Playground prints). */
+  src?: string;
   title: string;
   direction?: number;
   children?: ReactNode;
@@ -53,8 +56,14 @@ export default function RulePrint({
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const stack = useRef<HTMLSpanElement>(null);
-  const src = ruleImage(rule);
+  const src = srcOverride ?? ruleImage(rule);
   const zoom = t("Agrandir la carte", "Enlarge card", "Phóng to thẻ");
+  if (!src)
+    return (
+      <div className="rule-print-fallback">
+        {children ?? <p role="status">{title}</p>}
+      </div>
+    );
   const ready = loaded === src;
   if (failed === src)
     return (

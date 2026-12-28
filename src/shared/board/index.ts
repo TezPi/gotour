@@ -60,6 +60,7 @@ export {
 export { FESTIVAL_TUNING } from "./festivals.js";
 export {
   BOT_TIMING,
+  CAREER_RULES,
   CHANCE_AMOUNTS,
   CHANCE_DECK_COPIES,
   CTP_AMOUNTS,
@@ -67,6 +68,7 @@ export {
   EXTRA_RULE_AMOUNTS,
   LOAN_RULES,
   PAUSE_TIMING,
+  PLAYGROUND_EXPANSION,
 } from "./timing.js";
 export type {
   BoardRule,

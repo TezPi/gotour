@@ -403,7 +403,11 @@ const EXTRA_RULE_LABELS: Readonly<
     "29. Bankruptcy protection",
     "29. Bảo hộ phá sản",
   ],
-  careers: ["30. Métiers", "30. Career cards", "30. Thẻ nghề nghiệp"],
+  careers: [
+    "30. Métiers (20)",
+    "30. Career cards (20)",
+    "30. Thẻ nghề nghiệp (20 nghề)",
+  ],
   p2pLending: [
     "4. Prêt entre joueurs",
     "4. Peer-to-peer lending",
@@ -426,10 +430,39 @@ const EXTRA_RULE_LABELS: Readonly<
     "19. Đấu giá ngược",
   ],
   choiHui: ["31. Tontine", "31. Savings circle", "31. Chơi hụi"],
+  bankLoans: [
+    "32. Prêt bancaire",
+    "32. Bank cash loan",
+    "32. Vay tiền ngân hàng",
+  ],
   alliances: [
     "20. Cartel",
     "20. Real estate alliance",
     "20. Liên minh bất động sản",
+  ],
+  cornerGoldLand: [
+    "33. Terrain d'angle",
+    "33. Corner gold land",
+    "33. Đất vàng 2 mặt tiền",
+  ],
+  homestay: ["34. Homestay", "34. Homestay / Airbnb", "34. Homestay / Airbnb"],
+  heritageZone: ["35. Phố Cổ", "35. Heritage zone", "35. Bảo tồn Phố Cổ"],
+  compoundEstate: [
+    "36. Compound",
+    "36. Compound estate",
+    "36. Khu đô thị Compound",
+  ],
+  foundationCollapse: [
+    "37. Sập móng",
+    "37. Foundation risk",
+    "37. Sự cố sập móng",
+  ],
+  residentialZoning: ["38. Zonage", "38. Residential zoning", "38. Lên thổ cư"],
+  hotLoan: ["39. Prêt express", "39. Hot loan", "39. Vay vốn nóng"],
+  playgroundEvents: [
+    "40. 50 cartes",
+    "40. 50 Playground cards",
+    "40. Bộ 50 thẻ Sân Chơi",
   ],
 };
 

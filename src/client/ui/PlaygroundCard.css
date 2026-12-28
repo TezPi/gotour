@@ -1,0 +1,166 @@
+/* Ornate emerald-green & antique-gold vintage "SAN CHOI" card */
+
+.pg-card-ornate {
+  background: linear-gradient(180deg, #faf4e1 0%, #efe3c2 100%);
+  border: 3px solid #145c38;
+  border-radius: 14px;
+  padding: 5px;
+  box-shadow:
+    0 12px 28px rgba(13, 56, 33, 0.3),
+    inset 0 0 0 1px rgba(212, 175, 55, 0.78);
+  color: #133822;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+
+.pg-card-frame {
+  border: 1.5px solid #c89b3c;
+  border-radius: 9px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.pg-card-banner {
+  background: linear-gradient(180deg, #1a6d43 0%, #0f472b 100%);
+  border: 1.5px solid #d4af37;
+  border-radius: 8px;
+  padding: 4px 18px;
+  color: #f8ebc2;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(12, 54, 32, 0.25);
+}
+
+.pg-card-medallion {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  padding: 4px;
+  background: linear-gradient(135deg, #e7c96f 0%, #b88829 55%, #f0d788 100%);
+  box-shadow: 0 4px 12px rgba(15, 71, 43, 0.2);
+}
+
+.pg-card-medallion-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f3ebd3 100%);
+  border: 2px solid #145c38;
+  display: grid;
+  place-items: center;
+  color: var(--pg-accent, #155d38);
+}
+
+.pg-card-emblem {
+  width: 34px;
+  height: 34px;
+}
+
+.pg-card-title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: #114b2d;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pg-card-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: #213e2c;
+}
+
+.pg-card-synergy {
+  margin: 0;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(20, 92, 56, 0.08);
+  border: 1px dashed rgba(20, 92, 56, 0.32);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #16492d;
+  text-align: left;
+}
+
+.pg-card-synergy strong {
+  color: #0e4026;
+}
+
+.pg-card-footer {
+  margin-top: 2px;
+  background: linear-gradient(180deg, #1a6d43 0%, #0f472b 100%);
+  border: 1px solid #d4af37;
+  border-radius: 999px;
+  padding: 2px 14px;
+  color: #f8ebc2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.pg-card-ornate[data-compact="true"] .pg-card-medallion {
+  width: 58px;
+  height: 58px;
+}
+
+.pg-card-ornate[data-compact="true"] .pg-card-emblem {
+  width: 26px;
+  height: 26px;
+}
+
+.pg-card-print-wrap {
+  display: grid;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+
+.pg-card-print-wrap .rule-print {
+  width: 100%;
+  height: clamp(380px, 56vh, 510px);
+  color: #133e31;
+}
+
+/* Emerald "Draw Playground Card" trigger beside Roll */
+.decision-actions .button.pg-draw-trigger {
+  background: linear-gradient(180deg, #1b7346 0%, #0f4b2c 100%);
+  border: 1.5px solid #d4af37;
+  color: #fbf0cd;
+  box-shadow: 0 4px 12px rgba(15, 71, 43, 0.35);
+}
+
+.decision-actions .button.pg-draw-trigger:hover:not(:disabled) {
+  background: linear-gradient(180deg, #218551 0%, #145c38 100%);
+}
+
+/* Compact active event ribbon shown in-game when a Playground card fires */
+.pg-event-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #145c38 0%, #0e4228 100%);
+  border: 1.5px solid #d4af37;
+  color: #f8ebc2;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pg-event-pill small {
+  color: #f4da88;
+  font-weight: 700;
+}

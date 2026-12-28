@@ -133,7 +133,7 @@ export function SceneEnvironment({
       (
         scene as THREE.Scene & { environmentIntensity: number }
       ).environmentIntensity =
-        atmosphere === "night" ? 0.55 : atmosphere === "sunset" ? 0.8 : 0.72;
+        atmosphere === "night" ? 0.48 : atmosphere === "sunset" ? 0.62 : 0.48;
     }
 
     return () => {
@@ -1702,6 +1702,274 @@ function buildCountryMonument(countryMap: CountryMapId): {
       return { solid, glow };
     }
 
+    case "fr": {
+      // Pháp: Arc de Triomphe + Louvre Glass Pyramid + Lavender Planters
+      const solid = bake([
+        ...terrace(),
+        {
+          geometry: cyl(0.45, 0.48, 0.045, 24),
+          color: "#ebe3d3",
+          position: [0, 0.022, 0],
+        },
+        // Triumphal stone piers & grand vault
+        ...[-0.17, 0.17].map((x) => ({
+          geometry: box(0.14, 0.42, 0.2),
+          color: "#e6dbc5",
+          position: [x, 0.25, -0.06] as Vec3,
+        })),
+        {
+          geometry: box(0.48, 0.15, 0.22),
+          color: "#efe5d2",
+          position: [0, 0.52, -0.06],
+        },
+        {
+          geometry: box(0.52, 0.04, 0.25),
+          color: "#d4c4a8",
+          position: [0, 0.61, -0.06],
+        },
+        // Arch inner vault ceiling
+        {
+          geometry: new THREE.TorusGeometry(0.11, 0.03, 8, 16, Math.PI),
+          color: "#cfc0a3",
+          position: [0, 0.34, -0.06],
+        },
+        // Louvre Glass Pyramid standing in the front courtyard
+        {
+          geometry: new THREE.ConeGeometry(0.18, 0.22, 4).rotateY(Math.PI / 4),
+          color: "#8fd2f2",
+          position: [0, 0.15, 0.2],
+        },
+        // Provence lavender shrubs flanking the courtyard
+        ...[-0.27, 0.27].map((x) => ({
+          geometry: new THREE.SphereGeometry(0.072, 8, 6),
+          color: "#8d6bd1",
+          position: [x, 0.1, 0.16] as Vec3,
+          scale: [1.1, 0.72, 1.1] as Vec3,
+        })),
+      ]);
+      const glow = bake([
+        // Eternal flame & pyramid golden reflections
+        {
+          geometry: new THREE.SphereGeometry(0.03, 8, 6),
+          color: "#ffcf5c",
+          position: [0, 0.08, -0.06],
+        },
+        {
+          geometry: new THREE.ConeGeometry(0.06, 0.08, 4).rotateY(Math.PI / 4),
+          color: "#ffe99e",
+          position: [0, 0.22, 0.2],
+        },
+      ]);
+      return { solid, glow };
+    }
+
+    case "it": {
+      // Ý: Roman Colosseum Amphitheatre + Cypress Pines
+      const solid = bake([
+        ...terrace(),
+        {
+          geometry: cyl(0.45, 0.48, 0.045, 24),
+          color: "#e6d8be",
+          position: [0, 0.022, 0],
+        },
+        // Outer travertine amphitheatre tiers (open stepped silhouette)
+        {
+          geometry: cyl(0.32, 0.34, 0.16, 20),
+          color: "#dec8a0",
+          position: [0, 0.12, 0],
+        },
+        {
+          geometry: cyl(0.31, 0.32, 0.15, 20),
+          color: "#e8d5b0",
+          position: [0, 0.27, 0],
+        },
+        // Raised northern iconic attic wall
+        {
+          geometry: new THREE.CylinderGeometry(
+            0.305,
+            0.31,
+            0.16,
+            18,
+            1,
+            false,
+            Math.PI * 0.7,
+            Math.PI * 1.1,
+          ),
+          color: "#d4ba8f",
+          position: [0, 0.42, 0],
+        },
+        // Inner arena sand floor
+        {
+          geometry: cyl(0.24, 0.24, 0.06, 18),
+          color: "#c99b62",
+          position: [0, 0.16, 0],
+        },
+        // Dark arched colonnade accents around the perimeter
+        ...Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2;
+          return {
+            geometry: box(0.045, 0.11, 0.03),
+            color: "#634c38",
+            position: [Math.cos(a) * 0.325, 0.24, Math.sin(a) * 0.325] as Vec3,
+            rotation: [0, -a + Math.PI / 2, 0] as Vec3,
+          };
+        }),
+        // Tall slender Italian cypress trees flanking the piazza
+        ...[-0.36, 0.36].map((x) => ({
+          geometry: new THREE.ConeGeometry(0.055, 0.34, 7),
+          color: "#366e3a",
+          position: [x, 0.21, 0.18] as Vec3,
+        })),
+      ]);
+      const glow = bake([
+        {
+          geometry: new THREE.TorusGeometry(0.27, 0.015, 6, 20).rotateX(
+            Math.PI / 2,
+          ),
+          color: "#ffd070",
+          position: [0, 0.34, 0],
+        },
+      ]);
+      return { solid, glow };
+    }
+
+    case "gb": {
+      // Anh Quốc: Big Ben (Elizabeth Tower) & Gothic Palace Roof
+      const solid = bake([
+        ...terrace(),
+        {
+          geometry: cyl(0.45, 0.48, 0.045, 24),
+          color: "#d8d4c8",
+          position: [0, 0.022, 0],
+        },
+        // Westminster Palace riverside wing
+        {
+          geometry: box(0.56, 0.16, 0.22),
+          color: "#d6c29a",
+          position: [-0.04, 0.12, 0.04],
+        },
+        // Big Ben main sandstone shaft
+        {
+          geometry: box(0.2, 0.56, 0.2),
+          color: "#dec89c",
+          position: [0.1, 0.33, -0.02],
+        },
+        // Belfry gallery & steep Gothic slate spire
+        {
+          geometry: box(0.24, 0.14, 0.24),
+          color: "#e8d5ac",
+          position: [0.1, 0.66, -0.02],
+        },
+        {
+          geometry: new THREE.ConeGeometry(0.175, 0.28, 4).rotateY(Math.PI / 4),
+          color: "#354454",
+          position: [0.1, 0.87, -0.02],
+        },
+        // Classic bright red double-decker / phone-box miniature accent
+        {
+          geometry: box(0.065, 0.12, 0.065),
+          color: "#cf232b",
+          position: [-0.26, 0.1, 0.22],
+        },
+      ]);
+      const glow = bake([
+        // Illuminated 4-sided Big Ben clock dials + golden spire tip
+        ...(
+          [
+            [0.1, 0.66, 0.105, 0],
+            [0.1, 0.66, -0.145, 0],
+            [0.225, 0.66, -0.02, Math.PI / 2],
+            [-0.025, 0.66, -0.02, Math.PI / 2],
+          ] as const
+        ).map(([x, y, z, ry]) => ({
+          geometry: box(0.13, 0.11, 0.015),
+          color: "#fff2b3",
+          position: [x, y, z] as Vec3,
+          rotation: [0, ry, 0] as Vec3,
+        })),
+        {
+          geometry: new THREE.SphereGeometry(0.03, 8, 6),
+          color: "#ffd95e",
+          position: [0.1, 1.02, -0.02],
+        },
+      ]);
+      return { solid, glow };
+    }
+
+    case "eg": {
+      // Ai Cập: Great Pyramids of Giza + Golden Capstone + Sphinx + Palm
+      const solid = bake([
+        ...terrace(),
+        // Sculpted golden desert terrace
+        {
+          geometry: cyl(0.45, 0.48, 0.05, 24),
+          color: "#e6c47a",
+          position: [0, 0.025, 0],
+        },
+        // Great Pyramid of Khufu
+        {
+          geometry: new THREE.ConeGeometry(0.34, 0.48, 4).rotateY(Math.PI / 4),
+          color: "#dfb262",
+          position: [-0.08, 0.29, -0.08],
+        },
+        // Second Pyramid of Khafre
+        {
+          geometry: new THREE.ConeGeometry(0.22, 0.32, 4).rotateY(Math.PI / 4),
+          color: "#cfa052",
+          position: [0.2, 0.21, 0.05],
+        },
+        // Sculpted Sphinx resting in front
+        {
+          geometry: box(0.11, 0.08, 0.22),
+          color: "#d4a454",
+          position: [-0.08, 0.09, 0.22],
+        },
+        {
+          geometry: new THREE.SphereGeometry(0.055, 8, 7),
+          color: "#e2b562",
+          position: [-0.08, 0.16, 0.28],
+        },
+        // Oasis palm tree beside the temple court
+        {
+          geometry: cyl(0.016, 0.026, 0.24, 7),
+          color: "#805532",
+          position: [-0.31, 0.16, 0.12],
+        },
+        ...[0, 1, 2, 3, 4].map((i) => {
+          const a = (i / 5) * Math.PI * 2;
+          return {
+            geometry: box(0.14, 0.022, 0.045),
+            color: "#4a9944",
+            position: [
+              -0.31 + Math.cos(a) * 0.07,
+              0.28,
+              0.12 + Math.sin(a) * 0.07,
+            ] as Vec3,
+            rotation: [0, -a, -0.35] as Vec3,
+          };
+        }),
+      ]);
+      const glow = bake([
+        // Gleaming golden pyramidion capstones & temple braziers
+        {
+          geometry: new THREE.ConeGeometry(0.07, 0.1, 4).rotateY(Math.PI / 4),
+          color: "#ffe066",
+          position: [-0.08, 0.5, -0.08],
+        },
+        {
+          geometry: new THREE.ConeGeometry(0.048, 0.07, 4).rotateY(Math.PI / 4),
+          color: "#ffe066",
+          position: [0.2, 0.35, 0.05],
+        },
+        {
+          geometry: new THREE.SphereGeometry(0.032, 8, 6),
+          color: "#ff9b38",
+          position: [0.1, 0.12, 0.28],
+        },
+      ]);
+      return { solid, glow };
+    }
+
     default: {
       // World Tour: Iconic Miniature Eiffel Tower & Grand Fountain Plaza
       const solid = bake([
@@ -1832,15 +2100,17 @@ export function CountryCenterpiece({
     [solid, glow],
   );
 
-  // Subtle ambient drifting petals (Japan), golden sparkles (Vietnam/China), or fireflies.
+  // Subtle ambient drifting petals (Japan/France), golden sparkles (VN/CN/EG), or fireflies.
   const particleColor =
     countryMap === "jp"
       ? "#ffb7cf"
-      : countryMap === "vn" || countryMap === "cn"
-        ? "#ffd859"
-        : countryMap === "kr"
-          ? "#8cdfff"
-          : "#fff4b8";
+      : countryMap === "fr"
+        ? "#c7a8ff"
+        : countryMap === "vn" || countryMap === "cn" || countryMap === "eg"
+          ? "#ffd859"
+          : countryMap === "kr" || countryMap === "gb"
+            ? "#8cdfff"
+            : "#fff4b8";
 
   useFrame(({ clock }) => {
     const mesh = particlesRef.current;

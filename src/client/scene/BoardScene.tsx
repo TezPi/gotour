@@ -115,6 +115,7 @@ import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { FestivalParty } from "./festival-party.js";
 import { HousePlates } from "./house-plates.js";
 import { useHouseRows, windowLight } from "./house-rows.js";
+import { IslandSurround } from "./IslandSurround.js";
 import {
   fitCorner,
   goldMatcap,
@@ -130,6 +131,7 @@ import {
   SceneEnvironment,
   SpecialTileProps,
 } from "./monopoly-models.js";
+import { SkyBackdrop } from "./SkyBackdrop.js";
 import { useBoardView } from "./use-board-view.js";
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
@@ -294,11 +296,37 @@ function BoardBase({
   const upper = BOARD_HALF * 2 + 0.08;
   const seam = 0.09;
   const cornerOffset = BOARD_HALF + 0.11;
+  // Recessed inner courtyard frame + outer contact shadow skirt for bold 3D height relief
+  const innerRim = useMemo(
+    () =>
+      outlineGeometry(
+        innerHalf(boardSize) * 2 + 0.08,
+        innerHalf(boardSize) * 2 + 0.08,
+        0.08,
+      ),
+    [boardSize],
+  );
+  const innerShadow = useMemo(
+    () =>
+      outlineGeometry(innerHalf(boardSize) * 2, innerHalf(boardSize) * 2, 0.22),
+    [boardSize],
+  );
+  useEffect(() => () => innerRim.dispose(), [innerRim]);
+  useEffect(() => () => innerShadow.dispose(), [innerShadow]);
   return (
     <group>
-      <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
-        <boxGeometry args={[200, 0.002, 200]} />
-        <shadowMaterial opacity={0.18} />
+      {/* Crisp contact AO groove under the board plinth so it seats deeply on the grassy island */}
+      <mesh
+        position={[0, BOARD_BOTTOM + 0.002, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[lower + 0.36, lower + 0.36]} />
+        <meshBasicMaterial
+          color="#1a2e1c"
+          transparent
+          opacity={0.34}
+          depthWrite={false}
+        />
       </mesh>
       {/* The printed faces stay unlit for legibility. Receive cast shadows
           on a single transparent sheet just above the track. */}
@@ -308,9 +336,9 @@ function BoardBase({
         position={[0, LOT_TOP + 0.002, 0]}
         receiveShadow
       >
-        <shadowMaterial color="#271533" opacity={0.28} depthWrite={false} />
+        <shadowMaterial color="#271533" opacity={0.3} depthWrite={false} />
       </mesh>
-      {/* Beveled mahogany outer tabletop base */}
+      {/* Beveled outer tabletop base */}
       <mesh
         position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
         receiveShadow
@@ -338,7 +366,7 @@ function BoardBase({
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
         <meshStandardMaterial color="#efe8dc" roughness={0.78} />
       </mesh>
-      {/* 4 brushed-brass deluxe Monopoly corner bumper plates */}
+      {/* 4 brushed-brass corner bumper plates */}
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sz) => (
           <mesh
@@ -356,6 +384,64 @@ function BoardBase({
           </mesh>
         )),
       )}
+      {/* 3D stepped stone retaining wall carving the recessed inner courtyard */}
+      {(
+        [
+          [
+            "s",
+            0,
+            innerHalf(boardSize) + 0.04,
+            innerHalf(boardSize) * 2 + 0.16,
+            0.08,
+          ],
+          [
+            "n",
+            0,
+            -(innerHalf(boardSize) + 0.04),
+            innerHalf(boardSize) * 2 + 0.16,
+            0.08,
+          ],
+          ["e", innerHalf(boardSize) + 0.04, 0, 0.08, innerHalf(boardSize) * 2],
+          [
+            "w",
+            -(innerHalf(boardSize) + 0.04),
+            0,
+            0.08,
+            innerHalf(boardSize) * 2,
+          ],
+        ] as const
+      ).map(([sideKey, x, z, w, d]) => (
+        <mesh
+          key={`curb-${sideKey}`}
+          position={[x, (ROAD_TOP + LOT_TOP) / 2, z]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[w, LOT_TOP - ROAD_TOP + 0.008, d]} />
+          <meshStandardMaterial color="#d2c6b0" roughness={0.78} />
+        </mesh>
+      ))}
+      <mesh
+        geometry={innerRim}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, LOT_TOP - 0.004, 0]}
+        receiveShadow
+      >
+        <meshStandardMaterial color="#e3d8c3" roughness={0.76} />
+      </mesh>
+      {/* Recessed inner perimeter shadow lip for strong sunken-courtyard depth */}
+      <mesh
+        geometry={innerShadow}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, ROAD_TOP + 0.004, 0]}
+      >
+        <meshBasicMaterial
+          color="#1e2430"
+          transparent
+          opacity={0.26}
+          depthWrite={false}
+        />
+      </mesh>
       <mesh
         position={[0, ROAD_TOP, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -2985,35 +3071,35 @@ function SceneContent(props: BoardProps) {
   const lighting =
     atmosphere === "night"
       ? {
-          ambient: 0.34,
-          hemi: ["#4772b0", "#172030", 0.58] as [string, string, number],
-          keyPos: [-5, 10, 4] as [number, number, number],
+          ambient: 0.28,
+          hemi: ["#5482c4", "#1b2840", 0.58] as [string, string, number],
+          keyPos: [-7, 9.5, 5] as [number, number, number],
           keyColor: "#a8d2ff",
-          keyIntensity: 0.95,
-          rimPos: [7, 6, -7] as [number, number, number],
+          keyIntensity: 1.3,
+          rimPos: [8, 6, -8] as [number, number, number],
           rimColor: "#6da9ff",
-          rimIntensity: 0.55,
+          rimIntensity: 0.65,
         }
       : atmosphere === "sunset"
         ? {
-            ambient: 0.58,
-            hemi: ["#ffc196", "#6c4e66", 0.68] as [string, string, number],
-            keyPos: [-8, 7, 5] as [number, number, number],
-            keyColor: "#ffad60",
-            keyIntensity: 1.85,
-            rimPos: [7, 5.5, -6] as [number, number, number],
-            rimColor: "#c08ef2",
-            rimIntensity: 0.55,
+            ambient: 0.42,
+            hemi: ["#ffc79e", "#6b4858", 0.68] as [string, string, number],
+            keyPos: [-10, 7.5, 6] as [number, number, number],
+            keyColor: "#ffad5c",
+            keyIntensity: 2.25,
+            rimPos: [8, 5.5, -7] as [number, number, number],
+            rimColor: "#c896f5",
+            rimIntensity: 0.62,
           }
         : {
-            ambient: 0.72,
-            hemi: ["#eef8ff", "#b3ad92", 0.72] as [string, string, number],
-            keyPos: [-6, 11, 4] as [number, number, number],
-            keyColor: "#fff5e0",
-            keyIntensity: 1.65,
-            rimPos: [7, 6, -7] as [number, number, number],
-            rimColor: "#b8e3ff",
-            rimIntensity: 0.45,
+            ambient: 0.42,
+            hemi: ["#e8f8ff", "#78624d", 0.78] as [string, string, number],
+            keyPos: [-9.5, 11.2, 5.5] as [number, number, number],
+            keyColor: "#fff7e2",
+            keyIntensity: 2.15,
+            rimPos: [9, 6, -8.5] as [number, number, number],
+            rimColor: "#a6deff",
+            rimIntensity: 0.6,
           };
 
   return (
@@ -3030,13 +3116,13 @@ function SceneContent(props: BoardProps) {
         color={lighting.keyColor}
         castShadow={!props.lowGraphics}
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={9}
-        shadow-camera-bottom={-9}
-        shadow-normalBias={0.012}
-        shadow-bias={-0.00012}
-        shadow-radius={2.4}
+        shadow-camera-left={-13.5}
+        shadow-camera-right={13.5}
+        shadow-camera-top={13.5}
+        shadow-camera-bottom={-13.5}
+        shadow-normalBias={0.018}
+        shadow-bias={-0.00022}
+        shadow-radius={3.0}
       />
       <directionalLight
         position={lighting.rimPos}
@@ -3052,7 +3138,19 @@ function SceneContent(props: BoardProps) {
           color="#ffd78c"
         />
       )}
+      <SkyBackdrop
+        countryMap={countryMap}
+        atmosphere={atmosphere}
+        animated={ambient}
+        lowGraphics={props.lowGraphics}
+      />
       <group name="board-user-view" quaternion={rotation}>
+        <IslandSurround
+          countryMap={countryMap}
+          atmosphere={atmosphere}
+          animated={ambient}
+          lowGraphics={props.lowGraphics}
+        />
         <BoardBase
           boardRule={rule}
           boardSize={boardSize}

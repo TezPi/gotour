@@ -460,6 +460,100 @@ describe("Authoritative private rooms", () => {
     });
     expect(await eventsWith(observer, "MoneyTransferred")).toEqual(settled);
   });
+  it("broadcasts bank cash loans, replays across reconnect and repays early", async () => {
+    const host = await create();
+    const guest = await joinSeated(host.roomCode, "Bo");
+    const a = await connect(host);
+    const b = await connect(guest);
+    const welcome = await a.next("welcome");
+    await b.next("welcome");
+    expect(
+      await roomOp(a, "enable-bank-loans", {
+        type: "settings",
+        config: { ...welcome.lobby.config, extraRules: ["bankLoans"] },
+      }),
+    ).toBe("ack");
+    expect(
+      await roomOp(a, "start-bank-loans", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const created = await eventsWith(a, "GameCreated");
+    await eventsWith(b, "GameCreated");
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    // Seat the active player at Tier S so they can borrow unsecured immediately.
+    const starter = await runInDurableObject(
+      stub,
+      (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        const row = sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0];
+        const state = JSON.parse(row.json) as GameState;
+        const first = state.activeSeat;
+        sql.exec(
+          "UPDATE state SET json=? WHERE id=1",
+          JSON.stringify({
+            ...state,
+            players: state.players.map((p) =>
+              p.seat === first ? { ...p, credit: { tier: "S", onTime: 4 } } : p,
+            ),
+          }),
+        );
+        return first;
+      },
+    );
+    const actor = starter === host.seat ? a : b;
+    const observer = actor === a ? b : a;
+    actor.send({
+      type: "intent",
+      id: "take-loan",
+      atSeq: created.toSeq,
+      action: { type: "TakeBankLoan", tile: null },
+    });
+    const borrowed = await eventsWith(actor, "BuildLoanChanged");
+    expect(borrowed.events).toContainEqual({
+      type: "MoneyTransferred",
+      from: null,
+      to: starter,
+      amount: 500_000,
+      reason: "BankLoan",
+    });
+    expect(await eventsWith(observer, "BuildLoanChanged")).toEqual(borrowed);
+    // Reconnect with lastSeq replays the loan; a fresh socket gets the snapshot.
+    const reconnect = await connect(host, created.toSeq);
+    expect((await reconnect.next("welcome")).snapshot).toBeNull();
+    expect((await reconnect.next("events")).events).toEqual(borrowed.events);
+    const snapshot = (await (await connect(guest)).next("welcome")).snapshot;
+    expect(
+      snapshot?.players.find((p) => p.seat === starter)?.buildLoan,
+    ).toMatchObject({ tile: null, principal: 500_000, rate: 5 });
+    // Advance round so early repayment is legal and verify CreditChanged broadcasts.
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      const state = JSON.parse(row.json) as GameState;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({ ...state, round: state.round + 1 }),
+      );
+    });
+    actor.send({
+      type: "intent",
+      id: "repay-loan",
+      atSeq: borrowed.toSeq,
+      action: { type: "RepayLoan" },
+    });
+    const repaid = await eventsWith(actor, "CreditChanged");
+    expect(repaid.events).toContainEqual({
+      type: "MoneyTransferred",
+      from: starter,
+      to: null,
+      amount: 525_000,
+      reason: "BankLoan",
+    });
+    expect(await eventsWith(observer, "CreditChanged")).toEqual(repaid);
+  });
   it("sleeps abandoned matches, retains their deadline and resumes after eviction", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);

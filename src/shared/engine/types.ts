@@ -115,14 +115,98 @@ export const EXTRA_RULES = [
   "reverseAuction", // 19
   "alliances", // 20
   "choiHui", // 31
+  "bankLoans", // 32
+  "cornerGoldLand", // 33
+  "homestay", // 34
+  "heritageZone", // 35
+  "compoundEstate", // 36
+  "foundationCollapse", // 37
+  "residentialZoning", // 38
+  "hotLoan", // 39
+  "playgroundEvents", // 40
 ] as const;
+/** 50-card San Choi Policy & Event Deck (rule 40). */
+export const PLAYGROUND_CARDS = [
+  "depositFlip",
+  "subdivideLot",
+  "ghostProject",
+  "cheapContractor",
+  "shortSellMarket",
+  "cryptoCrash",
+  "creditLine",
+  "forcedBuyout",
+  "angelFund",
+  "freezeAccount",
+  "recordDividend",
+  "highwayPlan",
+  "buildPermit",
+  "greenProject",
+  "buildingInspection",
+  "busRoute",
+  "publicWorks",
+  "reclaimVacant",
+  "stalledZoning",
+  "illegalFloor",
+  "taxAudit",
+  "landDispute",
+  "fireIncident",
+  "propertyInsurance",
+  "economicCourt",
+  "newLandLaw",
+  "urbanFee",
+  "reclaimLease",
+  "assetSeizure",
+  "villageCharter",
+  "expandPremises",
+  "strategicPartner",
+  "materialSurge",
+  "mediaPromo",
+  "nationalGrid",
+  "trademarkSet",
+  "streetFestival",
+  "transitHub",
+  "laborStrike",
+  "digitalTransform",
+  "globalFund",
+  "energyCrisis",
+  "backTax",
+  "urbanLockdown",
+  "floodDisaster",
+  "worldExpo",
+  "megaSports",
+  "nationalAudit",
+  "marketFreeze",
+  "smartCityEra",
+] as const;
+export type PlaygroundCardId = (typeof PLAYGROUND_CARDS)[number];
 /** What one player can propose to another (rules 4, 12, 15, 20). */
 export type Offer =
   | { readonly type: "loan"; readonly tile: number }
   | { readonly type: "venture"; readonly tile: number }
   | { readonly type: "lease"; readonly tile: number }
   | { readonly type: "alliance" };
-export const CAREERS = ["contractor", "banker", "broker", "lawyer"] as const;
+export const CAREERS = [
+  "contractor",
+  "banker",
+  "broker",
+  "lawyer",
+  "hui_master",
+  "inspector",
+  "kol",
+  "stock_shark",
+  "logistics",
+  "architect",
+  "appraiser",
+  "fnb_owner",
+  "insurer",
+  "pawnbroker",
+  "ai_founder",
+  "detective",
+  "auctioneer",
+  "accountant",
+  "philanthropist",
+  "green_energy",
+] as const;
 export type Career = (typeof CAREERS)[number];
 export type Cover = "disaster" | "default";
 export type ExtraRule = (typeof EXTRA_RULES)[number];
@@ -142,6 +226,31 @@ export type EconomyState = {
   /** Community relief fund, held by the bank until paid out. */
   readonly fund: number;
   readonly hui?: HuiState;
+  /** Material price surge (+50% build cost) until this round. */
+  readonly materialSurgeUntilRound?: number;
+  /** Real estate market freeze (no buyouts, 2x build cost) until this round. */
+  readonly marketFreezeUntilRound?: number;
+  /** Board side (0..3) locked down until this round (no buy/build/rent). */
+  readonly lockdownSide?: {
+    readonly side: number;
+    readonly untilRound: number;
+  };
+  /** Board side (0..3) under stalled zoning (no builds) until this round. */
+  readonly stalledSide?: { readonly side: number; readonly untilRound: number };
+  /** Board side (0..3) hosting Mega Sports (+40% rent) until this round. */
+  readonly sportsSide?: { readonly side: number; readonly untilRound: number };
+  /** Board side (0..3) upgraded with Public Works (+15% rent). */
+  readonly publicWorksSides?: readonly number[];
+  /** Highway plan active (+30% resort & adjacent rent). */
+  readonly highwayActive?: true;
+  /** Smart City Era active (+15,000 hotel/mall stop bonus). */
+  readonly smartCityEra?: true;
+  /** Most recently drawn San Choi Policy/Event card. */
+  readonly lastPlaygroundCard?: {
+    readonly seat: Seat;
+    readonly card: PlaygroundCardId;
+    readonly round: number;
+  };
 };
 export type PlayerExtras = {
   /** Odd move totals in a row (maintenance). */
@@ -157,6 +266,39 @@ export type PlayerExtras = {
   readonly protectedUntilLap?: number;
   readonly usedProtection?: true;
   readonly career?: Career;
+  /** Round when the player's active career skill is ready again (3-round cooldown). */
+  readonly skillReadyRound?: number;
+  /** Detective dossier expose: career skill locked until this round. */
+  readonly skillLockedUntilRound?: number;
+  /** Logistics skill: signed offset (-2..+2) applied to the next move dice total. */
+  readonly diceAdjust?: -2 | -1 | 1 | 2;
+  /** Contractor passive: first Start crossing on a construction loan waives interest. */
+  readonly loanFirstLapFree?: true;
+  /** Lawyer active skill: auto-cancels the next fine, tax or bad-card charge. */
+  readonly lawyerImmunity?: true;
+  /** Banker active skill: 10% extra discount on the next buyout or auction purchase. */
+  readonly badDebtDiscount?: true;
+  /** Broker active skill fallback: 15% deposit discount on next unowned land buy. */
+  readonly brokerDepositReady?: true;
+  /** Insurer active skill: protected by an insurer until this round. */
+  readonly insuredBy?: { readonly seat: Seat; readonly untilRound: number };
+  /** Unsecured hot loan (rule 39) repaid with interest on dueLap. */
+  readonly hotLoan?: {
+    readonly owed: number;
+    readonly dueLap: number;
+  };
+  /** Account frozen (no buy/build) until this round. */
+  readonly accountFrozenUntilRound?: number;
+  /** Construction labor strike (no building) until this round. */
+  readonly strikeUntilRound?: number;
+  /** VIP credit line audit shield + bonus loan capacity. */
+  readonly vipCredit?: true;
+  /** Digital transformation (+15,000 rent bonus on owned properties). */
+  readonly digitalApp?: true;
+  /** Fast-track build permit (-15% next build cost). */
+  readonly buildPermitReady?: true;
+  /** Round of last Playground event card draw (one per round). */
+  readonly playgroundCardRound?: number;
   /** A loan from another player, secured on one property (rule 4). */
   readonly p2pLoan?: {
     readonly lender: Seat;
@@ -180,12 +322,57 @@ export type PropertyExtras = {
   readonly partner?: Seat;
   /** A tenant who may build here and keeps most of the rent (rule 15). */
   readonly tenant?: { readonly seat: Seat; readonly untilRound: number };
+  /** Inspector active skill: property sealed (zero rent, no build) until this round. */
+  readonly sealedUntilRound?: number;
+  /** KOL active skill: viral check-in trend (+40% rent) until this round. */
+  readonly trendUntilRound?: number;
+  /** Architect active skill: peak tourism season (+40% rent for color set) until this round. */
+  readonly seasonUntilRound?: number;
+  /** AI Founder active skill: Smart AI (+25% rent, immune to power cuts/bubbles) until this round. */
+  readonly smartAiUntilRound?: number;
+  /** F&B Owner active skill: pop-up booth earning +15,000 per stop until this round. */
+  readonly fnbBooth?: { readonly owner: Seat; readonly untilRound: number };
+  /** Appraiser active skill: revalued buyout/auction price (+/-20%) until this round. */
+  readonly revaluedPercent?: number;
+  readonly revaluedUntilRound?: number;
+  /** Green Energy active skill: green grid installed (no traditional build surcharge). */
+  readonly greenGrid?: true;
+  /** Homestay / Airbnb active: pays out when anyone rolls 7 or 11 (9 for AI Founder). */
+  readonly homestay?: true;
+  /** Protected Heritage Zone: +40% rent, immune to quake/buyout, capped below Hotel. */
+  readonly heritage?: true;
+  /** Gated Compound Estate: +20% (+30% AI/Green) rent, immune to buyout/swap. */
+  readonly compound?: true;
+  /** Raw land bought under Residential Zoning (rule 38): build locked until zoned after readyRound. */
+  readonly rawLandReadyRound?: number;
+  /** Property-level disaster/fire insurance active until this round. */
+  readonly insuredUntilRound?: number;
+  /** Bus Stop placed (+10% rent, +15,000 stop fee). */
+  readonly busStop?: true;
+  /** Media Promo active (+10,000 service fee per rival stop). */
+  readonly mediaPromo?: true;
+  /** Trademark registered on this city (+20% rent). */
+  readonly trademarked?: true;
+  /** Transit Hub upgraded resort (x2 rent). */
+  readonly transitHub?: true;
+  /** Commercial premises expanded (+25% rent). */
+  readonly expanded?: true;
+  /** National Grid upgraded utility/resort (+15,000 stop bonus). */
+  readonly nationalGrid?: true;
+  /** Commercial Complex merged under New Land Law (+35% rent). */
+  readonly commercialComplex?: true;
+  /** Angel investor sharing 30% rent. */
+  readonly angelInvestor?: Seat;
+  /** Cheap contractor shoddy build (-20% rent). */
+  readonly shoddyBuild?: true;
+  /** Ghost project signboard active (+30,000 survey fee on rival buyout). */
+  readonly ghostSign?: true;
 };
 export type CreditTier = "S" | "A" | "B" | "C";
 export type Credit = { readonly tier: CreditTier; readonly onTime: number };
-/** A bank loan that paid for building on one property. */
+/** A bank loan secured by one property, or unsecured (null) at tier S. */
 export type BuildLoan = {
-  readonly tile: number;
+  readonly tile: number | null;
   readonly principal: number;
   /** Principal plus the interest added on each pass of Start. */
   readonly owed: number;
@@ -392,7 +579,10 @@ export const SHIELDED_CARDS: readonly ChanceCard[] = [
 ];
 export type RentCard = "Guardian Angel" | "Coupon" | "CtpInsurance";
 export type EscapeCard =
-  "Escape" | "ChanceFreeEscape" | "FortuneFreeEscape" | "CtpAppeal";
+  | "Escape"
+  | "ChanceFreeEscape"
+  | "FortuneFreeEscape"
+  | "CtpAppeal";
 /** Bailout is held but never chosen: it opens a loan when cash runs out. */
 export type KeepCard = RentCard | EscapeCard | "CtpBailout";
 export function isEscapeCard(card: ChanceCard): card is EscapeCard {
@@ -553,10 +743,10 @@ export type PendingDecision = DecisionBase &
       }
     /** Careers: pick one before the first roll. */
     | { readonly kind: "career"; readonly options: readonly Career[] }
-    /** A construction loan fell due without the cash to repay it. */
+    /** A bank loan fell due without the cash to repay it. */
     | {
         readonly kind: "loan-due";
-        readonly tile: number;
+        readonly tile: number | null;
         readonly owed: number;
         /** What refinancing costs now: the interest accrued so far. */
         readonly interest: number;
@@ -921,6 +1111,10 @@ export type Action =
   /** With `loan`, a construction loan pays part of the cost. */
   | { readonly type: "Build"; readonly level: BuildLevel; readonly loan?: true }
   | { readonly type: "Refinance" }
+  /** Bank cash loan (rule 32): collateral tile for tiers B/A/C, null for tier S. */
+  | { readonly type: "TakeBankLoan"; readonly tile: number | null }
+  /** Early repayment of an active bank loan before rolling (rule 32). */
+  | { readonly type: "RepayLoan" }
   | { readonly type: "BuyBond" }
   | { readonly type: "SellBond" }
   | { readonly type: "Deposit" }
@@ -932,6 +1126,19 @@ export type Action =
   | { readonly type: "BuildMall" }
   | { readonly type: "Reclassify"; readonly country: string }
   | { readonly type: "ChooseCareer"; readonly career: Career }
+  | {
+      readonly type: "UseCareerSkill";
+      readonly tile?: number;
+      readonly target?: Seat;
+      readonly delta?: -2 | -1 | 1 | 2;
+    }
+  | {
+      readonly type: "PlaygroundEstate";
+      readonly kind: "homestay" | "heritage" | "compound" | "zone";
+      readonly tile: number;
+    }
+  | { readonly type: "TakeHotLoan" }
+  | { readonly type: "DrawPlaygroundCard" }
   | { readonly type: "Propose"; readonly to: Seat; readonly offer: Offer }
   | { readonly type: "AcceptOffer" }
   | { readonly type: "Bid" }

@@ -12,8 +12,19 @@ import {
 } from "./index.js";
 
 describe("country maps", () => {
-  it("provides 6 complete country maps with 32 localized tiles in vi, en, and fr", () => {
-    expect(COUNTRY_MAP_IDS).toEqual(["world", "vn", "us", "jp", "kr", "cn"]);
+  it("provides 10 complete country maps with 32 localized tiles in vi, en, and fr", () => {
+    expect(COUNTRY_MAP_IDS).toEqual([
+      "world",
+      "vn",
+      "us",
+      "jp",
+      "kr",
+      "cn",
+      "fr",
+      "it",
+      "gb",
+      "eg",
+    ]);
     expect(DEFAULT_COUNTRY_MAP).toBe("world");
     for (const id of COUNTRY_MAP_IDS) {
       expect(isCountryMapId(id)).toBe(true);
@@ -38,7 +49,7 @@ describe("country maps", () => {
     expect(getCountryMap("mars")).toBe(COUNTRY_MAPS.world);
   });
 
-  it("gives distinct iconic cities to Vietnam, US, Japan, Korea, and China maps", () => {
+  it("gives distinct iconic cities to all country maps", () => {
     expect(getCountryTileName("vn", 3, "vi")).toBe("Hạ Long");
     expect(getCountryTileName("vn", 27, "vi")).toBe("Hoàn Kiếm");
     expect(getCountryTileName("vn", 31, "vi")).toBe("Quận 1");
@@ -47,9 +58,13 @@ describe("country maps", () => {
     expect(getCountryTileName("kr", 31, "en")).toBe("Gangnam");
     expect(getCountryTileName("cn", 29, "en")).toBe("Shanghai");
     expect(getCountryTileName("cn", 31, "en")).toBe("Hong Kong");
+    expect(getCountryTileName("fr", 31, "en")).toBe("Champs-Élysées");
+    expect(getCountryTileName("it", 31, "en")).toBe("Rome");
+    expect(getCountryTileName("gb", 31, "en")).toBe("London");
+    expect(getCountryTileName("eg", 31, "en")).toBe("Giza");
   });
 
-  it("provides unique localized landmark names for 32, 40, and 48-tile boards in all 6 countries", () => {
+  it("provides unique localized landmark names for 32, 40, and 48-tile boards in all 10 countries", () => {
     for (const id of COUNTRY_MAP_IDS) {
       for (const boardSize of BOARD_SIZES) {
         const board = getBoard({ boardRule: "country", boardSize });

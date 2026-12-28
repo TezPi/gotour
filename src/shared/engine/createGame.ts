@@ -13,6 +13,7 @@ import type {
 import {
   BOT_TIMING,
   boardSizeOf,
+  CAREER_RULES as C,
   CHANCE_AMOUNTS,
   CHANCE_DECK_COPIES,
   COUNTRY_MAP_IDS,
@@ -36,18 +37,21 @@ import {
   isCityTile,
   isResortTile,
   LOAN_RULES,
+  PLAYGROUND_EXPANSION as P,
   PAUSE_TIMING,
   ruleEconomy,
   startLandingSalary,
   EXTRA_RULE_AMOUNTS as X,
 } from "../board/index.js";
 import { selectInitialFestivals } from "./festivals.js";
+import { resolvePlaygroundCard } from "./playground-deck.js";
 import { applyEvent, toPublic } from "./reducer.js";
 import { createEntropySampler, nextRandom, shuffle } from "./rng.js";
 import type {
   Action,
   ApplyActionResult,
   BotDifficulty,
+  BuildLoan,
   Career,
   ChanceCard,
   CreateGameResult,
@@ -65,6 +69,7 @@ import type {
   PendingDecision,
   PlayerExtras,
   PlayerState,
+  PropertyExtras,
   PropertyState,
   PublicState,
   ResolutionTask,
@@ -86,6 +91,7 @@ import {
   isKeepCard,
   isRentCard,
   LEGACY_CHANCE_CARDS,
+  PLAYGROUND_CARDS,
   SHIELDED_CARDS,
 } from "./types.js";
 
@@ -225,6 +231,11 @@ export function powerCutActive(
   state: PublicState,
   property: PropertyState,
 ): boolean {
+  if (
+    property.extras?.smartAiUntilRound !== undefined &&
+    state.round < property.extras.smartAiUntilRound
+  )
+    return false;
   return (
     property.powerCutUntilLap !== undefined &&
     property.owner !== null &&
@@ -271,7 +282,8 @@ export function netWorth(state: PublicState, seat: Seat | PlayerState): number {
     player.properties.reduce(
       (value, tile) => value + propertyInvestedValue(state, tile),
       0,
-    )
+    ) -
+    (player.buildLoan?.owed ?? 0)
   );
 }
 export function resortCount(state: PublicState, seat: Seat): number {
@@ -322,6 +334,81 @@ export function careerOf(state: PublicState, seat: Seat): Career | undefined {
     ? getPlayer(state, seat).extras?.career
     : undefined;
 }
+/** Whether tileIndex sits immediately adjacent to any resort/hub space. */
+function isNearResort(state: PublicState, tileIndex: number): boolean {
+  const size = boardSizeOf(state.config);
+  return [tileIndex - 1, tileIndex + 1].some(
+    (index) => getTile((index + size) % size, state.config)?.kind === "resort",
+  );
+}
+/** Whether tileIndex sits immediately next to any board corner (rule 33). */
+function isCornerAdjacent(state: PublicState, tileIndex: number): boolean {
+  const sideLen = boardSizeOf(state.config) / 4;
+  const offset = tileIndex % sideLen;
+  return offset === 1 || offset === sideLen - 1;
+}
+/** Fee for structural San Choi estate upgrades (rules 34, 35, 36, 38). */
+export function playgroundEstateCost(
+  state: PublicState,
+  seat: Seat,
+  kind: "homestay" | "heritage" | "compound" | "zone",
+): number {
+  const career = careerOf(state, seat);
+  switch (kind) {
+    case "homestay":
+      return career === "architect" ? P.homestayArchitectCost : P.homestayCost;
+    case "heritage":
+      return career === "architect"
+        ? percentOf(P.heritageCost, P.heritageArchitectDiscountPercent)
+        : P.heritageCost;
+    case "compound":
+      return career === "ai_founder" || career === "green_energy"
+        ? percentOf(P.compoundCost, P.compoundTechDiscountPercent)
+        : P.compoundCost;
+    case "zone":
+      return career === "inspector"
+        ? 0
+        : career === "appraiser"
+          ? P.zoningAppraiserFee
+          : P.zoningFee;
+  }
+}
+/** Cooldown and lock status for a player's active career skill (3-round cooldown). */
+export function careerSkillStatus(
+  state: PublicState,
+  seat: Seat,
+): {
+  readonly career: Career | undefined;
+  readonly ready: boolean;
+  readonly cooldownLeft: number;
+  readonly locked: boolean;
+} {
+  const career = careerOf(state, seat);
+  if (!career)
+    return { career: undefined, ready: false, cooldownLeft: 0, locked: false };
+  const extras = getPlayer(state, seat).extras;
+  const locked =
+    extras?.skillLockedUntilRound !== undefined &&
+    state.round < extras.skillLockedUntilRound;
+  const readyRound = extras?.skillReadyRound ?? 1;
+  const cooldownLeft = Math.max(0, readyRound - state.round);
+  return {
+    career,
+    ready: !locked && cooldownLeft === 0,
+    cooldownLeft,
+    locked,
+  };
+}
+/** Active non-bankrupt seats holding a specific career. */
+function seatsWithCareer(state: PublicState, career: Career): Seat[] {
+  return state.turnOrder.filter((seat) => careerOf(state, seat) === career);
+}
+/** Effective credit tier when borrowing from the Bank (Pawnbroker drops 1 tier). */
+function effectiveCreditTier(state: PublicState, seat: Seat): Credit["tier"] {
+  const tier = creditOf(getPlayer(state, seat)).tier;
+  if (careerOf(state, seat) !== "pawnbroker") return tier;
+  return tier === "S" ? "A" : tier === "A" ? "B" : "C";
+}
 function protectedNow(state: PublicState, seat: Seat): boolean {
   const player = getPlayer(state, seat);
   const until = player.extras?.protectedUntilLap;
@@ -360,18 +447,48 @@ export function propertyRent(state: PublicState, tileIndex: number): number {
   const rent = baseRent(state, tileIndex);
   const property = getProperty(state, tileIndex);
   if (property?.foreclosedDebt) return 0;
+  // Planning Inspector skill: sealed property yields zero rent until expiry.
+  if (
+    property?.extras?.sealedUntilRound !== undefined &&
+    state.round < property.extras.sealedUntilRound
+  )
+    return 0;
   let total = property?.fever ? rent * CTP_AMOUNTS.feverMultiplier : rent;
   if (total === 0 || !property) return total;
+  const smartAi =
+    property.extras?.smartAiUntilRound !== undefined &&
+    state.round < property.extras.smartAiUntilRound;
+  const ownerCareer =
+    property.owner !== null ? careerOf(state, property.owner) : undefined;
+  const econ = economyOf(state);
+  const sideLen = boardSizeOf(state.config) / 4;
+  const side = Math.floor(tileIndex / sideLen);
+  if (
+    econ.lockdownSide &&
+    state.round < econ.lockdownSide.untilRound &&
+    econ.lockdownSide.side === side &&
+    ownerCareer !== "logistics"
+  )
+    return 0;
   const steps = inflationSteps(state);
   if (steps) total = percentOf(total, 100 + steps * X.inflationPercent);
+  const inRecession =
+    ruleOn(state, "cycles") && economyOf(state).phase === "recession";
   if (ruleOn(state, "cycles")) {
     const phase = economyOf(state).phase;
     if (phase === "boom") total = percentOf(total, X.boomRentPercent);
     if (phase === "recession") total = percentOf(total, X.recessionRentPercent);
   }
   const burst = property.extras?.burstUntilRound;
-  if (ruleOn(state, "bubbles") && burst !== undefined && state.round < burst)
-    total = percentOf(total, X.bubbleRentPercent);
+  const burstActive =
+    !smartAi &&
+    ruleOn(state, "bubbles") &&
+    burst !== undefined &&
+    state.round < burst;
+  if (burstActive) total = percentOf(total, X.bubbleRentPercent);
+  // F&B Owner weakness: downturn or bubble hurts rent by an extra 10%.
+  if (ownerCareer === "fnb_owner" && (burstActive || inRecession))
+    total = percentOf(total, 100 - C.fnbPenaltyExtraPercent);
   if (ruleOn(state, "mall") && property.extras?.mall)
     total = percentOf(total, X.mallRentPercent);
   if (ruleOn(state, "infrastructure") && property.owner !== null) {
@@ -386,21 +503,160 @@ export function propertyRent(state: PublicState, tileIndex: number): number {
     if (nextToOwnBeach && getTile(tileIndex, state.config)?.kind === "city")
       total = percentOf(total, X.infrastructureRentPercent);
   }
+  // Profession rent modifiers & active skill buffs.
+  if (ownerCareer === "stock_shark" && property.level === 0)
+    total = percentOf(total, C.sharkEmptyLandRentPercent);
+  if (
+    ownerCareer === "logistics" &&
+    getTile(tileIndex, state.config)?.kind === "resort"
+  )
+    total = percentOf(total, C.logisticsResortRentPercent);
+  if (ownerCareer === "ai_founder")
+    total = percentOf(total, C.aiRentBonusPercent);
+  if (smartAi) total = percentOf(total, C.aiSmartRentPercent);
+  if (
+    property.extras?.trendUntilRound !== undefined &&
+    state.round < property.extras.trendUntilRound
+  )
+    total = percentOf(total, C.kolTrendRentPercent);
+  if (
+    property.extras?.seasonUntilRound !== undefined &&
+    state.round < property.extras.seasonUntilRound
+  )
+    total = percentOf(total, C.architectSeasonRentPercent);
+  // Expanded San Choi rent modifiers (rules 33, 35, 36, 40).
+  const tile = getTile(tileIndex, state.config);
+  if (
+    ruleOn(state, "cornerGoldLand") &&
+    tile &&
+    isCityTile(tile) &&
+    isCornerAdjacent(state, tileIndex)
+  )
+    total = percentOf(
+      total,
+      ownerCareer === "architect"
+        ? P.cornerArchitectRentPercent
+        : P.cornerRentPercent,
+    );
+  if (property.extras?.heritage)
+    total = percentOf(
+      total,
+      ownerCareer === "appraiser"
+        ? P.heritageAppraiserRentPercent
+        : ownerCareer === "inspector"
+          ? P.heritageInspectorRentPercent
+          : P.heritageRentPercent,
+    );
+  if (property.extras?.compound)
+    total = percentOf(
+      total,
+      ownerCareer === "ai_founder" || ownerCareer === "green_energy"
+        ? P.compoundTechRentPercent
+        : P.compoundRentPercent,
+    );
+  if (property.extras?.busStop) total = percentOf(total, P.busRentPercent);
+  if (property.extras?.trademarked)
+    total = percentOf(total, P.trademarkRentPercent);
+  if (property.extras?.expanded)
+    total = percentOf(total, P.expandPremisesRentPercent);
+  if (ruleOn(state, "playgroundEvents") && property.extras?.greenGrid)
+    total = percentOf(total, P.greenProjectRentPercent);
+  if (property.extras?.commercialComplex)
+    total = percentOf(total, P.newLandLawRentPercent);
+  if (property.extras?.transitHub)
+    total = percentOf(total, P.transitHubRentPercent);
+  if (property.extras?.shoddyBuild) total = percentOf(total, 80);
+  if (
+    econ.highwayActive &&
+    (tile?.kind === "resort" || isNearResort(state, tileIndex))
+  )
+    total = percentOf(total, P.highwayRentPercent);
+  if (
+    econ.sportsSide &&
+    state.round < econ.sportsSide.untilRound &&
+    econ.sportsSide.side === side
+  )
+    total = percentOf(total, P.megaSportsRentPercent);
+  if (econ.publicWorksSides?.includes(side))
+    total = percentOf(total, P.publicWorksRentPercent);
+  if (
+    property.owner !== null &&
+    getPlayer(state, property.owner).extras?.digitalApp
+  )
+    total += P.digitalRentBonus;
   return total;
 }
-/** Land and construction prices after inflation and a property boom. */
+/** Land and construction prices after inflation, boom and career modifiers. */
 function marketCost(
   state: PublicState,
   land: number,
   construction: number,
   builder?: Seat | null,
+  tileIndex?: number,
+  targetLevel?: BuildLevel,
 ): number {
-  const contractor =
+  const career =
+    builder !== undefined && builder !== null
+      ? careerOf(state, builder)
+      : undefined;
+  if (career === "contractor")
+    construction = percentOf(construction, C.contractorBuildPercent);
+  else if (career === "architect" && targetLevel === 4)
+    construction = percentOf(construction, C.architectDiscountPercent);
+  else if (
+    career === "logistics" &&
+    construction > 0 &&
+    tileIndex !== undefined &&
+    !isNearResort(state, tileIndex)
+  )
+    construction = percentOf(construction, C.logisticsOffHubBuildPercent);
+  else if (
+    career === "green_energy" &&
+    construction > 0 &&
+    tileIndex !== undefined &&
+    !getProperty(state, tileIndex)?.extras?.greenGrid
+  )
+    construction = percentOf(construction, C.greenNonGreenBuildPercent);
+  // Expanded San Choi land & construction cost modifiers (rules 33, 38, 40).
+  const econ = economyOf(state);
+  if (
+    ruleOn(state, "residentialZoning") &&
+    land > 0 &&
+    tileIndex !== undefined &&
+    getTile(tileIndex, state.config)?.kind === "city"
+  )
+    land = percentOf(land, P.rawLandDiscountPercent);
+  if (
+    ruleOn(state, "cornerGoldLand") &&
+    construction > 0 &&
+    tileIndex !== undefined &&
+    isCornerAdjacent(state, tileIndex) &&
+    career !== "contractor"
+  )
+    construction = percentOf(construction, P.cornerBuildPercent);
+  if (
+    econ.materialSurgeUntilRound !== undefined &&
+    state.round < econ.materialSurgeUntilRound &&
+    construction > 0 &&
+    career !== "contractor"
+  )
+    construction = percentOf(
+      construction,
+      career === "architect" ? 120 : P.materialSurgeBuildPercent,
+    );
+  if (
+    econ.marketFreezeUntilRound !== undefined &&
+    state.round < econ.marketFreezeUntilRound &&
+    construction > 0
+  )
+    construction *= 2;
+  if (
+    construction > 0 &&
     builder !== undefined &&
     builder !== null &&
-    careerOf(state, builder) === "contractor";
-  if (contractor)
-    construction = percentOf(construction, X.contractorBuildPercent);
+    getPlayer(state, builder).extras?.buildPermitReady
+  )
+    construction = percentOf(construction, career === "architect" ? 70 : 85);
   const steps = inflationSteps(state);
   const inflate = (amount: number) =>
     steps ? percentOf(amount, 100 + steps * X.inflationPercent) : amount;
@@ -424,6 +680,8 @@ export function buildCost(
       purchaseCost(state, tile, level) - propertyInvestedValue(state, tile),
     ),
     propertyOwner(state, tile),
+    tile,
+    level,
   );
 }
 function baseRent(state: PublicState, tileIndex: number): number {
@@ -571,6 +829,31 @@ export function previewPropertyRent(
 export function creditOf(player: PlayerState): Credit {
   return player.credit ?? { tier: "B", onTime: 0 };
 }
+/** Per-lap rate for a new bank loan, raised during recession and halved for Bankers. */
+export function loanRatePercent(state: PublicState, seat: Seat): number {
+  const base = LOAN_RULES.tiers[effectiveCreditTier(state, seat)].ratePercent;
+  const cycleRate =
+    ruleOn(state, "cycles") && economyOf(state).phase === "recession"
+      ? Math.max(base, X.recessionLoanRatePercent)
+      : base;
+  return careerOf(state, seat) === "banker"
+    ? Math.max(1, Math.ceil((cycleRate * C.bankerLoanRatePercent) / 100))
+    : cycleRate;
+}
+/** Credit-tier loan limit for this seat (doubled for Bankers). */
+export function bankLoanLimit(state: PublicState, seat: Seat): number {
+  const terms = LOAN_RULES.tiers[effectiveCreditTier(state, seat)];
+  return careerOf(state, seat) === "banker"
+    ? percentOf(terms.limit, C.bankerLimitPercent)
+    : terms.limit;
+}
+/** Early payoff for an active bank loan: accrued debt, at least one lap's interest. */
+export function earlyRepayCost(loan: BuildLoan): number {
+  return Math.max(
+    loan.owed,
+    loan.principal + Math.ceil((loan.principal * loan.rate) / 100),
+  );
+}
 /** The construction loan offered toward a build cost, or 0 when none is. */
 export function buildLoanOffer(
   state: PublicState,
@@ -581,12 +864,65 @@ export function buildLoanOffer(
   if (state.config.constructionLoans !== true) return 0;
   const player = getPlayer(state, seat);
   if (player.buildLoan || getProperty(state, tile)?.foreclosedDebt) return 0;
-  const terms = LOAN_RULES.tiers[creditOf(player).tier];
-  const limit =
-    careerOf(state, seat) === "banker"
-      ? percentOf(terms.limit, X.bankerLimitPercent)
-      : terms.limit;
-  return Math.min(limit, Math.floor((cost * terms.loanToValuePercent) / 100));
+  const terms = LOAN_RULES.tiers[effectiveCreditTier(state, seat)];
+  const ltv =
+    careerOf(state, seat) === "appraiser"
+      ? Math.min(100, terms.loanToValuePercent + C.appraiserExtraLtvPercent)
+      : terms.loanToValuePercent;
+  return Math.min(bankLoanLimit(state, seat), Math.floor((cost * ltv) / 100));
+}
+/**
+ * Bank cash loan offered under rule 32, or 0 if unavailable.
+ * Tier S borrows unsecured (`tile === null`) up to its limit; tiers B/A/C
+ * pledge one owned, unencumbered property up to 70% (85% for Appraisers) of its value.
+ */
+export function bankLoanOffer(
+  state: PublicState,
+  seat: Seat,
+  tile: number | null,
+): number {
+  if (!ruleOn(state, "bankLoans")) return 0;
+  const player = getPlayer(state, seat);
+  if (player.bankrupt || player.buildLoan || protectedNow(state, seat))
+    return 0;
+  const tier = effectiveCreditTier(state, seat);
+  const limit = bankLoanLimit(state, seat);
+  if (tier === "S") return tile === null ? limit : 0;
+  if (tile === null) return 0;
+  const property = getProperty(state, tile);
+  if (
+    !property ||
+    property.owner !== seat ||
+    property.foreclosedDebt ||
+    player.extras?.p2pLoan?.tile === tile
+  )
+    return 0;
+  const terms = LOAN_RULES.tiers[tier];
+  const ltv =
+    careerOf(state, seat) === "appraiser"
+      ? Math.min(100, terms.loanToValuePercent + C.appraiserExtraLtvPercent)
+      : terms.loanToValuePercent;
+  return Math.min(
+    limit,
+    Math.floor((propertyInvestedValue(state, tile) * ltv) / 100),
+  );
+}
+/** Legal TakeBankLoan actions for this seat under rule 32. */
+function bankLoanActions(
+  state: PublicState,
+  seat: Seat,
+): Extract<Action, { type: "TakeBankLoan" }>[] {
+  if (!ruleOn(state, "bankLoans")) return [];
+  const player = getPlayer(state, seat);
+  if (player.bankrupt || player.buildLoan || protectedNow(state, seat))
+    return [];
+  if (effectiveCreditTier(state, seat) === "S")
+    return bankLoanOffer(state, seat, null) > 0
+      ? [{ type: "TakeBankLoan", tile: null }]
+      : [];
+  return player.properties
+    .filter((tile) => bankLoanOffer(state, seat, tile) > 0)
+    .map((tile) => ({ type: "TakeBankLoan" as const, tile }));
 }
 export function maxBuildLevel(
   state: PublicState,
@@ -594,12 +930,35 @@ export function maxBuildLevel(
   tileIndex: number,
   purchasing: boolean,
 ): BuildLevel {
-  const level = baseBuildLevel(state, seat, tileIndex, purchasing);
+  if (
+    ruleOn(state, "residentialZoning") &&
+    purchasing &&
+    getTile(tileIndex, state.config)?.kind === "city" &&
+    careerOf(state, seat) !== "inspector"
+  )
+    return 0;
+  const prop = getProperty(state, tileIndex);
+  if (prop?.extras?.rawLandReadyRound !== undefined) return 0;
+  let level = baseBuildLevel(state, seat, tileIndex, purchasing);
+  if (prop?.extras?.heritage) level = Math.min(level, 3) as BuildLevel;
   // Tier C borrowers may not raise a Hotel.
-  return state.config.constructionLoans === true &&
-    creditOf(getPlayer(state, seat)).tier === "C"
-    ? (Math.min(level, 3) as BuildLevel)
-    : level;
+  if (
+    (state.config.constructionLoans === true || ruleOn(state, "bankLoans")) &&
+    effectiveCreditTier(state, seat) === "C"
+  )
+    level = Math.min(level, 3) as BuildLevel;
+  // Planning Inspector weakness: at most 2 Hotels owned simultaneously.
+  if (careerOf(state, seat) === "inspector" && level >= 4) {
+    const hotels = state.properties.filter(
+      (property) =>
+        property.owner === seat &&
+        property.tile !== tileIndex &&
+        property.level >= 4,
+    ).length;
+    if (hotels >= C.inspectorMaxHotels)
+      level = Math.min(level, 3) as BuildLevel;
+  }
+  return level;
 }
 function baseBuildLevel(
   state: PublicState,
@@ -632,11 +991,23 @@ function optionalSale(state: PublicState, seat: Seat): boolean {
   );
 }
 export function propertyRefund(state: PublicState, tile: number): number {
-  return Math.floor(
-    (propertyInvestedValue(state, tile) *
-      (state.config.sellBackPercent ?? rules(state).sellBackPercent)) /
-      100,
-  );
+  const owner = propertyOwner(state, tile);
+  const basePct = state.config.sellBackPercent ?? rules(state).sellBackPercent;
+  const pct =
+    owner !== null && careerOf(state, owner) === "appraiser"
+      ? Math.min(100, basePct + C.appraiserExtraRefundPercent)
+      : basePct;
+  return Math.floor((propertyInvestedValue(state, tile) * pct) / 100);
+}
+/** Cash a sale nets after settling any bank loan secured on that property. */
+export function netSaleRefund(
+  state: PublicState,
+  seat: Seat,
+  tile: number,
+): number {
+  const refund = propertyRefund(state, tile);
+  const loan = getPlayer(state, seat).buildLoan;
+  return loan && loan.tile === tile ? Math.max(0, refund - loan.owed) : refund;
 }
 function purchaseCost(
   state: PublicState,
@@ -656,23 +1027,37 @@ function purchaseCost(
 /** A purchase price after a Black Friday discount, rounded up as a charge. */
 function buyCost(
   state: PublicState,
-  pending: { readonly tile: number; readonly discountPercent?: number },
+  pending: {
+    readonly tile: number;
+    readonly discountPercent?: number;
+    readonly seat?: Seat;
+  },
   level: BuildLevel,
 ): number {
+  const buyer = pending.seat ?? state.pending?.seat;
   const land = purchaseCost(state, pending.tile, 0);
-  const cost = marketCost(
+  let cost = marketCost(
     state,
     land,
     purchaseCost(state, pending.tile, level) - land,
-    state.pending?.seat,
+    buyer,
+    pending.tile,
+    level,
   );
+  // Auctioneer weakness: buying land directly from the Bank costs +10%.
+  if (buyer !== undefined && careerOf(state, buyer) === "auctioneer")
+    cost = percentOf(cost, C.auctioneerDirectBuyPercent);
+  // Broker skill deposit waiver: 15% off next unowned buy.
+  if (buyer !== undefined && getPlayer(state, buyer).extras?.brokerDepositReady)
+    cost = percentOf(cost, 100 - C.brokerDepositDiscountPercent);
   return pending.discountPercent
     ? Math.ceil((cost * (100 - pending.discountPercent)) / 100)
     : cost;
 }
 /**
  * What an opponent would pay to buy out this city at a level, or null when
- * the level (reference Hotel, prototype Landmark) or a resort is protected.
+ * the level (reference Hotel, prototype Landmark), a resort or Philanthropist
+ * weakness protects it.
  */
 export function buyoutPriceAt(
   state: PublicState,
@@ -680,12 +1065,48 @@ export function buyoutPriceAt(
   level: BuildLevel,
   buyer?: Seat,
 ): number | null {
-  const price = baseBuyoutPrice(state, tileIndex, level);
-  return price !== null &&
+  const owner = propertyOwner(state, tileIndex);
+  const extras = getProperty(state, tileIndex)?.extras;
+  const econ = economyOf(state);
+  if (
+    extras?.heritage ||
+    extras?.compound ||
+    (econ.marketFreezeUntilRound !== undefined &&
+      state.round < econ.marketFreezeUntilRound) ||
+    (ruleOn(state, "takeover") &&
+      level === 0 &&
+      owner !== null &&
+      careerOf(state, owner) === "detective")
+  )
+    return null;
+  // Community Sponsor weakness: cannot hostile-buyout a poorer player.
+  if (
     buyer !== undefined &&
-    careerOf(state, buyer) === "broker"
-    ? percentOf(price, X.brokerBuyoutPercent)
-    : price;
+    owner !== null &&
+    careerOf(state, buyer) === "philanthropist" &&
+    netWorth(state, owner) < netWorth(state, buyer)
+  )
+    return null;
+  let price = baseBuyoutPrice(state, tileIndex, level);
+  if (price === null) return null;
+  if (
+    ruleOn(state, "takeover") &&
+    level === 0 &&
+    buyer !== undefined &&
+    careerOf(state, buyer) === "lawyer"
+  )
+    price = percentOf(price, P.takeoverLawyerPercent);
+  if (
+    extras?.revaluedPercent !== undefined &&
+    extras.revaluedUntilRound !== undefined &&
+    state.round < extras.revaluedUntilRound
+  )
+    price = percentOf(price, extras.revaluedPercent);
+  if (buyer !== undefined && careerOf(state, buyer) === "broker")
+    price = percentOf(price, C.brokerBuyoutPercent);
+  if (buyer !== undefined && getPlayer(state, buyer).extras?.badDebtDiscount)
+    price = percentOf(price, C.bankerBadDebtDiscountPercent);
+  return price;
 }
 function baseBuyoutPrice(
   state: PublicState,
@@ -711,10 +1132,21 @@ function baseBuyoutPrice(
   );
 }
 /** Hosting again on the current host is free; moving the championship has a fee. */
-export function championshipCost(state: PublicState, tile: number): number {
-  return state.championshipHost?.tile === tile
-    ? 0
-    : rules(state).championshipFee;
+export function championshipCost(
+  state: PublicState,
+  tile: number,
+  seat?: Seat,
+): number {
+  if (state.championshipHost?.tile === tile) return 0;
+  let fee = rules(state).championshipFee;
+  const hostSeat = seat ?? state.pending?.seat;
+  if (hostSeat !== undefined) {
+    const career = careerOf(state, hostSeat);
+    if (career === "kol") fee = percentOf(fee, C.kolPromoDiscountPercent);
+    else if (career === "architect")
+      fee = percentOf(fee, C.architectDiscountPercent);
+  }
+  return fee;
 }
 /** The championship after hosting it on a tile: a prototype move restarts at ×2. */
 export function nextChampionship(
@@ -800,6 +1232,12 @@ export function actionCost(state: PublicState, action: Action): number {
             : 0;
     case "Bid":
       return pending.kind === "auction" ? nextBid(pending) : 0;
+    case "RepayLoan": {
+      const loan = getPlayer(state, pending.seat).buildLoan;
+      return loan ? earlyRepayCost(loan) : 0;
+    }
+    case "PlaygroundEstate":
+      return playgroundEstateCost(state, pending.seat, action.kind);
     default:
       return 0;
   }
@@ -819,6 +1257,8 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
     case "roll":
       return [
         { type: "Roll" },
+        ...careerSkillActions(state, seat),
+        ...playgroundActions(state, seat),
         ...financeActions(state, seat),
         ...offerActions(state, seat),
       ];
@@ -840,7 +1280,8 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
     case "auction":
       return [
         { type: "Decline" },
-        ...(player.cash >= nextBid(pending) && pending.leader !== seat
+        ...(player.cash >= nextBid(pending, careerOf(state, seat)) &&
+        pending.leader !== seat
           ? [{ type: "Bid" as const }]
           : []),
       ];
@@ -874,8 +1315,20 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
         : [{ type: "Roll" }];
     case "buy": {
       const actions: Action[] = [{ type: "Decline" }];
-      // Bankruptcy protection: nothing new may be bought or built.
-      if (protectedNow(state, seat)) return actions;
+      // Bankruptcy protection, frozen account, or side lockdown blocks buying.
+      const buyEcon = economyOf(state);
+      const buySide = Math.floor(
+        pending.tile / (boardSizeOf(state.config) / 4),
+      );
+      if (
+        protectedNow(state, seat) ||
+        (player.extras?.accountFrozenUntilRound !== undefined &&
+          state.round < player.extras.accountFrozenUntilRound) ||
+        (buyEcon.lockdownSide &&
+          state.round < buyEcon.lockdownSide.untilRound &&
+          buyEcon.lockdownSide.side === buySide)
+      )
+        return actions;
       const purchaseCap =
         state.config.hotelPurchaseRule === "staged-hotels"
           ? Math.min(
@@ -894,7 +1347,26 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
     }
     case "build": {
       const actions: Action[] = [{ type: "Decline" }];
-      if (protectedNow(state, seat)) return actions;
+      const buildEcon = economyOf(state);
+      const buildSide = Math.floor(
+        pending.tile / (boardSizeOf(state.config) / 4),
+      );
+      if (
+        protectedNow(state, seat) ||
+        (player.extras?.accountFrozenUntilRound !== undefined &&
+          state.round < player.extras.accountFrozenUntilRound) ||
+        (player.extras?.strikeUntilRound !== undefined &&
+          state.round < player.extras.strikeUntilRound) ||
+        (buildEcon.lockdownSide &&
+          state.round < buildEcon.lockdownSide.untilRound &&
+          buildEcon.lockdownSide.side === buildSide) ||
+        (buildEcon.stalledSide &&
+          state.round < buildEcon.stalledSide.untilRound &&
+          buildEcon.stalledSide.side === buildSide) ||
+        getProperty(state, pending.tile)?.extras?.rawLandReadyRound !==
+          undefined
+      )
+        return actions;
       actions.push(...estateActions(state, seat, pending.tile));
       if (player.control === "bot" && state.config.botCanBuild === false)
         return actions;
@@ -980,8 +1452,10 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
       return [
         ...(optionalSale(state, seat) ? [{ type: "Decline" as const }] : []),
         ...pending.targets.map((tile) => ({ type: "Sell" as const, tile })),
+        ...(player.cash < 0 ? bankLoanActions(state, seat) : []),
         ...(ruleOn(state, "chapter11") &&
         !player.extras?.usedProtection &&
+        careerOf(state, seat) !== "detective" &&
         player.cash < 0
           ? [{ type: "Chapter11" as const }]
           : []),
@@ -989,25 +1463,342 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
         ...(ruleOn(state, "reverseAuction") &&
         player.extras?.financeRound !== state.round
           ? pending.targets
-              .filter((tile) =>
-                state.turnOrder.some(
-                  (other) =>
-                    other !== seat &&
-                    getPlayer(state, other).cash >= auctionStart(state, tile),
-                ),
+              .filter(
+                (tile) =>
+                  tile !== player.buildLoan?.tile &&
+                  state.turnOrder.some(
+                    (other) =>
+                      other !== seat &&
+                      getPlayer(state, other).cash >= auctionStart(state, tile),
+                  ),
               )
               .map((tile) => ({ type: "AuctionProperty" as const, tile }))
           : []),
       ];
   }
 }
-/** Bank products a player may use before rolling (rules 10, 18, 27, 28). */
+/** Legal active career skill actions before rolling (3-round cooldown). */
+export function careerSkillActions(
+  state: PublicState,
+  seat: Seat,
+): Extract<Action, { type: "UseCareerSkill" }>[] {
+  const status = careerSkillStatus(state, seat);
+  if (!status.career || !status.ready) return [];
+  const player = getPlayer(state, seat);
+  if (player.bankrupt || protectedNow(state, seat)) return [];
+  const others = state.turnOrder.filter((other) => other !== seat);
+  switch (status.career) {
+    case "hui_master": {
+      if (ruleOn(state, "choiHui") && huiOf(state).pot > 0 && others.length > 0)
+        return [{ type: "UseCareerSkill" }];
+      return others
+        .filter((other) => getPlayer(state, other).cash > 0)
+        .map((target) => ({ type: "UseCareerSkill" as const, target }));
+    }
+    case "broker": {
+      const actions: Extract<Action, { type: "UseCareerSkill" }>[] = [];
+      if (!player.extras?.brokerDepositReady)
+        actions.push({ type: "UseCareerSkill" });
+      for (const property of state.properties) {
+        if (
+          property.owner === null &&
+          getTile(property.tile, state.config)?.kind === "city" &&
+          state.turnOrder.some(
+            (bidder) =>
+              getPlayer(state, bidder).cash >=
+              auctionStart(state, property.tile),
+          )
+        )
+          actions.push({ type: "UseCareerSkill", tile: property.tile });
+      }
+      return actions;
+    }
+    case "contractor":
+      return state.properties
+        .filter((property) => {
+          if (
+            property.owner === null ||
+            property.owner === seat ||
+            property.level >= 3 ||
+            getTile(property.tile, state.config)?.kind !== "city"
+          )
+            return false;
+          const next = (property.level + 1) as BuildLevel;
+          const baseBuild = Math.max(
+            0,
+            purchaseCost(state, property.tile, next) -
+              propertyInvestedValue(state, property.tile),
+          );
+          const ownerCost =
+            percentOf(baseBuild, C.contractorHelpDiscountPercent) +
+            C.contractorHelpFee;
+          return getPlayer(state, property.owner).cash >= ownerCost;
+        })
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "banker":
+      return [
+        { type: "UseCareerSkill", delta: 1 },
+        { type: "UseCareerSkill", delta: -1 },
+      ];
+    case "lawyer":
+      return player.extras?.lawyerImmunity ? [] : [{ type: "UseCareerSkill" }];
+    case "inspector":
+      return state.properties
+        .filter(
+          (property) =>
+            property.owner !== null &&
+            property.owner !== seat &&
+            (property.extras?.sealedUntilRound === undefined ||
+              state.round >= property.extras.sealedUntilRound),
+        )
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "kol":
+      return state.properties
+        .filter((property) => property.owner === seat)
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "stock_shark":
+      return player.cash >= C.sharkShortStake
+        ? [{ type: "UseCareerSkill" }]
+        : [];
+    case "logistics":
+      return player.extras?.diceAdjust !== undefined
+        ? []
+        : ([-2, -1, 1, 2] as const).map((delta) => ({
+            type: "UseCareerSkill" as const,
+            delta,
+          }));
+    case "architect":
+      return state.properties
+        .filter(
+          (property) =>
+            property.owner === seat &&
+            getTile(property.tile, state.config)?.kind === "city",
+        )
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "appraiser": {
+      const ownedCities = state.properties.filter(
+        (property) =>
+          property.owner !== null &&
+          getTile(property.tile, state.config)?.kind === "city",
+      );
+      return ownedCities.flatMap((property) => [
+        {
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+          delta: 1 as const,
+        },
+        {
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+          delta: -1 as const,
+        },
+      ]);
+    }
+    case "fnb_owner":
+      return state.properties
+        .filter((property) => property.owner !== null)
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "insurer":
+      return others
+        .filter((other) => getPlayer(state, other).cash >= C.insurerContractFee)
+        .map((target) => ({ type: "UseCareerSkill" as const, target }));
+    case "pawnbroker": {
+      if (player.cash < C.pawnPrincipal) return [];
+      return others
+        .filter((other) => {
+          const target = getPlayer(state, other);
+          if (target.extras?.p2pLoan) return false;
+          return target.properties.some(
+            (tile) =>
+              !getProperty(state, tile)?.foreclosedDebt &&
+              tile !== target.buildLoan?.tile,
+          );
+        })
+        .map((target) => ({ type: "UseCareerSkill" as const, target }));
+    }
+    case "ai_founder":
+      return state.properties
+        .filter(
+          (property) =>
+            property.owner === seat &&
+            property.level >= 1 &&
+            getTile(property.tile, state.config)?.kind === "city",
+        )
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "detective":
+      return others.map((target) => ({
+        type: "UseCareerSkill" as const,
+        target,
+      }));
+    case "auctioneer":
+      return state.properties
+        .filter((property) => {
+          const isTarget =
+            (property.owner === null &&
+              getTile(property.tile, state.config)?.kind === "city") ||
+            Boolean(property.foreclosedDebt);
+          if (!isTarget) return false;
+          const start = auctionStart(
+            state,
+            property.tile,
+            C.auctioneerSkillDiscountPercent,
+          );
+          return state.turnOrder.some(
+            (bidder) =>
+              bidder !== property.owner &&
+              getPlayer(state, bidder).cash >= start,
+          );
+        })
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+    case "accountant":
+      return others.map((target) => ({
+        type: "UseCareerSkill" as const,
+        target,
+      }));
+    case "philanthropist":
+      return others.length > 0 && player.cash >= C.philanthropistReliefGift
+        ? [{ type: "UseCareerSkill" }]
+        : [];
+    case "green_energy":
+      return state.properties
+        .filter((property) => property.owner === seat)
+        .map((property) => ({
+          type: "UseCareerSkill" as const,
+          tile: property.tile,
+        }));
+  }
+}
+/** Pre-roll San Choi expansion actions (rules 34, 35, 36, 38, 39, 40). */
+function playgroundActions(state: PublicState, seat: Seat): Action[] {
+  const player = getPlayer(state, seat);
+  if (player.bankrupt || protectedNow(state, seat)) return [];
+  const extras = player.extras ?? {};
+  const career = careerOf(state, seat);
+  const actions: Action[] = [];
+  if (
+    ruleOn(state, "playgroundEvents") &&
+    extras.playgroundCardRound !== state.round
+  )
+    actions.push({ type: "DrawPlaygroundCard" });
+  if (ruleOn(state, "hotLoan") && !extras.hotLoan)
+    actions.push({ type: "TakeHotLoan" });
+  if (ruleOn(state, "homestay")) {
+    const cost = playgroundEstateCost(state, seat, "homestay");
+    if (player.cash >= cost) {
+      for (const prop of state.properties) {
+        if (
+          prop.owner === seat &&
+          prop.level >= 1 &&
+          !prop.extras?.homestay &&
+          getTile(prop.tile, state.config)?.kind === "city"
+        )
+          actions.push({
+            type: "PlaygroundEstate",
+            kind: "homestay",
+            tile: prop.tile,
+          });
+      }
+    }
+  }
+  if (ruleOn(state, "heritageZone")) {
+    const cost = playgroundEstateCost(state, seat, "heritage");
+    if (player.cash >= cost) {
+      for (const prop of state.properties) {
+        if (
+          prop.owner === seat &&
+          prop.level >= 1 &&
+          prop.level < 4 &&
+          !prop.extras?.heritage &&
+          getTile(prop.tile, state.config)?.kind === "city"
+        )
+          actions.push({
+            type: "PlaygroundEstate",
+            kind: "heritage",
+            tile: prop.tile,
+          });
+      }
+    }
+  }
+  if (ruleOn(state, "compoundEstate")) {
+    const cost = playgroundEstateCost(state, seat, "compound");
+    if (player.cash >= cost) {
+      const minHouses =
+        career === "architect" || career === "contractor" ? 1 : 2;
+      for (const country of getBoardCountryIds(state.config)) {
+        if (!ownsCountry(state, seat, country)) continue;
+        const cities = getCountryCityTiles(country, state.config);
+        const ready =
+          cities.length > 0 &&
+          cities.every((c) => {
+            const p = getProperty(state, c.index);
+            return (
+              p !== undefined && p.level >= minHouses && !p.extras?.compound
+            );
+          });
+        if (ready)
+          actions.push({
+            type: "PlaygroundEstate",
+            kind: "compound",
+            tile: cities[0].index,
+          });
+      }
+    }
+  }
+  if (ruleOn(state, "residentialZoning")) {
+    const cost = playgroundEstateCost(state, seat, "zone");
+    if (player.cash >= cost) {
+      for (const prop of state.properties) {
+        const ready = prop.extras?.rawLandReadyRound;
+        if (
+          prop.owner === seat &&
+          ready !== undefined &&
+          (state.round >= ready || career === "inspector")
+        )
+          actions.push({
+            type: "PlaygroundEstate",
+            kind: "zone",
+            tile: prop.tile,
+          });
+      }
+    }
+  }
+  return actions;
+}
+/** Bank products a player may use before rolling (rules 10, 18, 27, 28, 32). */
 function financeActions(state: PublicState, seat: Seat): Action[] {
   const player = getPlayer(state, seat);
   const extras = player.extras ?? {};
+  const career = careerOf(state, seat);
   const actions: Action[] = [];
   // One bank operation per round, so a turn cannot be stalled indefinitely.
   if (extras.financeRound === state.round) return actions;
+  if (ruleOn(state, "bankLoans") && !protectedNow(state, seat)) {
+    if (player.buildLoan) {
+      if (player.cash >= earlyRepayCost(player.buildLoan))
+        actions.push({ type: "RepayLoan" });
+    } else actions.push(...bankLoanActions(state, seat));
+  }
   if (ruleOn(state, "bonds")) {
     if (player.cash >= X.bond) actions.push({ type: "BuyBond" });
     if ((extras.bonds ?? 0) > 0) actions.push({ type: "SellBond" });
@@ -1017,7 +1808,17 @@ function financeActions(state: PublicState, seat: Seat): Action[] {
       actions.push({ type: "Deposit" });
     if (extras.deposit) actions.push({ type: "Withdraw" });
   }
-  if (ruleOn(state, "venture") && player.cash >= X.ventureStake)
+  const ventureStake =
+    career === "stock_shark"
+      ? percentOf(X.ventureStake, C.sharkVentureStakePercent)
+      : X.ventureStake +
+        (career === "accountant" ? C.accountantHotMoneyFee : 0);
+  if (
+    ruleOn(state, "venture") &&
+    career !== "lawyer" &&
+    career !== "insurer" &&
+    player.cash >= ventureStake
+  )
     actions.push({ type: "Venture" });
   if (ruleOn(state, "insurance") && player.cash >= X.coverPremium) {
     if (!extras.disasterCover)
@@ -1034,18 +1835,29 @@ function estateActions(state: PublicState, seat: Seat, tile: number): Action[] {
   if (!property || !city || !isCityTile(city)) return [];
   const cash = getPlayer(state, seat).cash;
   const land = landPrice(state, tile);
+  const career = careerOf(state, seat);
   const actions: Action[] = [];
+  const mallCost =
+    career === "architect"
+      ? percentOf(
+          percentOf(land, X.mallLandPercent),
+          C.architectDiscountPercent,
+        )
+      : percentOf(land, X.mallLandPercent);
   if (
     ruleOn(state, "mall") &&
     property.level === 4 &&
     !property.extras?.mall &&
-    percentOf(land, X.mallLandPercent) <= cash
+    mallCost <= cash
   )
     actions.push({ type: "BuildMall" });
   const own = effectiveCountry(state, city);
+  const rezoneCost =
+    career === "lawyer" ? 0 : percentOf(land, X.rezoneLandPercent);
   if (
     ruleOn(state, "zoning") &&
-    percentOf(land, X.rezoneLandPercent) <= cash &&
+    career !== "detective" &&
+    rezoneCost <= cash &&
     !ownsCountry(state, seat, own as CountryId)
   ) {
     const size = boardSizeOf(state.config);
@@ -1062,20 +1874,42 @@ function estateActions(state: PublicState, seat: Seat, tile: number): Action[] {
   }
   return actions;
 }
-/** The next bid in an auction: the opening price, then 10% more each time. */
-export function nextBid(pending: {
-  readonly price: number;
-  readonly leader: Seat | null;
-}): number {
+/** The next bid in an auction: opening price, then +10% (+5% for Auctioneer). */
+export function nextBid(
+  pending: {
+    readonly price: number;
+    readonly leader: Seat | null;
+  },
+  bidderCareer?: Career,
+): number {
+  const step =
+    bidderCareer === "auctioneer"
+      ? C.auctioneerStepPercent
+      : X.auctionStepPercent;
   return pending.leader === null
     ? pending.price
-    : percentOf(pending.price, 100 + X.auctionStepPercent);
+    : percentOf(pending.price, 100 + step);
 }
-/** The opening price of an auction: half the property's value. */
-function auctionStart(state: PublicState, tile: number): number {
+/** The opening price of an auction: half the property's value, scaled by appraisal/skill. */
+function auctionStart(
+  state: PublicState,
+  tile: number,
+  discountPercent = 100,
+): number {
+  const property = getProperty(state, tile);
+  let base =
+    property?.owner === null
+      ? landPrice(state, tile)
+      : propertyInvestedValue(state, tile);
+  if (
+    property?.extras?.revaluedPercent !== undefined &&
+    property.extras.revaluedUntilRound !== undefined &&
+    state.round < property.extras.revaluedUntilRound
+  )
+    base = percentOf(base, property.extras.revaluedPercent);
   return Math.max(
     1,
-    percentOf(propertyInvestedValue(state, tile), X.auctionStartPercent),
+    percentOf(percentOf(base, X.auctionStartPercent), discountPercent),
   );
 }
 /** What a joint venture partner pays for half of a property (rule 12). */
@@ -1096,11 +1930,21 @@ function offerActions(state: PublicState, seat: Seat): Action[] {
   const actions: Action[] = [];
   const offer = (to: Seat, value: Offer) =>
     actions.push({ type: "Propose", to, offer: value });
-  if (ruleOn(state, "p2pLending") && !extras.p2pLoan) {
-    const collateral = [...own].sort(
-      (a, b) =>
-        landPrice(state, a.tile) - landPrice(state, b.tile) || a.tile - b.tile,
-    )[0];
+  if (
+    ruleOn(state, "p2pLending") &&
+    !extras.p2pLoan &&
+    careerOf(state, seat) !== "lawyer"
+  ) {
+    const collateral = own
+      .filter(
+        (property) =>
+          !property.foreclosedDebt && property.tile !== player.buildLoan?.tile,
+      )
+      .sort(
+        (a, b) =>
+          landPrice(state, a.tile) - landPrice(state, b.tile) ||
+          a.tile - b.tile,
+      )[0];
     if (collateral)
       for (const other of others)
         if (other.cash >= X.p2pPrincipal)
@@ -1466,6 +2310,42 @@ function resolver(
         (candidate) => candidate !== seat,
       ),
     });
+    // Detective passive: bank bounty when an opponent goes bankrupt / defaults.
+    for (const det of seatsWithCareer(state, "detective")) {
+      if (det !== seat)
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: det,
+          amount: C.detectiveBounty,
+          reason: "DetectiveBounty",
+        });
+    }
+    // Hui Master weakness: if a Hui circle is active when someone collapses,
+    // compensate the poorest remaining player 30,000 first.
+    if (
+      ruleOn(state, "choiHui") &&
+      huiOf(state).pot > 0 &&
+      state.turnOrder.length > 0
+    ) {
+      for (const master of seatsWithCareer(state, "hui_master")) {
+        const poorest = cashRankedOpponent(state, master, false);
+        if (poorest !== undefined) {
+          const comp = Math.min(
+            C.huiCollapseCompensation,
+            Math.max(0, getPlayer(state, master).cash),
+          );
+          if (comp > 0)
+            emit({
+              type: "MoneyTransferred",
+              from: master,
+              to: poorest,
+              amount: comp,
+              reason: "HuiCollapse",
+            });
+        }
+      }
+    }
   };
   /** Returns a used card to the discard pile of the deck it came from. */
   const discardUsed = (card: ChanceCard) => {
@@ -1492,13 +2372,27 @@ function resolver(
       player = getPlayer(state, seat);
       if (player.cash >= 0) return;
     }
-    const refund = player.properties.reduce(
-      (sum, tile) => sum + propertyRefund(state, tile),
+    const sellable = player.properties.filter(
+      (tile) => netSaleRefund(state, seat, tile) > 0,
+    );
+    const refund = sellable.reduce(
+      (sum, tile) => sum + netSaleRefund(state, seat, tile),
       0,
     );
-    if (player.cash + refund < 0 || player.properties.length === 0)
+    const loanRescue = bankLoanActions(state, seat).reduce((best, action) => {
+      const loan = bankLoanOffer(state, seat, action.tile);
+      const extra =
+        action.tile === null
+          ? loan
+          : Math.max(0, loan - netSaleRefund(state, seat, action.tile));
+      return Math.max(best, extra);
+    }, 0);
+    if (
+      player.cash + refund + loanRescue < 0 ||
+      (sellable.length === 0 && loanRescue === 0)
+    )
       bankrupt(seat, creditor);
-    else open({ kind: "sell", seat, targets: player.properties, creditor });
+    else open({ kind: "sell", seat, targets: sellable, creditor });
   };
   const payment = (
     from: Seat,
@@ -1511,11 +2405,81 @@ function resolver(
     // Bankruptcy protection freezes what the protected player owes.
     if (protectedNow(state, from)) return;
     if (to !== null && getPlayer(state, to).bankrupt) to = null;
+    const payerCareer = careerOf(state, from);
+    // Lawyer active skill: auto-cancels the next fine, tax or bad-card bank charge.
+    if (
+      to === null &&
+      getPlayer(state, from).extras?.lawyerImmunity &&
+      reason !== "BankLoan" &&
+      reason !== "ConstructionLoan" &&
+      reason !== "Foreclosure" &&
+      reason !== "CtpBailout" &&
+      reason !== "HuiContribution"
+    ) {
+      setExtras(from, { lawyerImmunity: undefined });
+      return;
+    }
+    // Profession passive & weakness modifiers on bank fines, disasters and scandals.
+    if (to === null) {
+      const disasterReasons = [
+        "CtpQuake",
+        "CtpCrisis",
+        "CtpRecession",
+        "CtpDisasterFund",
+      ];
+      const repairReasons = [
+        "CtpQuake",
+        "ChancePropertyRepair",
+        "FortuneStreetRepair",
+      ];
+      const legalFineReasons = [
+        "Audit",
+        "Parking Fine",
+        "ChanceSpeedFine",
+        "CtpTaxRaid",
+      ];
+      const mediaReasons = ["CtpScandal", "Charity", "Birthday", "CtpWedding"];
+      if (
+        (payerCareer === "philanthropist" || payerCareer === "detective") &&
+        reason === "CtpScandal"
+      )
+        return;
+      if (
+        (payerCareer === "inspector" || payerCareer === "green_energy") &&
+        (reason === "ChancePropertyRepair" || reason === "FortuneStreetRepair")
+      )
+        return;
+      if (payerCareer === "contractor" && repairReasons.includes(reason))
+        amount = percentOf(amount, C.contractorPenaltyPercent);
+      if (payerCareer === "kol") {
+        if (mediaReasons.includes(reason))
+          amount = percentOf(amount, C.kolPromoDiscountPercent);
+        else if (legalFineReasons.includes(reason))
+          amount *= C.kolFineMultiplier;
+      }
+      if (payerCareer === "insurer" && disasterReasons.includes(reason))
+        amount = percentOf(amount, C.insurerDamagePercent);
+      if (payerCareer === "appraiser" && legalFineReasons.includes(reason))
+        amount += C.appraiserLegalFee;
+      if (
+        payerCareer === "accountant" &&
+        (reason === "CtpPropertyTax" || reason === "CtpTaxRaid")
+      )
+        amount = percentOf(amount, C.accountantTaxPercent);
+      if (
+        payerCareer === "ai_founder" &&
+        (reason === "CtpCrisis" ||
+          reason === "CtpRecession" ||
+          reason === "CtpQuake")
+      )
+        amount += C.aiBlackSwanServerFee;
+    }
     if (
       state.config.giftCanBankrupt === false &&
       ["Birthday", "Charity", "Patron"].includes(reason)
     )
       amount = Math.min(amount, Math.max(0, getPlayer(state, from).cash));
+    if (amount <= 0) return;
     if (tile !== undefined && to !== null)
       emit({ type: "RentPaid", seat: from, owner: to, tile, amount });
     else emit({ type: "MoneyTransferred", from, to, amount, reason });
@@ -1540,7 +2504,17 @@ function resolver(
   const startDecision = () => {
     const player = getPlayer(state, state.activeSeat);
     if (ruleOn(state, "careers") && !player.extras?.career) {
-      open({ kind: "career", seat: player.seat, options: [...CAREERS] });
+      const taken = new Set(
+        state.players
+          .map((candidate) => candidate.extras?.career)
+          .filter((value): value is Career => value !== undefined),
+      );
+      const options = CAREERS.filter((career) => !taken.has(career));
+      open({
+        kind: "career",
+        seat: player.seat,
+        options: options.length > 0 ? options : [...CAREERS],
+      });
       return;
     }
     if (player.onIsland)
@@ -1556,7 +2530,10 @@ function resolver(
       open({
         kind: "travel",
         seat: player.seat,
-        fee: ECONOMY.worldTourFee,
+        fee:
+          careerOf(state, player.seat) === "logistics"
+            ? percentOf(ECONOMY.worldTourFee, C.logisticsTourDiscountPercent)
+            : ECONOMY.worldTourFee,
         targets: travelTargets(player),
       });
     else open({ kind: "roll", seat: player.seat });
@@ -1636,6 +2613,15 @@ function resolver(
           type: "EconomyChanged",
           economy: { ...economyOf(state), fund: 0 },
         });
+        // Community Sponsor passive: +25,000 fame bonus whenever the fund disburses.
+        for (const sponsor of seatsWithCareer(state, "philanthropist"))
+          emit({
+            type: "MoneyTransferred",
+            from: null,
+            to: sponsor,
+            amount: C.philanthropistFameBonus,
+            reason: "PhilanthropistBonus",
+          });
       }
     }
     if (
@@ -1645,6 +2631,8 @@ function resolver(
       const owned = state.properties.filter(
         (property) =>
           property.owner !== null &&
+          !property.extras?.heritage &&
+          !property.extras?.compound &&
           getTile(property.tile, state.config)?.kind === "city",
       );
       if (owned.length === 0) return;
@@ -1658,9 +2646,12 @@ function resolver(
       const taken = owned[index];
       if (!taken || taken.owner === null) return;
       const land = landPrice(state, taken.tile);
-      const amount =
+      let amount =
         percentOf(land, X.eminentLandPercent) +
         Math.max(0, propertyInvestedValue(state, taken.tile) - land);
+      const ownerCareer = careerOf(state, taken.owner);
+      if (ownerCareer === "inspector") amount = percentOf(amount, 120);
+      else if (ownerCareer === "appraiser") amount = percentOf(amount, 115);
       clearHost([taken.tile]);
       emit({
         type: "PropertySold",
@@ -1731,8 +2722,8 @@ function resolver(
         )
           payment(seat, property.owner, X.mallPassFee, "MallFee");
       }
-    // Transit tolls: a beach owner with two or more beaches charges passers-by.
-    if (ruleOn(state, "tolls") && steps > 1)
+    // Transit tolls: 2+ beaches under tolls rule, or 1+ beach for Logistics Tycoon.
+    if ((ruleOn(state, "tolls") || ruleOn(state, "careers")) && steps > 1)
       for (let step = 1; step < steps; step++) {
         const tile = (player.position + step) % size;
         const owner = propertyOwner(state, tile);
@@ -1740,7 +2731,9 @@ function resolver(
           owner !== null &&
           owner !== seat &&
           getTile(tile, state.config)?.kind === "resort" &&
-          resortCount(state, owner) >= X.tollResorts
+          ((ruleOn(state, "tolls") &&
+            resortCount(state, owner) >= X.tollResorts) ||
+            careerOf(state, owner) === "logistics")
         )
           payment(seat, owner, X.toll, "Toll");
       }
@@ -1757,16 +2750,22 @@ function resolver(
     const extras = player.extras ?? {};
     const bank = (amount: number, reason: string) =>
       emit({ type: "MoneyTransferred", from: null, to: seat, amount, reason });
-    if (ruleOn(state, "bonds") && extras.bonds)
+    if (ruleOn(state, "bonds") && extras.bonds) {
+      const bondPay = (extras.bonds / X.bond) * X.bondInterest * crossings;
       bank(
-        (extras.bonds / X.bond) * X.bondInterest * crossings,
+        careerOf(state, seat) === "ai_founder"
+          ? percentOf(bondPay, C.aiBondBonusPercent)
+          : bondPay,
         "BondInterest",
       );
+    }
     if (extras.deposit && player.laps >= extras.deposit.maturesLap) {
-      bank(
-        percentOf(extras.deposit.amount, 100 + X.depositInterestPercent),
-        "Deposit",
-      );
+      const rate =
+        X.depositInterestPercent +
+        (careerOf(state, seat) === "accountant"
+          ? C.accountantDepositBonusPercent
+          : 0);
+      bank(percentOf(extras.deposit.amount, 100 + rate), "Deposit");
       setExtras(seat, { deposit: undefined });
     }
     for (const cover of ["disasterCover", "defaultCover"] as const)
@@ -1791,26 +2790,43 @@ function resolver(
         prepend({ kind: "wins" });
       }
     }
+    const hotLoan = getPlayer(state, seat).extras?.hotLoan;
+    if (hotLoan && player.laps >= hotLoan.dueLap) {
+      setExtras(seat, { hotLoan: undefined });
+      if (getPlayer(state, seat).cash < hotLoan.owed) {
+        const curTier = creditOf(getPlayer(state, seat)).tier;
+        const dropped = curTier === "S" ? "A" : curTier === "A" ? "B" : "C";
+        emit({ type: "CreditChanged", seat, tier: dropped, onTime: 0 });
+      }
+      payment(seat, null, hotLoan.owed, "HotLoan");
+    }
     const until = getPlayer(state, seat).extras?.protectedUntilLap;
     if (until !== undefined && player.laps >= until) {
       setExtras(seat, { protectedUntilLap: undefined });
       insolvency(seat, null);
     }
   };
-  /** Disaster cover (rule 18) refunds most of a building lost to a quake. */
+  /** Disaster cover (rule 18) or Insurer career/contract refunds lost building value. */
   const coverQuake = (tile: number, from: BuildLevel, to: BuildLevel) => {
     const owner = propertyOwner(state, tile);
-    if (
-      owner === null ||
-      !ruleOn(state, "insurance") ||
-      !getPlayer(state, owner).extras?.disasterCover
-    )
-      return;
+    if (owner === null) return;
+    const ownerPlayer = getPlayer(state, owner);
+    const hasRuleCover =
+      ruleOn(state, "insurance") && Boolean(ownerPlayer.extras?.disasterCover);
+    const insured = ownerPlayer.extras?.insuredBy;
+    const hasCareerContract =
+      insured !== undefined && state.round < insured.untilRound;
+    const isInsurer = careerOf(state, owner) === "insurer";
+    if (!hasRuleCover && !hasCareerContract && !isInsurer) return;
     const rule = economyRule(state.config);
     const lost =
       getTileInvestedValue(tile, from, rule, state.config) -
       getTileInvestedValue(tile, to, rule, state.config);
-    const refund = Math.floor((lost * X.disasterCoverPercent) / 100);
+    const refundPct =
+      hasRuleCover || hasCareerContract
+        ? X.disasterCoverPercent
+        : C.insurerDamagePercent;
+    const refund = Math.floor((lost * refundPct) / 100);
     if (refund > 0)
       emit({
         type: "MoneyTransferred",
@@ -1823,6 +2839,7 @@ function resolver(
   /** Vacant land tax: empty cities count laps and pay once past the limit. */
   const taxVacantLand = (seat: Seat, crossings: number) => {
     if (!ruleOn(state, "vacantTax")) return;
+    const career = careerOf(state, seat);
     for (const property of state.properties) {
       if (
         property.owner !== seat ||
@@ -1839,8 +2856,13 @@ function resolver(
           tile: property.tile,
           extras: { ...property.extras, vacantLaps: laps },
         });
-      if (laps > X.vacantLapsAllowed)
-        payment(seat, null, X.vacantTax, "VacantTax");
+      if (laps > X.vacantLapsAllowed) {
+        let tax: number = X.vacantTax;
+        if (career === "broker") tax *= C.brokerVacantTaxMultiplier;
+        else if (career === "accountant")
+          tax = percentOf(tax, C.accountantTaxPercent);
+        payment(seat, null, tax, "VacantTax");
+      }
     }
   };
   /** Economic cycles and maintenance both read each move roll. */
@@ -1859,22 +2881,36 @@ function resolver(
           type: "EconomyChanged",
           economy: { ...economy, phase, doubles: 0 },
         });
-        if (phase === "recession" && ruleOn(state, "bubbles")) burstBubbles();
+        if (phase === "recession") {
+          if (ruleOn(state, "bubbles")) burstBubbles();
+          // AI Founder weakness: black-swan recession incurs 30,000 server upkeep.
+          for (const founder of seatsWithCareer(state, "ai_founder"))
+            payment(founder, null, C.aiBlackSwanServerFee, "ServerUpkeep");
+        }
       } else if (doubles !== economy.doubles)
         emit({ type: "EconomyChanged", economy: { ...economy, doubles } });
     }
     if (ruleOn(state, "maintenance")) {
       const player = getPlayer(state, seat);
+      const career = careerOf(state, seat);
       const odd = (dice[0] + dice[1]) % 2 === 1;
       let streak = odd ? (player.extras?.oddStreak ?? 0) + 1 : 0;
       if (streak >= X.oddRollsForMaintenance) {
         streak = 0;
-        const cost = buildingCount(
-          state,
-          seat,
-          X.maintenancePerHouse,
-          X.maintenancePerHotel,
-        );
+        const perHouse =
+          X.maintenancePerHouse +
+          (career === "architect" ? C.architectExtraUpkeepPerHouse : 0);
+        const perHotel =
+          X.maintenancePerHotel +
+          (career === "architect" ? C.architectExtraUpkeepPerHouse : 0);
+        let cost =
+          career === "inspector" || career === "green_energy"
+            ? 0
+            : buildingCount(state, seat, perHouse, perHotel);
+        if (career === "ai_founder" || career === "insurer")
+          cost = percentOf(cost, C.aiMaintenancePercent);
+        else if (career === "contractor")
+          cost = percentOf(cost, C.contractorPenaltyPercent);
         if (cost > 0 && player.cash >= cost)
           payment(seat, null, cost, "Maintenance");
         else if (cost > 0) {
@@ -1896,6 +2932,26 @@ function resolver(
           seat,
           extras: { ...player.extras, oddStreak: streak },
         });
+    }
+    if (ruleOn(state, "homestay")) {
+      const sum = dice[0] + dice[1];
+      for (const prop of state.properties) {
+        if (prop.owner === null || !prop.extras?.homestay) continue;
+        const oc = careerOf(state, prop.owner);
+        const triggers =
+          sum === 7 || sum === 11 || (sum === 9 && oc === "ai_founder");
+        if (!triggers) continue;
+        const pay =
+          (oc === "kol" ? P.homestayKolPayout : P.homestayPayout) +
+          (oc === "fnb_owner" ? P.homestayFnbBonus : 0);
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: prop.owner,
+          amount: pay,
+          reason: "Homestay",
+        });
+      }
     }
   };
   /** A recession bursts every country with three or more Hotels. */
@@ -1927,8 +2983,24 @@ function resolver(
       }
     }
   };
+  /** Each on-time repayment raises the borrower's credit record. */
+  const promoteCredit = (seat: Seat) => {
+    const onTime = creditOf(getPlayer(state, seat)).onTime + 1;
+    emit({
+      type: "CreditChanged",
+      seat,
+      tier:
+        onTime >= LOAN_RULES.onTimeForS
+          ? "S"
+          : onTime >= LOAN_RULES.onTimeForA
+            ? "A"
+            : "B",
+      onTime,
+    });
+  };
   /** Each pass of Start adds interest; a due loan is repaid or must be decided. */
   const serviceBuildLoan = (seat: Seat, crossings: number) => {
+    if (getPlayer(state, seat).bankrupt || protectedNow(state, seat)) return;
     // A foreclosed property is released once its debt can be paid.
     for (const property of state.properties) {
       const debt = property.foreclosedDebt;
@@ -1939,8 +3011,13 @@ function resolver(
     }
     const loan = getPlayer(state, seat).buildLoan;
     if (!loan) return;
+    // Contractor passive: first Start crossing on a construction loan is interest-free.
+    const freeFirst = Boolean(getPlayer(state, seat).extras?.loanFirstLapFree);
+    if (freeFirst) setExtras(seat, { loanFirstLapFree: undefined });
+    const billedCrossings = freeFirst ? Math.max(0, crossings - 1) : crossings;
     const owed =
-      loan.owed + Math.ceil((loan.principal * loan.rate) / 100) * crossings;
+      loan.owed +
+      Math.ceil((loan.principal * loan.rate) / 100) * billedCrossings;
     emit({ type: "BuildLoanChanged", seat, loan: { ...loan, owed } });
     const player = getPlayer(state, seat);
     if (player.laps < loan.dueLap) return;
@@ -1962,20 +3039,14 @@ function resolver(
       return;
     }
     if (player.cash >= owed) {
-      payment(seat, null, owed, "ConstructionLoan");
-      emit({ type: "BuildLoanChanged", seat, loan: null });
-      const onTime = creditOf(player).onTime + 1;
-      emit({
-        type: "CreditChanged",
+      payment(
         seat,
-        tier:
-          onTime >= LOAN_RULES.onTimeForS
-            ? "S"
-            : onTime >= LOAN_RULES.onTimeForA
-              ? "A"
-              : "B",
-        onTime,
-      });
+        null,
+        owed,
+        loan.tile === null ? "BankLoan" : "ConstructionLoan",
+      );
+      emit({ type: "BuildLoanChanged", seat, loan: null });
+      promoteCredit(seat);
     } else
       open({
         kind: "loan-due",
@@ -2022,6 +3093,15 @@ function resolver(
         pot: hui.pot + paid,
         paid: hui.paid.includes(seat) ? hui.paid : [...hui.paid, seat],
       });
+      // Hui Master passive: 5,000 commission from Bank on every Hui contribution.
+      for (const master of seatsWithCareer(state, "hui_master"))
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: master,
+          amount: C.huiCommission,
+          reason: "HuiCommission",
+        });
     }
     if (paid < due) bankrupt(seat, null);
   };
@@ -2085,23 +3165,59 @@ function resolver(
     const interest = bid ? nextHuiBid(pending) : pending.interest;
     const bidders = pending.bidders.slice(1);
     if (bid) bidders.push(pending.seat);
-    if (leader !== null && (bidders.length === 1 || interest >= X.huiMaxBid))
+    if (leader !== null && (bidders.length === 1 || interest >= X.huiMaxBid)) {
       awardHui(leader, interest, false);
-    else if (bidders.length === 0)
+      if (
+        state.status === "active" &&
+        state.pending === null &&
+        state.phase === "roll" &&
+        state.resolutionQueue.length === 0
+      )
+        startDecision();
+    } else if (bidders.length === 0) {
       // All passed. Keep the entire pot for the next collection period.
       setHui({ ...huiOf(state), paid: [] });
-    else open({ kind: "hui", seat: bidders[0], bidders, leader, interest });
+      if (
+        state.status === "active" &&
+        state.pending === null &&
+        state.phase === "roll" &&
+        state.resolutionQueue.length === 0
+      )
+        startDecision();
+    } else open({ kind: "hui", seat: bidders[0], bidders, leader, interest });
   };
   /** Opens an auction for the first bidder, or reports that nobody can bid. */
-  const startAuction = (tile: number, seller: Seat | null, owner: Seat) => {
-    const price = auctionStart(state, tile);
+  const startAuction = (
+    tile: number,
+    seller: Seat | null,
+    owner: Seat | null,
+    discountPercent = 100,
+  ) => {
+    const price = auctionStart(state, tile, discountPercent);
     const order = state.turnOrder;
-    const from = order.indexOf(owner);
+    const from =
+      owner !== null
+        ? order.indexOf(owner)
+        : order.indexOf(state.activeSeat) - 1;
     const bidders = [
-      ...order.slice(from + 1),
-      ...order.slice(0, Math.max(0, from)),
+      ...order.slice(Math.max(0, from + 1)),
+      ...order.slice(0, Math.max(0, from + 1)),
     ].filter((seat) => seat !== owner && getPlayer(state, seat).cash >= price);
     if (bidders.length === 0) return false;
+    // Foreclosure auction synergy: Broker gets first bid priority.
+    if (
+      seller === null &&
+      owner !== null &&
+      ruleOn(state, "foreclosureAuction")
+    ) {
+      const brokerIdx = bidders.findIndex(
+        (s) => careerOf(state, s) === "broker",
+      );
+      if (brokerIdx > 0) {
+        const [bro] = bidders.splice(brokerIdx, 1);
+        bidders.unshift(bro);
+      }
+    }
     open({
       kind: "auction",
       seat: bidders[0],
@@ -2135,8 +3251,16 @@ function resolver(
     pending: Extract<PendingDecision, { kind: "auction" }>,
   ) => {
     const owner = propertyOwner(state, pending.tile);
+    let salePrice = 0;
     if (pending.leader !== null && owner !== null) {
       clearHost([pending.tile]);
+      const finalPrice = getPlayer(state, pending.leader).extras
+        ?.badDebtDiscount
+        ? percentOf(pending.price, C.bankerBadDebtDiscountPercent)
+        : pending.price;
+      if (getPlayer(state, pending.leader).extras?.badDebtDiscount)
+        setExtras(pending.leader, { badDebtDiscount: undefined });
+      salePrice = finalPrice;
       emit({
         type: "PropertyGiven",
         seat: owner,
@@ -2147,8 +3271,19 @@ function resolver(
         type: "MoneyTransferred",
         from: pending.leader,
         to: pending.seller,
-        amount: pending.price,
+        amount: finalPrice,
         reason: "Auction",
+      });
+      prepend({ kind: "wins" });
+    } else if (pending.leader !== null && owner === null) {
+      // Unowned city auctioned by Broker or Auctioneer active skill.
+      salePrice = pending.price;
+      emit({
+        type: "PropertyBought",
+        seat: pending.leader,
+        tile: pending.tile,
+        level: 0,
+        amount: pending.price,
       });
       prepend({ kind: "wins" });
     } else if (pending.seller === null && owner !== null) {
@@ -2161,23 +3296,58 @@ function resolver(
         amount: 0,
       });
     }
-    // A debtor short of cash goes back to selling.
-    if (pending.seller !== null) insolvency(pending.seller, null);
-  };
-  /** The bank seizes the buildings and freezes the land until paid with a penalty. */
-  const foreclose = (seat: Seat, tile: number, owed: number) => {
-    const property = getProperty(state, tile);
-    if (property?.owner === seat && ruleOn(state, "foreclosureAuction")) {
-      // Rule 5: the seized property goes to a public auction at half its value.
-      emit({ type: "BuildLoanChanged", seat, loan: null });
-      emit({ type: "CreditChanged", seat, tier: "C", onTime: 0 });
-      if (!startAuction(tile, null, seat)) {
-        clearHost([tile]);
-        emit({ type: "PropertySold", seat, tile, amount: 0 });
-      }
-      return;
+    if (salePrice > 0) {
+      // Auctioneer passive: 10% commission (15% on foreclosure auctions).
+      const aucPct =
+        pending.seller === null && ruleOn(state, "foreclosureAuction")
+          ? P.foreclosureAuctioneerPercent
+          : C.auctioneerCommissionPercent;
+      for (const auc of seatsWithCareer(state, "auctioneer"))
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: auc,
+          amount: percentOf(salePrice, aucPct),
+          reason: "AuctionCommission",
+        });
+      // Broker passive: 10% brokerage commission when someone else wins an auction.
+      for (const bro of seatsWithCareer(state, "broker"))
+        if (bro !== pending.leader)
+          emit({
+            type: "MoneyTransferred",
+            from: null,
+            to: bro,
+            amount: percentOf(salePrice, C.brokerCommissionPercent),
+            reason: "BrokerCommission",
+          });
     }
-    if (property?.owner === seat) {
+    // A debtor short of cash goes back to selling; pre-roll auctions return to roll.
+    if (pending.seller !== null) insolvency(pending.seller, null);
+    else if (
+      state.status === "active" &&
+      state.pending === null &&
+      state.phase === "roll" &&
+      state.resolutionQueue.length === 0
+    )
+      startDecision();
+  };
+  /**
+   * Default on a bank loan: seize/freeze the pledged property when still owned;
+   * otherwise (tier-S unsecured or lost collateral) charge the debt directly.
+   */
+  const foreclose = (seat: Seat, tile: number | null, owed: number) => {
+    const property = tile === null ? undefined : getProperty(state, tile);
+    if (tile !== null && property?.owner === seat) {
+      if (ruleOn(state, "foreclosureAuction")) {
+        // Rule 5: the seized property goes to a public auction at half its value.
+        emit({ type: "BuildLoanChanged", seat, loan: null });
+        emit({ type: "CreditChanged", seat, tier: "C", onTime: 0 });
+        if (!startAuction(tile, null, seat)) {
+          clearHost([tile]);
+          emit({ type: "PropertySold", seat, tile, amount: 0 });
+        }
+        return;
+      }
       if (property.level > 0)
         emit({ type: "PropertyDowngraded", tile, level: 0 });
       emit({
@@ -2187,9 +3357,14 @@ function resolver(
           (owed * (100 + LOAN_RULES.foreclosurePenaltyPercent)) / 100,
         ),
       });
+      emit({ type: "BuildLoanChanged", seat, loan: null });
+      emit({ type: "CreditChanged", seat, tier: "C", onTime: 0 });
+      if (getPlayer(state, seat).cash < 0) insolvency(seat, null);
+      return;
     }
     emit({ type: "BuildLoanChanged", seat, loan: null });
     emit({ type: "CreditChanged", seat, tier: "C", onTime: 0 });
+    payment(seat, null, owed, "BankLoan");
   };
   /** A jump that neither walks the board nor counts a lap. */
   const teleport = (seat: Seat, target: number) => {
@@ -2224,6 +3399,12 @@ function resolver(
     }
     const isDouble = dice[0] === dice[1];
     const isEscapeRoll = player.onIsland;
+    // Lawyer passive: +1 die margin when rolling to escape the Island.
+    const escaped =
+      isEscapeRoll &&
+      (isDouble ||
+        (careerOf(state, seat) === "lawyer" &&
+          Math.abs(dice[0] - dice[1]) <= 1));
     emit({
       type: "DiceRolled",
       seat,
@@ -2232,7 +3413,7 @@ function resolver(
       purpose: isEscapeRoll ? "escape" : "move",
     });
     emit({ type: "TurnPhaseChanged", phase: "resolve" });
-    if (isEscapeRoll && !isDouble) {
+    if (isEscapeRoll && !escaped) {
       const islandTurns = player.islandTurns + 1;
       emit({ type: "IslandEscapeFailed", seat, islandTurns });
       if (islandTurns >= rules(state).islandMaxFailedEscapes)
@@ -2256,7 +3437,11 @@ function resolver(
         turnEnded: false,
       });
       afterMoveRoll(seat, dice);
-      move(seat, dice[0] + dice[1]);
+      // Logistics active skill: signed +/-1..2 adjustment to move total.
+      const adjust = getPlayer(state, seat).extras?.diceAdjust;
+      if (adjust !== undefined) setExtras(seat, { diceAdjust: undefined });
+      const steps = Math.max(1, dice[0] + dice[1] + (adjust ?? 0));
+      move(seat, steps);
       prepend({ kind: "landing", seat }, { kind: "finish" });
     }
   };
@@ -3042,6 +4227,8 @@ function resolver(
             (property) =>
               property.owner !== null &&
               property.owner !== seat &&
+              !property.extras?.heritage &&
+              !property.extras?.compound &&
               property.level > 0 &&
               property.level < 5 &&
               getTile(property.tile, state.config)?.kind === "city",
@@ -3051,9 +4238,11 @@ function resolver(
         break;
       }
       case "Land Swap": {
-        // Protected cities (Landmarks, reference Hotels) never change hands.
+        // Protected cities (Landmarks, reference Hotels, Heritage, Compound) never change hands.
         const swappable = (property: PropertyState) =>
           getTile(property.tile, state.config)?.kind === "city" &&
+          !property.extras?.heritage &&
+          !property.extras?.compound &&
           property.level < rules(state).protectedLevel;
         const price = (tile: number) => landPrice(state, tile);
         const own = state.properties
@@ -3304,11 +4493,27 @@ function resolver(
   /** Opens a build decision on an own city that can still rise. */
   const offerBuild = (seat: Seat, tileIndex: number) => {
     const property = getProperty(state, tileIndex);
+    const builder = getPlayer(state, seat);
+    const econ = economyOf(state);
+    const tileSide = Math.floor(tileIndex / (boardSizeOf(state.config) / 4));
     if (
       getTile(tileIndex, state.config)?.kind !== "city" ||
       property?.owner !== seat ||
       property.level >= 5 ||
-      property.foreclosedDebt
+      property.foreclosedDebt ||
+      property.extras?.rawLandReadyRound !== undefined ||
+      (property.extras?.sealedUntilRound !== undefined &&
+        state.round < property.extras.sealedUntilRound) ||
+      (builder.extras?.accountFrozenUntilRound !== undefined &&
+        state.round < builder.extras.accountFrozenUntilRound) ||
+      (builder.extras?.strikeUntilRound !== undefined &&
+        state.round < builder.extras.strikeUntilRound) ||
+      (econ.lockdownSide &&
+        state.round < econ.lockdownSide.untilRound &&
+        econ.lockdownSide.side === tileSide) ||
+      (econ.stalledSide &&
+        state.round < econ.stalledSide.untilRound &&
+        econ.stalledSide.side === tileSide)
     )
       return;
     const maxLevel = maxBuildLevel(state, seat, tileIndex, false);
@@ -3328,6 +4533,38 @@ function resolver(
     discount = null;
     const tile = getTile(player.position, state.config);
     if (!tile) throw new Error("Invalid board tile");
+    // F&B Chain Owner passive (+10k on/adjacent to built properties) and active pop-up booth (+15k).
+    if (ruleOn(state, "careers")) {
+      const size = boardSizeOf(state.config);
+      const landedProp = getProperty(state, tile.index);
+      const booth = landedProp?.extras?.fnbBooth;
+      if (
+        booth &&
+        state.round < booth.untilRound &&
+        booth.owner !== seat &&
+        !getPlayer(state, booth.owner).bankrupt
+      )
+        payment(seat, booth.owner, C.fnbBoothBonus, "FnBBooth");
+      const nearbyBuiltFnbOwners = new Set<Seat>();
+      for (const offset of [-1, 0, 1]) {
+        const near = getProperty(state, (tile.index + offset + size) % size);
+        if (
+          near &&
+          near.owner !== null &&
+          near.owner !== seat &&
+          near.level >= 1 &&
+          careerOf(state, near.owner) === "fnb_owner"
+        )
+          nearbyBuiltFnbOwners.add(near.owner);
+      }
+      const fnbFee =
+        ruleOn(state, "cornerGoldLand") && isCornerAdjacent(state, tile.index)
+          ? P.cornerFnbBonus
+          : C.fnbPassiveBonus;
+      for (const fnbSeat of nearbyBuiltFnbOwners)
+        payment(seat, fnbSeat, fnbFee, "FnBDrinks");
+      if (getPlayer(state, seat).bankrupt || state.pending !== null) return;
+    }
     switch (tile.kind) {
       case "city":
       case "resort": {
@@ -3337,7 +4574,7 @@ function resolver(
           // Without the cash for even the land, everyone sees why nothing opens.
           const price = buyCost(
             state,
-            { tile: tile.index, discountPercent: off },
+            { tile: tile.index, discountPercent: off, seat },
             0,
           );
           if (player.cash < price)
@@ -3370,15 +4607,67 @@ function resolver(
           }
           offerBuild(seat, tile.index);
         } else {
+          let rentDue = propertyRent(state, tile.index);
+          // Green Energy passive: owning a utility/resort adds 15,000 x dice roll bonus.
+          if (
+            tile.kind === "resort" &&
+            careerOf(state, property.owner) === "green_energy" &&
+            state.lastRoll?.seat === seat
+          )
+            rentDue +=
+              (state.lastRoll.dice[0] + state.lastRoll.dice[1]) *
+              C.greenUtilityDiceBonus;
           const amount = freeRent
             ? 0
-            : allianceRent(
-                state,
-                seat,
-                property.owner,
-                propertyRent(state, tile.index),
-              );
-          prepend({ kind: "buyout", seat, tile: tile.index });
+            : allianceRent(state, seat, property.owner, rentDue);
+          const ownerCareer = careerOf(state, property.owner);
+          const extraFees: ResolutionTask[] = [];
+          if (!freeRent) {
+            if (property.extras?.busStop)
+              extraFees.push({
+                kind: "payment",
+                from: seat,
+                to: property.owner,
+                amount:
+                  P.busStopBonus +
+                  (ownerCareer === "logistics" ? 10_000 : 0) +
+                  (ownerCareer === "fnb_owner" ? 5_000 : 0),
+                reason: "BusStop",
+              });
+            if (property.extras?.mediaPromo)
+              extraFees.push({
+                kind: "payment",
+                from: seat,
+                to: property.owner,
+                amount:
+                  P.mediaPromoStopFee +
+                  (ownerCareer === "ai_founder" ? 20_000 : 0) +
+                  (ownerCareer === "fnb_owner" ? 10_000 : 0),
+                reason: "MediaPromo",
+              });
+            if (property.extras?.nationalGrid)
+              extraFees.push({
+                kind: "payment",
+                from: seat,
+                to: property.owner,
+                amount: ownerCareer === "green_energy" ? 25_000 : 15_000,
+                reason: "NationalGrid",
+              });
+            if (
+              economyOf(state).smartCityEra &&
+              (property.level >= 4 ||
+                property.extras?.mall ||
+                property.extras?.commercialComplex)
+            )
+              extraFees.push({
+                kind: "payment",
+                from: seat,
+                to: property.owner,
+                amount: P.smartCityStopBonus,
+                reason: "SmartCityFee",
+              });
+          }
+          prepend(...extraFees, { kind: "buyout", seat, tile: tile.index });
           const cards = player.heldCards.filter(isRentCard);
           if (freeRent) break;
           if (cards.length > 0 && amount > 0)
@@ -3416,16 +4705,21 @@ function resolver(
         if (targets.length) open({ kind: "host", seat, targets });
         break;
       }
-      case "tax":
+      case "tax": {
+        const taxCareer = careerOf(state, seat);
         if (ruleOn(state, "progressiveTax")) {
           const worth = netWorth(state, seat);
-          const percent =
+          let percent =
             worth < X.taxFreeBelow
               ? 0
               : worth <= X.taxLowUpTo
                 ? X.taxLowPercent
                 : X.taxHighPercent;
-          const amount = percentOf(Math.max(0, player.cash), percent);
+          if (percent > 0 && taxCareer === "banker")
+            percent += C.bankerTaxExtraPercent;
+          let amount = percentOf(Math.max(0, player.cash), percent);
+          if (taxCareer === "accountant")
+            amount = percentOf(amount, C.accountantTaxPercent);
           if (amount > 0)
             prepend({
               kind: "payment",
@@ -3436,24 +4730,32 @@ function resolver(
             });
           break;
         }
-        prepend({
-          kind: "payment",
-          from: seat,
-          to: null,
-          amount: Math.max(
-            rules(state).minimumTax,
-            Math.ceil(
-              (player.properties.reduce(
-                (sum, index) => sum + propertyInvestedValue(state, index),
-                0,
-              ) *
-                ECONOMY.taxPercent) /
-                100,
-            ),
+        const baseTaxPct =
+          ECONOMY.taxPercent +
+          (taxCareer === "banker" ? C.bankerTaxExtraPercent : 0);
+        let amount = Math.max(
+          rules(state).minimumTax,
+          Math.ceil(
+            (player.properties.reduce(
+              (sum, index) => sum + propertyInvestedValue(state, index),
+              0,
+            ) *
+              baseTaxPct) /
+              100,
           ),
-          reason: "Tax",
-        });
+        );
+        if (taxCareer === "accountant")
+          amount = percentOf(amount, C.accountantTaxPercent);
+        if (amount > 0)
+          prepend({
+            kind: "payment",
+            from: seat,
+            to: null,
+            amount,
+            reason: "Tax",
+          });
         break;
+      }
       case "chance":
         chance(seat, chanceVariant(tile));
         break;
@@ -3516,6 +4818,24 @@ function resolver(
               amount: share.amount,
               reason: "RentShare",
             });
+          if (
+            paid &&
+            extras?.angelInvestor !== undefined &&
+            extras.angelInvestor !== task.to &&
+            !getPlayer(state, extras.angelInvestor).bankrupt
+          ) {
+            const pct =
+              careerOf(state, extras.angelInvestor) === "ai_founder" ? 40 : 30;
+            const angelAmt = Math.floor((task.amount * pct) / 100);
+            if (angelAmt > 0)
+              emit({
+                type: "MoneyTransferred",
+                from: task.to,
+                to: extras.angelInvestor,
+                amount: angelAmt,
+                reason: "AngelShare",
+              });
+          }
           break;
         }
         case "buyout": {
@@ -3559,6 +4879,46 @@ function resolver(
           break;
       }
     }
+    if (
+      state.status === "active" &&
+      state.pending === null &&
+      state.phase === "roll" &&
+      state.resolutionQueue.length === 0
+    ) {
+      if (checkWins()) return;
+      if (getPlayer(state, state.activeSeat).bankrupt) endTurn();
+      else startDecision();
+    }
+  };
+  /** Checks foundation collapse (rule 37) when raising 2+ house levels at once. */
+  const checkFoundationCollapse = (
+    seat: Seat,
+    tile: number,
+    levelsAdded: number,
+  ) => {
+    if (!ruleOn(state, "foundationCollapse") || levelsAdded < 2) return;
+    const career = careerOf(state, seat);
+    const prop = getProperty(state, tile);
+    const p = getPlayer(state, seat);
+    const protectedProp =
+      career === "insurer" ||
+      Boolean(p.extras?.disasterCover) ||
+      (p.extras?.insuredBy !== undefined &&
+        state.round < p.extras.insuredBy.untilRound) ||
+      (prop?.extras?.insuredUntilRound !== undefined &&
+        state.round < prop.extras.insuredUntilRound);
+    if (protectedProp || !prop || prop.level < 1) return;
+    let die = rollDie();
+    if (die === 1 && career === "contractor") die = rollDie();
+    if (die !== 1) return;
+    if (p.cash >= P.collapseFine)
+      payment(seat, null, P.collapseFine, "FoundationCollapse");
+    else
+      emit({
+        type: "PropertyDowngraded",
+        tile,
+        level: (prop.level - 1) as BuildLevel,
+      });
   };
   const act = (seat: Seat, action: Action) => {
     const pending = state.pending;
@@ -3596,19 +4956,46 @@ function resolver(
         break;
       case "Buy":
         if (pending.kind === "buy") {
+          const amount = buyCost(state, pending, action.level);
+          if (getPlayer(state, seat).extras?.brokerDepositReady)
+            setExtras(seat, { brokerDepositReady: undefined });
+          if (
+            action.level > 0 &&
+            getPlayer(state, seat).extras?.buildPermitReady
+          )
+            setExtras(seat, { buildPermitReady: undefined });
           emit({
             type: "PropertyBought",
             seat,
             tile: pending.tile,
             level: action.level,
-            amount: buyCost(state, pending, action.level),
+            amount,
           });
+          if (
+            ruleOn(state, "residentialZoning") &&
+            getTile(pending.tile, state.config)?.kind === "city" &&
+            careerOf(state, seat) !== "inspector"
+          ) {
+            const prop = getProperty(state, pending.tile);
+            emit({
+              type: "PropertyExtrasChanged",
+              tile: pending.tile,
+              extras: {
+                ...prop?.extras,
+                rawLandReadyRound: state.round + P.zoningWaitRounds,
+              },
+            });
+          }
+          checkFoundationCollapse(seat, pending.tile, action.level);
           prepend({ kind: "wins" });
         }
         break;
       case "Build":
         if (pending.kind === "build") {
+          const prevLevel = getProperty(state, pending.tile)?.level ?? 0;
           const amount = buildCost(state, pending.tile, action.level);
+          if (getPlayer(state, seat).extras?.buildPermitReady)
+            setExtras(seat, { buildPermitReady: undefined });
           if (action.level === 5) clearHost([pending.tile]);
           if (action.loan) {
             const principal = buildLoanOffer(state, seat, pending.tile, amount);
@@ -3627,10 +5014,13 @@ function resolver(
                 tile: pending.tile,
                 principal,
                 owed: principal,
-                rate: LOAN_RULES.tiers[creditOf(player).tier].ratePercent,
+                rate: loanRatePercent(state, seat),
                 dueLap: player.laps + LOAN_RULES.termLaps,
               },
             });
+            // Contractor passive: first Start crossing on a construction loan is interest-free.
+            if (careerOf(state, seat) === "contractor")
+              setExtras(seat, { loanFirstLapFree: true });
           }
           emit({
             type: "PropertyUpgraded",
@@ -3640,13 +5030,31 @@ function resolver(
             amount,
             free: false,
           });
+          // Planning Inspector passive: collect 10,000 fee when an opponent builds a Hotel.
+          if (action.level >= 4) {
+            for (const insp of seatsWithCareer(state, "inspector"))
+              if (insp !== seat)
+                prepend({
+                  kind: "payment",
+                  from: seat,
+                  to: insp,
+                  amount: C.inspectorFee,
+                  reason: "InspectorFee",
+                });
+          }
+          checkFoundationCollapse(seat, pending.tile, action.level - prevLevel);
         }
         break;
       case "Buyout":
         if (pending.kind === "buyout") {
           const owner = propertyOwner(state, pending.tile);
           if (owner === null) throw new Error("Buyout requires owner");
+          const hadGhostSign = Boolean(
+            getProperty(state, pending.tile)?.extras?.ghostSign,
+          );
           clearHost([pending.tile]);
+          if (getPlayer(state, seat).extras?.badDebtDiscount)
+            setExtras(seat, { badDebtDiscount: undefined });
           emit({
             type: "BoughtOut",
             seat,
@@ -3654,6 +5062,37 @@ function resolver(
             tile: pending.tile,
             amount: pending.price,
           });
+          if (hadGhostSign) {
+            const prop = getProperty(state, pending.tile);
+            emit({
+              type: "PropertyExtrasChanged",
+              tile: pending.tile,
+              extras: { ...prop?.extras, ghostSign: undefined },
+            });
+            const buyerCareer = careerOf(state, seat);
+            if (
+              buyerCareer !== "inspector" &&
+              buyerCareer !== "appraiser" &&
+              buyerCareer !== "detective"
+            )
+              prepend({
+                kind: "payment",
+                from: seat,
+                to: null,
+                amount: 30_000,
+                reason: "GhostSurvey",
+              });
+          }
+          // Broker passive: 10% brokerage commission when another player buys out a city.
+          for (const bro of seatsWithCareer(state, "broker"))
+            if (bro !== seat)
+              emit({
+                type: "MoneyTransferred",
+                from: null,
+                to: bro,
+                amount: percentOf(pending.price, C.brokerCommissionPercent),
+                reason: "BrokerCommission",
+              });
           prepend(
             { kind: "wins" },
             ...(state.config.buildAfterBuyout === true
@@ -3665,8 +5104,23 @@ function resolver(
       case "Sell":
         if (pending.kind === "sell") {
           const amount = propertyRefund(state, action.tile);
+          const loan = getPlayer(state, seat).buildLoan;
           clearHost([action.tile]);
           emit({ type: "PropertySold", seat, tile: action.tile, amount });
+          if (loan && loan.tile === action.tile) {
+            const repay = Math.min(amount, loan.owed);
+            if (repay > 0)
+              emit({
+                type: "MoneyTransferred",
+                from: seat,
+                to: null,
+                amount: repay,
+                reason: "BankLoan",
+              });
+            emit({ type: "BuildLoanChanged", seat, loan: null });
+            if (repay < loan.owed)
+              emit({ type: "CreditChanged", seat, tier: "C", onTime: 0 });
+          }
           insolvency(seat, pending.creditor);
           // A settled seller keeps the phase until they decline it.
           if (state.pending === null) {
@@ -3827,6 +5281,10 @@ function resolver(
         if (pending.kind === "offer") {
           const { from, offer } = pending;
           if (offer.type === "loan") {
+            const repay =
+              careerOf(state, seat) === "pawnbroker"
+                ? percentOf(X.p2pPrincipal, 100 + C.pawnRatePercent)
+                : X.p2pRepay;
             emit({
               type: "MoneyTransferred",
               from: seat,
@@ -3837,11 +5295,23 @@ function resolver(
             setExtras(from, {
               p2pLoan: {
                 lender: seat,
-                owed: X.p2pRepay,
+                owed: repay,
                 dueLap: getPlayer(state, from).laps + X.p2pLaps,
                 tile: offer.tile,
               },
             });
+            // Hui Master passive: 5,000 commission on every P2P loan deal.
+            for (const master of seatsWithCareer(state, "hui_master"))
+              emit({
+                type: "MoneyTransferred",
+                from: null,
+                to: master,
+                amount: C.huiCommission,
+                reason: "HuiCommission",
+              });
+            // Accountant weakness: +15,000 fee on hot-money P2P loans.
+            if (careerOf(state, from) === "accountant")
+              payment(from, null, C.accountantHotMoneyFee, "HotMoneyFee");
           } else if (offer.type === "venture" || offer.type === "lease") {
             const property = getProperty(state, offer.tile);
             if (offer.type === "venture")
@@ -3868,7 +5338,8 @@ function resolver(
             setExtras(seat, { ally: from });
           }
         }
-        startDecision();
+        if (state.pending === null && state.status === "active")
+          startDecision();
         break;
       case "AuctionProperty":
         setExtras(seat, { financeRound: state.round });
@@ -3878,7 +5349,11 @@ function resolver(
         if (pending.kind === "hui") continueHui(pending, true);
         if (pending.kind === "auction")
           continueAuction(
-            { ...pending, price: nextBid(pending), leader: seat },
+            {
+              ...pending,
+              price: nextBid(pending, careerOf(state, seat)),
+              leader: seat,
+            },
             seat,
           );
         break;
@@ -3887,6 +5362,424 @@ function resolver(
           setExtras(seat, { career: action.career });
         startDecision();
         break;
+      case "UseCareerSkill": {
+        const career = careerOf(state, seat);
+        if (!career) {
+          startDecision();
+          break;
+        }
+        setExtras(seat, {
+          skillReadyRound: state.round + C.skillCooldownRounds,
+        });
+        let openedSubDecision = false;
+        switch (career) {
+          case "hui_master": {
+            if (
+              ruleOn(state, "choiHui") &&
+              huiOf(state).pot > 0 &&
+              state.turnOrder.length > 1
+            ) {
+              const hui = huiOf(state);
+              const bidders = state.turnOrder.filter(
+                (member) => !hui.collected.includes(member),
+              );
+              if (bidders.length > 1) {
+                open({
+                  kind: "hui",
+                  seat: bidders[0],
+                  bidders,
+                  leader: null,
+                  interest: 0,
+                });
+                openedSubDecision = true;
+              } else if (bidders.length === 1) {
+                awardHui(bidders[0], 0, true);
+              }
+            } else if (action.target !== undefined) {
+              const target = getPlayer(state, action.target);
+              const fee = Math.min(
+                C.huiHotLoanCollect,
+                Math.floor((Math.max(0, target.cash) * 30) / 100),
+              );
+              if (fee > 0) payment(action.target, seat, fee, "HuiHotLoan");
+            }
+            break;
+          }
+          case "broker": {
+            if (action.tile !== undefined) {
+              openedSubDecision = startAuction(action.tile, null, null);
+            }
+            if (!openedSubDecision)
+              setExtras(seat, { brokerDepositReady: true });
+            break;
+          }
+          case "contractor": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (
+              tile !== undefined &&
+              property &&
+              property.owner !== null &&
+              property.owner !== seat &&
+              property.level < 3
+            ) {
+              const next = (property.level + 1) as BuildLevel;
+              const baseBuild = Math.max(
+                0,
+                purchaseCost(state, tile, next) -
+                  propertyInvestedValue(state, tile),
+              );
+              const discounted = percentOf(
+                baseBuild,
+                C.contractorHelpDiscountPercent,
+              );
+              emit({
+                type: "PropertyUpgraded",
+                seat: property.owner,
+                tile,
+                level: next,
+                amount: discounted,
+                free: false,
+              });
+              payment(
+                property.owner,
+                seat,
+                C.contractorHelpFee,
+                "ContractorFee",
+              );
+            }
+            break;
+          }
+          case "banker": {
+            const dir = action.delta === -1 ? -1 : 1;
+            const economy = economyOf(state);
+            const phases = ["recession", "stable", "boom"] as const;
+            const idx = phases.indexOf(economy.phase);
+            const nextPhase = phases[Math.max(0, Math.min(2, idx + dir))];
+            if (ruleOn(state, "cycles") && nextPhase !== economy.phase) {
+              emit({
+                type: "EconomyChanged",
+                economy: { ...economy, phase: nextPhase, doubles: 0 },
+              });
+            } else {
+              emit({
+                type: "MoneyTransferred",
+                from: null,
+                to: seat,
+                amount: C.bankerDividend,
+                reason: "BankerRateSkill",
+              });
+            }
+            setExtras(seat, { badDebtDiscount: true });
+            break;
+          }
+          case "lawyer":
+            setExtras(seat, { lawyerImmunity: true });
+            break;
+          case "inspector": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property && property.owner !== null) {
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: {
+                  ...property.extras,
+                  sealedUntilRound: state.round + C.inspectorSealRounds,
+                },
+              });
+            }
+            break;
+          }
+          case "kol": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property && property.owner === seat) {
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: {
+                  ...property.extras,
+                  trendUntilRound: state.round + C.kolTrendRounds,
+                },
+              });
+            }
+            break;
+          }
+          case "stock_shark": {
+            const die = rollDie();
+            emit({
+              type: "MoneyTransferred",
+              from: seat,
+              to: null,
+              amount: C.sharkShortStake,
+              reason: "ShortSell",
+            });
+            const winThreshold =
+              ruleOn(state, "cycles") && economyOf(state).phase === "recession"
+                ? 3
+                : 4;
+            if (die >= winThreshold)
+              emit({
+                type: "MoneyTransferred",
+                from: null,
+                to: seat,
+                amount: C.sharkShortPayout,
+                reason: "ShortSell",
+              });
+            break;
+          }
+          case "logistics": {
+            const delta = action.delta ?? 1;
+            setExtras(seat, { diceAdjust: delta });
+            break;
+          }
+          case "architect": {
+            const tile = action.tile;
+            const city =
+              tile !== undefined ? getTile(tile, state.config) : undefined;
+            if (city && isCityTile(city)) {
+              const targetCountry = effectiveCountry(state, city);
+              for (const prop of state.properties) {
+                const candidate = getTile(prop.tile, state.config);
+                if (
+                  prop.owner === seat &&
+                  candidate &&
+                  isCityTile(candidate) &&
+                  effectiveCountry(state, candidate) === targetCountry
+                ) {
+                  emit({
+                    type: "PropertyExtrasChanged",
+                    tile: prop.tile,
+                    extras: {
+                      ...prop.extras,
+                      seasonUntilRound: state.round + C.architectSeasonRounds,
+                    },
+                  });
+                }
+              }
+            }
+            break;
+          }
+          case "appraiser": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property) {
+              const pct =
+                action.delta === -1
+                  ? 100 - C.appraiserRevalueDeltaPercent
+                  : 100 + C.appraiserRevalueDeltaPercent;
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: {
+                  ...property.extras,
+                  revaluedPercent: pct,
+                  revaluedUntilRound: state.round + C.appraiserRevalueRounds,
+                },
+              });
+            }
+            break;
+          }
+          case "fnb_owner": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property) {
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: {
+                  ...property.extras,
+                  fnbBooth: {
+                    owner: seat,
+                    untilRound: state.round + C.fnbBoothRounds,
+                  },
+                },
+              });
+            }
+            break;
+          }
+          case "insurer": {
+            if (action.target !== undefined) {
+              payment(
+                action.target,
+                seat,
+                C.insurerContractFee,
+                "InsuranceContract",
+              );
+              setExtras(action.target, {
+                insuredBy: {
+                  seat,
+                  untilRound: state.round + C.insurerContractRounds,
+                },
+              });
+            }
+            break;
+          }
+          case "pawnbroker": {
+            if (action.target !== undefined) {
+              const target = getPlayer(state, action.target);
+              const collateral = target.properties
+                .filter(
+                  (tile) =>
+                    !getProperty(state, tile)?.foreclosedDebt &&
+                    tile !== target.buildLoan?.tile,
+                )
+                .sort(
+                  (a, b) =>
+                    propertyInvestedValue(state, b) -
+                      propertyInvestedValue(state, a) || a - b,
+                )[0];
+              if (collateral !== undefined) {
+                const principal =
+                  getPlayer(state, seat).cash >= C.pawnMaxPrincipal &&
+                  target.cash < 300_000
+                    ? C.pawnMaxPrincipal
+                    : C.pawnPrincipal;
+                const owed = percentOf(principal, 100 + C.pawnRatePercent);
+                emit({
+                  type: "MoneyTransferred",
+                  from: seat,
+                  to: action.target,
+                  amount: principal,
+                  reason: "PawnLoan",
+                });
+                setExtras(action.target, {
+                  p2pLoan: {
+                    lender: seat,
+                    owed,
+                    dueLap: target.laps + C.pawnLaps,
+                    tile: collateral,
+                  },
+                });
+              }
+            }
+            break;
+          }
+          case "ai_founder": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property && property.owner === seat) {
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: {
+                  ...property.extras,
+                  smartAiUntilRound: state.round + C.aiSmartRounds,
+                },
+              });
+            }
+            break;
+          }
+          case "detective": {
+            if (action.target !== undefined) {
+              const target = getPlayer(state, action.target);
+              setExtras(action.target, {
+                skillLockedUntilRound: state.round + C.detectiveLockRounds,
+              });
+              const hasEvidence =
+                target.heldCards.length > 0 ||
+                Boolean(target.buildLoan) ||
+                Boolean(target.loan) ||
+                Boolean(target.extras?.p2pLoan);
+              if (hasEvidence)
+                emit({
+                  type: "MoneyTransferred",
+                  from: null,
+                  to: seat,
+                  amount: C.detectiveBounty,
+                  reason: "DetectiveBounty",
+                });
+            }
+            break;
+          }
+          case "auctioneer": {
+            if (action.tile !== undefined) {
+              const owner = propertyOwner(state, action.tile);
+              openedSubDecision = startAuction(
+                action.tile,
+                null,
+                owner,
+                C.auctioneerSkillDiscountPercent,
+              );
+            }
+            break;
+          }
+          case "accountant": {
+            if (action.target !== undefined) {
+              const target = getPlayer(state, action.target);
+              const hasAuditFindings =
+                Boolean(target.buildLoan) ||
+                Boolean(target.loan) ||
+                Boolean(target.extras?.p2pLoan) ||
+                target.properties.some((tile) => {
+                  const prop = getProperty(state, tile);
+                  return (
+                    Boolean(prop?.foreclosedDebt) ||
+                    (prop?.extras?.vacantLaps ?? 0) > 0
+                  );
+                });
+              if (hasAuditFindings)
+                payment(action.target, seat, C.accountantAuditFee, "AuditFee");
+            }
+            break;
+          }
+          case "philanthropist": {
+            const poorest = cashRankedOpponent(state, seat, false);
+            if (poorest !== undefined) {
+              emit({
+                type: "MoneyTransferred",
+                from: seat,
+                to: poorest,
+                amount: C.philanthropistReliefGift,
+                reason: "StrategicRelief",
+              });
+              emit({ type: "FreeRentChanged", seat, active: true });
+            }
+            break;
+          }
+          case "green_energy": {
+            const tile = action.tile;
+            const property =
+              tile !== undefined ? getProperty(state, tile) : undefined;
+            if (tile !== undefined && property && property.owner === seat) {
+              emit({
+                type: "PropertyExtrasChanged",
+                tile,
+                extras: { ...property.extras, greenGrid: true },
+              });
+              const sideLen = boardSizeOf(state.config) / 4;
+              const side = Math.floor(tile / sideLen);
+              const hotelsOnSide = state.properties.filter(
+                (prop) =>
+                  prop.level >= 1 && Math.floor(prop.tile / sideLen) === side,
+              ).length;
+              if (hotelsOnSide > 0)
+                emit({
+                  type: "MoneyTransferred",
+                  from: null,
+                  to: seat,
+                  amount: hotelsOnSide * C.greenGridPerHotel,
+                  reason: "GreenGrid",
+                });
+            }
+            break;
+          }
+        }
+        if (
+          !openedSubDecision &&
+          state.pending === null &&
+          state.status === "active"
+        )
+          startDecision();
+        break;
+      }
       case "BuyBond":
         emit({
           type: "MoneyTransferred",
@@ -3954,12 +5847,20 @@ function resolver(
       }
       case "Venture": {
         // The die comes from live entropy, like a card's own die.
-        const die = rollDie();
+        const career = careerOf(state, seat);
+        let die = rollDie();
+        // Stock Shark passive: 1 free reroll on risky venture when rolling 1.
+        if (career === "stock_shark" && die === 1) die = rollDie();
+        const stake =
+          career === "stock_shark"
+            ? percentOf(X.ventureStake, C.sharkVentureStakePercent)
+            : X.ventureStake +
+              (career === "accountant" ? C.accountantHotMoneyFee : 0);
         emit({
           type: "MoneyTransferred",
           from: seat,
           to: null,
-          amount: X.ventureStake,
+          amount: stake,
           reason: "Venture",
         });
         const payout = X.venturePayout[die - 1] ?? 0;
@@ -3983,6 +5884,16 @@ function resolver(
           amount: X.coverPremium,
           reason: "Insurance",
         });
+        // Insurance Mogul passive: 10,000 commission whenever an opponent buys insurance.
+        for (const ins of seatsWithCareer(state, "insurer"))
+          if (ins !== seat)
+            emit({
+              type: "MoneyTransferred",
+              from: null,
+              to: ins,
+              amount: C.insurerCommission,
+              reason: "InsuranceCommission",
+            });
         setExtras(seat, {
           ...(action.cover === "disaster"
             ? { disasterCover: true }
@@ -4009,14 +5920,19 @@ function resolver(
       case "BuildMall":
         if (pending.kind === "build") {
           const property = getProperty(state, pending.tile);
+          const baseMall = percentOf(
+            landPrice(state, pending.tile),
+            X.mallLandPercent,
+          );
+          const mallCost =
+            careerOf(state, seat) === "architect"
+              ? percentOf(baseMall, C.architectDiscountPercent)
+              : baseMall;
           emit({
             type: "MoneyTransferred",
             from: seat,
             to: null,
-            amount: percentOf(
-              landPrice(state, pending.tile),
-              X.mallLandPercent,
-            ),
+            amount: mallCost,
             reason: "Mall",
           });
           emit({
@@ -4029,21 +5945,33 @@ function resolver(
       case "Reclassify":
         if (pending.kind === "build") {
           const property = getProperty(state, pending.tile);
-          emit({
-            type: "MoneyTransferred",
-            from: seat,
-            to: null,
-            amount: percentOf(
-              landPrice(state, pending.tile),
-              X.rezoneLandPercent,
-            ),
-            reason: "Zoning",
-          });
+          const rezoneCost =
+            careerOf(state, seat) === "lawyer"
+              ? 0
+              : percentOf(landPrice(state, pending.tile), X.rezoneLandPercent);
+          if (rezoneCost > 0)
+            emit({
+              type: "MoneyTransferred",
+              from: seat,
+              to: null,
+              amount: rezoneCost,
+              reason: "Zoning",
+            });
           emit({
             type: "PropertyExtrasChanged",
             tile: pending.tile,
             extras: { ...property?.extras, country: action.country },
           });
+          // Planning Inspector passive: 10,000 fee whenever an opponent rezones land.
+          for (const insp of seatsWithCareer(state, "inspector"))
+            if (insp !== seat)
+              prepend({
+                kind: "payment",
+                from: seat,
+                to: insp,
+                amount: C.inspectorFee,
+                reason: "InspectorFee",
+              });
           prepend({ kind: "wins" });
         }
         break;
@@ -4051,7 +5979,12 @@ function resolver(
         if (pending.kind === "loan-due") {
           const loan = getPlayer(state, seat).buildLoan;
           if (!loan) break;
-          payment(seat, null, pending.interest, "ConstructionLoan");
+          payment(
+            seat,
+            null,
+            pending.interest,
+            loan.tile === null ? "BankLoan" : "ConstructionLoan",
+          );
           emit({
             type: "BuildLoanChanged",
             seat,
@@ -4064,6 +5997,189 @@ function resolver(
           });
         }
         break;
+      case "TakeBankLoan": {
+        const principal = bankLoanOffer(state, seat, action.tile);
+        const player = getPlayer(state, seat);
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: seat,
+          amount: principal,
+          reason: "BankLoan",
+        });
+        emit({
+          type: "BuildLoanChanged",
+          seat,
+          loan: {
+            tile: action.tile,
+            principal,
+            owed: principal,
+            rate: loanRatePercent(state, seat),
+            dueLap: player.laps + LOAN_RULES.termLaps,
+          },
+        });
+        // Accountant weakness: +15,000 fee on hot-money bank cash loans.
+        if (careerOf(state, seat) === "accountant")
+          payment(seat, null, C.accountantHotMoneyFee, "HotMoneyFee");
+        if (pending.kind === "sell") {
+          if (state.pending === null) {
+            if (getPlayer(state, seat).cash < 0)
+              insolvency(seat, pending.creditor);
+            else prepend({ kind: "wins" });
+          }
+        } else if (state.pending === null && state.status === "active") {
+          setExtras(seat, { financeRound: state.round });
+          startDecision();
+        }
+        break;
+      }
+      case "RepayLoan": {
+        const loan = getPlayer(state, seat).buildLoan;
+        if (loan) {
+          payment(seat, null, earlyRepayCost(loan), "BankLoan");
+          emit({ type: "BuildLoanChanged", seat, loan: null });
+          promoteCredit(seat);
+          setExtras(seat, { financeRound: state.round });
+        }
+        startDecision();
+        break;
+      }
+      case "PlaygroundEstate": {
+        const cost = playgroundEstateCost(state, seat, action.kind);
+        if (cost > 0)
+          emit({
+            type: "MoneyTransferred",
+            from: seat,
+            to: null,
+            amount: cost,
+            reason: `Playground:${action.kind}`,
+          });
+        const prop = getProperty(state, action.tile);
+        if (prop) {
+          if (action.kind === "homestay") {
+            emit({
+              type: "PropertyExtrasChanged",
+              tile: action.tile,
+              extras: { ...prop.extras, homestay: true },
+            });
+          } else if (action.kind === "heritage") {
+            emit({
+              type: "PropertyExtrasChanged",
+              tile: action.tile,
+              extras: { ...prop.extras, heritage: true },
+            });
+          } else if (action.kind === "zone") {
+            emit({
+              type: "PropertyExtrasChanged",
+              tile: action.tile,
+              extras: { ...prop.extras, rawLandReadyRound: undefined },
+            });
+          } else if (action.kind === "compound") {
+            const tile = getTile(action.tile, state.config);
+            if (tile && isCityTile(tile)) {
+              const country = effectiveCountry(state, tile);
+              for (const candidate of state.properties) {
+                const cTile = getTile(candidate.tile, state.config);
+                if (
+                  candidate.owner === seat &&
+                  cTile &&
+                  isCityTile(cTile) &&
+                  effectiveCountry(state, cTile) === country
+                )
+                  emit({
+                    type: "PropertyExtrasChanged",
+                    tile: candidate.tile,
+                    extras: { ...candidate.extras, compound: true },
+                  });
+              }
+            }
+          }
+        }
+        if (state.pending === null && state.status === "active")
+          startDecision();
+        break;
+      }
+      case "TakeHotLoan": {
+        const career = careerOf(state, seat);
+        const principal =
+          career === "banker" ? P.hotLoanBankerPrincipal : P.hotLoanPrincipal;
+        const rate =
+          career === "pawnbroker"
+            ? P.hotLoanPawnRatePercent
+            : P.hotLoanRatePercent;
+        const laps =
+          career === "accountant" ? P.hotLoanAccountantLaps : P.hotLoanLaps;
+        const owed = percentOf(principal, 100 + rate * laps);
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: seat,
+          amount: principal,
+          reason: "HotLoan",
+        });
+        setExtras(seat, {
+          hotLoan: { owed, dueLap: getPlayer(state, seat).laps + laps },
+        });
+        startDecision();
+        break;
+      }
+      case "DrawPlaygroundCard": {
+        let index: number;
+        if (context.chanceIndex)
+          index = context.chanceIndex(PLAYGROUND_CARDS.length);
+        else {
+          const next = nextRandom(state.rngState);
+          secrets({ rngState: next.state });
+          index = Math.floor(next.value * PLAYGROUND_CARDS.length);
+        }
+        const card = PLAYGROUND_CARDS[index] ?? PLAYGROUND_CARDS[0];
+        setExtras(seat, { playgroundCardRound: state.round });
+        emit({
+          type: "EconomyChanged",
+          economy: {
+            ...economyOf(state),
+            lastPlaygroundCard: { seat, card, round: state.round },
+          },
+        });
+        resolvePlaygroundCard(card, {
+          getState: () => state,
+          seat,
+          careerOf: (s) => careerOf(state, s),
+          getPlayer: (s) => getPlayer(state, s),
+          getProperty: (t) => getProperty(state, t),
+          emit,
+          payment,
+          queuePayment: (from, to, amount, reason) =>
+            prepend({ kind: "payment", from, to, amount, reason }),
+          queueWins: () => prepend({ kind: "wins" }),
+          setExtras,
+          setPropExtras: (tile: number, changes: PropertyExtras) =>
+            emit({
+              type: "PropertyExtrasChanged",
+              tile,
+              extras: { ...getProperty(state, tile)?.extras, ...changes },
+            }),
+          setEconomy: (changes) =>
+            emit({
+              type: "EconomyChanged",
+              economy: { ...economyOf(state), ...changes },
+            }),
+          rollDie,
+          landPrice: (t) => landPrice(state, t),
+          propertyInvestedValue: (t) => propertyInvestedValue(state, t),
+          effectiveCountry: (t) => {
+            const tile = getTile(t, state.config);
+            return tile && isCityTile(tile)
+              ? effectiveCountry(state, tile)
+              : undefined;
+          },
+          netWorth: (s) => netWorth(state, s),
+          resortCount: (s) => resortCount(state, s),
+          cashRankedOpponent: (s, most) => cashRankedOpponent(state, s, most),
+          clearHost,
+        });
+        break;
+      }
       case "ChoosePlayer":
         if (pending.kind === "card-player")
           ctpPlayer(seat, pending.card, action.seat);
@@ -4448,16 +6564,34 @@ function timeoutAction(state: PublicState): Action {
                 ),
       };
     }
-    case "sell":
+    case "sell": {
       // An expired optional sale ends the phase instead of liquidating more.
       if (optionalSale(state, pending.seat)) return { type: "Decline" };
+      const totalRefund = pending.targets.reduce(
+        (sum, tile) => sum + netSaleRefund(state, pending.seat, tile),
+        0,
+      );
+      if (
+        pending.targets.length === 0 ||
+        getPlayer(state, pending.seat).cash + totalRefund < 0
+      ) {
+        const bestLoan = bankLoanActions(state, pending.seat).sort(
+          (a, b) =>
+            bankLoanOffer(state, pending.seat, b.tile) -
+              bankLoanOffer(state, pending.seat, a.tile) ||
+            (a.tile ?? -1) - (b.tile ?? -1),
+        )[0];
+        if (bestLoan) return bestLoan;
+      }
       return {
         type: "Sell",
         tile: [...pending.targets].sort(
           (a, b) =>
-            propertyRefund(state, a) - propertyRefund(state, b) || a - b,
+            netSaleRefund(state, pending.seat, a) -
+              netSaleRefund(state, pending.seat, b) || a - b,
         )[0],
       };
+    }
   }
 }
 function finishOnTime(
@@ -4751,6 +6885,7 @@ export function botAction(
   const easyLapse =
     difficulty === "easy" &&
     "tile" in pending &&
+    pending.tile !== null &&
     (state.round + seat + pending.tile) % BOT_POLICY.easyLapsePeriod === 0;
   switch (pending.kind) {
     case "island":
@@ -4870,17 +7005,31 @@ export function botAction(
         ? { type: "ChooseHost", tile: best }
         : timeoutAction(state);
     }
-    case "sell":
+    case "sell": {
       if (optionalSale(state, seat)) return { type: "Decline" };
+      const sales = actions.filter(
+        (action): action is Extract<Action, { type: "Sell" }> =>
+          action.type === "Sell",
+      );
+      if (
+        sales.length === 0 ||
+        cash +
+          sales.reduce(
+            (sum, action) => sum + netSaleRefund(state, seat, action.tile),
+            0,
+          ) <
+          0
+      )
+        return timeoutAction(state);
       if (difficulty === "hard")
-        return [...actions].sort((a, b) => {
-          if (a.type !== "Sell" || b.type !== "Sell") return 0;
+        return [...sales].sort((a, b) => {
           const loss = (tile: number) =>
             acquisitionValue(state, tile, seat) /
-            Math.max(1, propertyRefund(state, tile));
+            Math.max(1, netSaleRefund(state, seat, tile));
           return loss(a.tile) - loss(b.tile) || a.tile - b.tile;
         })[0];
       return timeoutAction(state);
+    }
     case "card-target":
       if (difficulty === "hard" && pending.card === "Land Swap")
         return hardSwapTarget(state, seat, actions);

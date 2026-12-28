@@ -1,17 +1,17 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: Independent component scopes do not share descendant elements; media overrides are intentional. */
-/* A bright sky with a few faint floating tiles behind the board. */
+/* Painterly sky backdrop with layered cloud banks framing the floating island. */
 .lobby-shell,
 .game-shell {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='white' stroke-opacity='0.34' stroke-width='3'%3E%3Crect x='120' y='190' width='86' height='86' rx='12' transform='rotate(30 163 233)'/%3E%3Crect x='1392' y='238' width='66' height='66' rx='10' transform='rotate(-25 1425 271)'/%3E%3Crect x='1268' y='600' width='112' height='112' rx='15' transform='rotate(40 1324 656)'/%3E%3Crect x='236' y='560' width='62' height='62' rx='9' transform='rotate(-35 267 591)'/%3E%3Crect x='560' y='60' width='44' height='44' rx='7' transform='rotate(20 582 82)'/%3E%3Crect x='1010' y='812' width='54' height='54' rx='8' transform='rotate(-15 1037 839)'/%3E%3C/g%3E%3Cg fill='white' fill-opacity='0.12'%3E%3Crect x='58' y='420' width='52' height='52' rx='9' transform='rotate(45 84 446)'/%3E%3Crect x='1500' y='452' width='60' height='60' rx='10' transform='rotate(15 1530 482)'/%3E%3Crect x='1060' y='70' width='40' height='40' rx='7' transform='rotate(-30 1080 90)'/%3E%3C/g%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='white' fill-opacity='0.28'%3E%3Cellipse cx='210' cy='165' rx='170' ry='36'/%3E%3Cellipse cx='280' cy='148' rx='95' ry='28'/%3E%3Cellipse cx='1340' cy='190' rx='190' ry='40'/%3E%3Cellipse cx='1265' cy='170' rx='105' ry='30'/%3E%3Cellipse cx='180' cy='720' rx='220' ry='46'/%3E%3Cellipse cx='1440' cy='740' rx='240' ry='50'/%3E%3C/g%3E%3Cg fill='%23d4f3ff' fill-opacity='0.22'%3E%3Cellipse cx='800' cy='850' rx='620' ry='90'/%3E%3Cellipse cx='520' cy='110' rx='130' ry='24'/%3E%3Cellipse cx='1060' cy='96' rx='145' ry='26'/%3E%3C/g%3E%3C/svg%3E")
     center / cover no-repeat,
-    radial-gradient(120% 95% at 50% 44%, #b7edfa 0%, #86d9f0 45%, #5bc3e5 100%);
+    radial-gradient(110% 85% at 50% 42%, #d4f5ff 0%, #8cd9f5 46%, #59b4e3 100%);
   transition: background 320ms ease;
 }
 .lobby-shell[data-atmosphere="sunset"],
 .game-shell[data-atmosphere="sunset"] {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='%23fff2db' stroke-opacity='0.28' stroke-width='3'%3E%3Crect x='120' y='190' width='86' height='86' rx='12' transform='rotate(30 163 233)'/%3E%3Crect x='1392' y='238' width='66' height='66' rx='10' transform='rotate(-25 1425 271)'/%3E%3Crect x='1268' y='600' width='112' height='112' rx='15' transform='rotate(40 1324 656)'/%3E%3Crect x='236' y='560' width='62' height='62' rx='9' transform='rotate(-35 267 591)'/%3E%3C/g%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='%23ffe6c4' fill-opacity='0.28'%3E%3Cellipse cx='210' cy='165' rx='170' ry='36'/%3E%3Cellipse cx='1340' cy='190' rx='190' ry='40'/%3E%3Cellipse cx='180' cy='720' rx='220' ry='46'/%3E%3Cellipse cx='1440' cy='740' rx='240' ry='50'/%3E%3C/g%3E%3Cg fill='%23ffb98a' fill-opacity='0.2'%3E%3Cellipse cx='800' cy='840' rx='620' ry='90'/%3E%3C/g%3E%3C/svg%3E")
     center / cover no-repeat,
     radial-gradient(
       125% 98% at 50% 34%,
@@ -24,7 +24,7 @@
 .lobby-shell[data-atmosphere="night"],
 .game-shell[data-atmosphere="night"] {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='%23ffe6a8' fill-opacity='0.55'%3E%3Ccircle cx='140' cy='110' r='2.5'/%3E%3Ccircle cx='340' cy='72' r='2'/%3E%3Ccircle cx='520' cy='150' r='1.8'/%3E%3Ccircle cx='810' cy='58' r='2.2'/%3E%3Ccircle cx='1120' cy='96' r='2.6'/%3E%3Ccircle cx='1420' cy='140' r='2.1'/%3E%3Ccircle cx='1490' cy='310' r='1.8'/%3E%3Ccircle cx='105' cy='360' r='2'/%3E%3Ccircle cx='250' cy='760' r='2.2'/%3E%3Ccircle cx='1340' cy='720' r='2.4'/%3E%3Ccircle cx='980' cy='820' r='1.9'/%3E%3C/g%3E%3Cg fill='none' stroke='%239bc4ff' stroke-opacity='0.14' stroke-width='2.5'%3E%3Crect x='120' y='190' width='86' height='86' rx='12' transform='rotate(30 163 233)'/%3E%3Crect x='1392' y='238' width='66' height='66' rx='10' transform='rotate(-25 1425 271)'/%3E%3Crect x='1268' y='600' width='112' height='112' rx='15' transform='rotate(40 1324 656)'/%3E%3C/g%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='%23ffe6a8' fill-opacity='0.65'%3E%3Ccircle cx='140' cy='110' r='2.5'/%3E%3Ccircle cx='340' cy='72' r='2'/%3E%3Ccircle cx='520' cy='150' r='1.8'/%3E%3Ccircle cx='810' cy='58' r='2.2'/%3E%3Ccircle cx='1120' cy='96' r='2.6'/%3E%3Ccircle cx='1420' cy='140' r='2.1'/%3E%3Ccircle cx='1490' cy='310' r='1.8'/%3E%3Ccircle cx='105' cy='360' r='2'/%3E%3Ccircle cx='250' cy='760' r='2.2'/%3E%3Ccircle cx='1340' cy='720' r='2.4'/%3E%3Ccircle cx='980' cy='820' r='1.9'/%3E%3Ccircle cx='660' cy='125' r='1.6'/%3E%3Ccircle cx='1240' cy='240' r='2'/%3E%3C/g%3E%3Cg fill='%234c6fa8' fill-opacity='0.18'%3E%3Cellipse cx='220' cy='720' rx='220' ry='46'/%3E%3Cellipse cx='1420' cy='740' rx='240' ry='50'/%3E%3Cellipse cx='800' cy='850' rx='600' ry='85'/%3E%3C/g%3E%3C/svg%3E")
     center / cover no-repeat,
     radial-gradient(125% 100% at 50% 34%, #294375 0%, #17294c 48%, #0c162b 100%);
 }
@@ -394,6 +394,21 @@
 .player-name-row > .player-career[data-career="lawyer"] {
   background: #ece3ff;
   color: #4a2f86;
+}
+/* Credit tier and active bank loan badge beside the player name. */
+.player-name-row > .player-credit {
+  background: #e9f5eb;
+  color: #155a45;
+  font-variant-numeric: tabular-nums;
+}
+.player-name-row > .player-credit[data-tier="S"] {
+  background: #ffe8a3;
+  color: #6b4700;
+}
+.player-name-row > .player-credit[data-tier="C"],
+.player-name-row > .player-credit[data-debt="true"] {
+  background: #ffd9d2;
+  color: #8f2213;
 }
 .player-cash {
   display: flex;

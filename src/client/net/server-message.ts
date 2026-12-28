@@ -101,7 +101,7 @@ const publicState = z.object({
       loan: integer.positive().optional(),
       buildLoan: z
         .object({
-          tile,
+          tile: tile.nullable(),
           principal: integer.positive(),
           owed: integer.positive(),
           rate: integer.nonnegative(),

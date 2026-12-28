@@ -12,6 +12,10 @@ const FIRST: Record<CountryMapId, number> = {
   kr: 10,
   cn: 6,
   us: 1,
+  fr: 2,
+  it: 8,
+  gb: 15,
+  eg: 11,
 };
 
 export function streetStyles(

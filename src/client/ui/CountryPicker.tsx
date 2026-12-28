@@ -111,6 +111,45 @@ function CountryFlag({ id }: { id: CountryMapId }) {
           ))}
         </svg>
       );
+    case "fr":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="12" height="24" rx="2" fill="#0055a4" />
+          <rect x="24" width="12" height="24" rx="2" fill="#ef4135" />
+        </svg>
+      );
+    case "it":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="12" height="24" rx="2" fill="#009246" />
+          <rect x="24" width="12" height="24" rx="2" fill="#ce2b37" />
+        </svg>
+      );
+    case "gb":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#012169" />
+          <path d="M0 0 L36 24 M36 0 L0 24" stroke="#fff" strokeWidth="4.6" />
+          <path
+            d="M0 0 L36 24 M36 0 L0 24"
+            stroke="#c8102e"
+            strokeWidth="2.1"
+          />
+          <path d="M18 0 V24 M0 12 H36" stroke="#fff" strokeWidth="6.4" />
+          <path d="M18 0 V24 M0 12 H36" stroke="#c8102e" strokeWidth="3.6" />
+        </svg>
+      );
+    case "eg":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="36" height="8" rx="1.5" fill="#ce1126" />
+          <rect y="16" width="36" height="8" rx="1.5" fill="#141414" />
+          <polygon points="18,9.2 20.3,12 18,14.8 15.7,12" fill="#c99a2e" />
+        </svg>
+      );
     default:
       return (
         <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
@@ -160,6 +199,10 @@ const COMPACT_COUNTRY_LABELS: Readonly<
   jp: { vi: "Nhật Bản", en: "Japan", fr: "Japon" },
   kr: { vi: "Hàn Quốc", en: "Korea", fr: "Corée" },
   cn: { vi: "Trung Quốc", en: "China", fr: "Chine" },
+  fr: { vi: "Pháp", en: "France", fr: "France" },
+  it: { vi: "Ý", en: "Italy", fr: "Italie" },
+  gb: { vi: "Anh Quốc", en: "UK", fr: "Royaume-Uni" },
+  eg: { vi: "Ai Cập", en: "Egypt", fr: "Égypte" },
 };
 
 export function CountryPicker({
