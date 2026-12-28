@@ -50,7 +50,7 @@ function NoticeArt({ scene, price }: { scene: string; price: string }) {
         y={sign.y}
         textAnchor="middle"
         dominantBaseline="central"
-        fontFamily="Trebuchet MS, Segoe UI, sans-serif"
+        fontFamily="var(--display)"
         // About 0.6 em per character keeps "1,16 M" inside the sign too.
         fontSize={Math.min(sign.width / 4, (sign.width * 1.3) / price.length)}
         fontWeight="900"

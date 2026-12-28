@@ -3,14 +3,13 @@
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. Four
 coordinated environment layers frame all 10 country maps: a multi-tier sliced
-**Isometric Floating Island Diorama** with raised corner hills, lowered cliff
-balconies, geological cliff strata and orbiting satellite islets; a **Board
+**Harbor Island Diorama** with raised corner hills, lowered cliff balconies and
+islets, all standing in a sea with shore foam and toy boats; a **Board
 Environment** with recessed inner courtyard retaining walls, flagstone player
 reserve pads and corner stepping-stone paths; **Scenic Border** vignettes tailored
 to each map (gateway archways, summit pavilions/windmills/towers, multi-tier
 waterfalls, biome trees, fences and glowing lanterns); and a 3D **Backdrop /
-Skybox** with a cloud-sea mist deck, drifting parallax clouds, distant floating
-archipelago silhouettes, sun/moon glow, soaring birds and night stars.
+Skybox** with drifting parallax clouds, light beams, soaring birds and night stars.
 Four compact player HUDs sit at the corners; only the current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
@@ -58,6 +57,14 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   event queue, change a shared rule or send a server intent.
 - **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
   cool fill, environment map for subtle reflections on coins and landmarks.
+  Shadows are tinted periwinkle, and every lit material shares one soft rim light
+  (`scene/toy-shading.ts`).
+- **Harbor:** `scene/Harbor.tsx` draws one shader plane; the shoreline is traced
+  from the land meshes into a small texture, so foam follows any country map. Water
+  and boats hold still with reduced motion or Low graphics.
+- **Feedback:** money that arrives punches the purse to 1.15x once. A card that
+  hits a rival marks its legal lots with pulsing red reticles; they hold still with
+  reduced motion.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
@@ -248,6 +255,17 @@ Blender validates and exports Meshopt-compressed GLBs with vertex colours
 and saves a numbered editable copy in `.local/miniatures/GoTour-NNN.blend`.
 The second command renders WebP portraits for the lobby and contact sheets in
 `.local/miniatures`. Pass `--chrome` to use an installed Chrome browser.
+
+### Cast photos
+
+`tools/art/cast-photo` sculpts the same nine characters as vinyl toys and
+photographs them in a Cycles studio. The pictures are drafts for review and are
+not used by the game; `cast.glb` is unchanged. It needs a copy of the
+tezpi-3d-motion skill, which is not part of this repository:
+
+```bash
+TEZPI_3D=/path/to/tezpi-3d-motion python tools/art/cast-photo/photo.py calico out.png
+```
 
 ## Current illustrated moments
 
