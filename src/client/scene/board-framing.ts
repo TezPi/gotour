@@ -26,6 +26,28 @@ export const BOARD_ELEVATION = {
     Math.hypot(CAMERA_OFFSET[0], CAMERA_OFFSET[2]),
   ),
 } as const;
+/** Phones held upright have height to spare: the board leans toward the eye. */
+const PORTRAIT_TILT = 0.3;
+
+export function isPortraitPhone(width: number, height: number) {
+  return width > 0 && width <= 600 && height > width * 1.2;
+}
+
+/** The resting tilt of the current screen under the player's own orbit. */
+export function restingOrientation(
+  orientation: BoardOrientation,
+  portrait: boolean,
+): BoardOrientation {
+  return portrait
+    ? {
+        yaw: orientation.yaw,
+        pitch: Math.min(
+          orientation.pitch + PORTRAIT_TILT,
+          BOARD_ELEVATION.max - BOARD_ELEVATION.default,
+        ),
+      }
+    : orientation;
+}
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
 /** A downward drag climbs the viewing dome; yaw allows a full turn. */
@@ -121,11 +143,14 @@ export function frameBoard(
   camera.updateMatrixWorld();
   const insets = preview
     ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
-    : {
-        top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-        bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
-        side: width * 0.04,
-      };
+    : isPortraitPhone(width, height)
+      ? // The player chips above, the GO key and its dock below.
+        { top: height * 0.18, bottom: height * 0.24, side: 2 }
+      : {
+          top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
+          bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
+          side: width * 0.04,
+        };
   const bounds = new THREE.Box3();
   const referenceBounds = new THREE.Box3();
   const point = new THREE.Vector3();

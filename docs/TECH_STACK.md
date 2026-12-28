@@ -90,7 +90,8 @@ criterion is required for this prototype.
 3. `gltfjsx --types` to generate typed R3F components into `src/client/scene/models/`.
 4. Audio: author at 48 kHz, export `.webm` (Opus) + `.mp3` fallback; pack SFX into
    sprites with `audiosprite`.
-5. Fonts: one display face + one UI face, self-hosted `woff2`, subset.
+5. Fonts: one display face + one UI face, self-hosted `woff2`, subset. The display
+   face is Paytone One (SIL OFL) in `public/assets/fonts`; the UI face is the system one.
 
 ## Desktop first, other platforms later
 

@@ -8,6 +8,8 @@ import {
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  isPortraitPhone,
+  restingOrientation,
   rotateBoardOrientation,
 } from "./board-framing.js";
 import {
@@ -349,4 +351,26 @@ describe("player board framing", () => {
       }
     });
   }
+
+  it("leans the board toward an upright phone and leaves other screens alone", () => {
+    expect(isPortraitPhone(412, 915)).toBe(true);
+    for (const [width, height] of [
+      [915, 412],
+      [1280, 720],
+      [768, 1024],
+      [0, 0],
+    ])
+      expect(isPortraitPhone(width, height)).toBe(false);
+    const flat = BOARD_ELEVATION.max - BOARD_ELEVATION.default;
+    expect(restingOrientation(DEFAULT_BOARD_ORIENTATION, false)).toBe(
+      DEFAULT_BOARD_ORIENTATION,
+    );
+    expect(
+      restingOrientation(DEFAULT_BOARD_ORIENTATION, true).pitch,
+    ).toBeGreaterThan(0);
+    expect(restingOrientation({ yaw: 1, pitch: flat }, true)).toEqual({
+      yaw: 1,
+      pitch: flat,
+    });
+  });
 });

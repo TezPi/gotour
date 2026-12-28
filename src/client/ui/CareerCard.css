@@ -348,15 +348,18 @@
 
 /* Active career skill button beside Roll & skill dialog */
 .decision-actions .button.career-skill-trigger {
-  background: linear-gradient(180deg, #5d2687 0%, #411761 100%);
-  color: #fbecc1;
-  border: 1.5px solid #d4af37;
+  --lit: #9a5bd0;
+  --face: #6a2f9c;
+  --lip: #3b1560;
+  color: #fff4d2;
+  border-color: var(--toy-gold-lit);
   gap: 6px;
 }
 
 .decision-actions .button.career-skill-trigger[data-ready="false"] {
   opacity: 0.78;
-  background: linear-gradient(180deg, #5b4b6b 0%, #423552 100%);
+  --lit: #75668a;
+  --face: #55466a;
 }
 
 .career-skill-badge {

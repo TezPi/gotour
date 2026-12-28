@@ -11,37 +11,23 @@ import {
 import { bake } from "./Landmarks.js";
 
 /**
- * Dreamy painterly 3D Backdrop / Skybox layer positioned strictly behind the
- * floating island in the orthographic camera frame (`CAMERA_OFFSET = [16, 16, 16]`).
- *
- * Uses soft radial-feathered procedural cloud textures and subtle diagonal
- * sunbeam shafts instead of clunky low-poly sphere blobs, paired with hazy
- * distant archipelago silhouettes, soaring birds, sun/moon glow and night stars.
+ * Soft sky layer in front of the orthographic camera's far plane
+ * (`CAMERA_OFFSET = [16, 16, 16]`): feathered cloud sprites, diagonal sunbeams,
+ * gulls and night stars, all drawn over the harbor and behind the land.
  */
-
-type Part = {
-  geometry: THREE.BufferGeometry;
-  color: string;
-  position?: Vec3;
-  rotation?: Vec3;
-  scale?: Vec3;
-};
 
 type SkyPalette = {
   cloudTop: string;
   cloudBottom: string;
   beam: string;
-  farIslandTop: string;
-  farIslandRock: string;
-  celestial: string;
-  halo: string;
   bird: string;
   cloudOpacity: number;
   seaOpacity: number;
-  farOpacity: number;
 };
 
 const NO_RAYCAST = () => {};
+/** The sea sheet sorts nearer than the sky, so the sky is drawn after it. */
+const ABOVE_SEA = 5;
 
 /**
  * Maps screen-space `(right, up)` offsets and `behind` distance (along the
@@ -67,14 +53,9 @@ function skyPaletteFor(
       cloudTop: "rgba(116, 148, 206, 0.72)",
       cloudBottom: "rgba(44, 62, 102, 0.55)",
       beam: "rgba(140, 185, 255, 0.08)",
-      farIslandTop: "#2b4670",
-      farIslandRock: "#1b2b4a",
-      celestial: "#fff6d4",
-      halo: "#8cb8ff",
       bird: "#6f8ab8",
       cloudOpacity: 0.42,
       seaOpacity: 0.34,
-      farOpacity: 0.38,
     };
   }
   if (atmosphere === "sunset") {
@@ -82,14 +63,9 @@ function skyPaletteFor(
       cloudTop: "rgba(255, 232, 204, 0.92)",
       cloudBottom: "rgba(222, 142, 160, 0.75)",
       beam: "rgba(255, 210, 145, 0.16)",
-      farIslandTop: "#a8768c",
-      farIslandRock: "#755270",
-      celestial: "#ffe38c",
-      halo: "#ff9e66",
-      bird: "#5c3b4d",
+      bird: "#fff1e2",
       cloudOpacity: 0.78,
       seaOpacity: 0.48,
-      farOpacity: 0.4,
     };
   }
   switch (countryMap) {
@@ -98,72 +74,29 @@ function skyPaletteFor(
         cloudTop: "rgba(255, 252, 240, 0.9)",
         cloudBottom: "rgba(235, 218, 188, 0.65)",
         beam: "rgba(255, 238, 180, 0.14)",
-        farIslandTop: "#d9c496",
-        farIslandRock: "#bda37e",
-        celestial: "#fff8cf",
-        halo: "#ffe296",
-        bird: "#695843",
+        bird: "#ffffff",
         cloudOpacity: 0.75,
         seaOpacity: 0.46,
-        farOpacity: 0.34,
       };
     case "jp":
       return {
         cloudTop: "rgba(255, 255, 255, 0.94)",
         cloudBottom: "rgba(235, 218, 235, 0.65)",
         beam: "rgba(255, 246, 230, 0.12)",
-        farIslandTop: "#a4c6d6",
-        farIslandRock: "#84a9c2",
-        celestial: "#fff9dc",
-        halo: "#ffe4d4",
-        bird: "#55687d",
+        bird: "#ffffff",
         cloudOpacity: 0.78,
         seaOpacity: 0.48,
-        farOpacity: 0.36,
       };
     default:
       return {
         cloudTop: "rgba(255, 255, 255, 0.94)",
         cloudBottom: "rgba(196, 228, 248, 0.68)",
         beam: "rgba(255, 252, 224, 0.13)",
-        farIslandTop: "#86bec4",
-        farIslandRock: "#72a2b8",
-        celestial: "#fff9d4",
-        halo: "#d4f0ff",
-        bird: "#49687d",
+        bird: "#ffffff",
         cloudOpacity: 0.78,
         seaOpacity: 0.48,
-        farOpacity: 0.34,
       };
   }
-}
-
-/** Soft aerial-perspective distant floating island silhouette for epic sky depth. */
-function buildDistantIsland(p: SkyPalette): THREE.BufferGeometry {
-  const parts: Part[] = [
-    {
-      geometry: new THREE.CylinderGeometry(1.05, 1.12, 0.24, 12),
-      color: p.farIslandTop,
-      position: [0, 0, 0],
-    },
-    {
-      geometry: new THREE.ConeGeometry(0.98, 1.75, 10).rotateX(Math.PI),
-      color: p.farIslandRock,
-      position: [0, -0.98, 0],
-    },
-    {
-      geometry: new THREE.SphereGeometry(0.42, 10, 8),
-      color: p.farIslandTop,
-      position: [-0.24, 0.34, -0.06],
-      scale: [1.1, 0.85, 1.1],
-    },
-    {
-      geometry: new THREE.SphereGeometry(0.3, 9, 7),
-      color: p.farIslandTop,
-      position: [0.3, 0.24, 0.1],
-    },
-  ];
-  return bake(parts);
 }
 
 /** Graceful soaring sky bird V-silhouette. */
@@ -301,19 +234,6 @@ const CLOUD_SEA: readonly CloudSpec[] = [
   },
 ];
 
-const DISTANT_ISLANDS: readonly {
-  readonly right: number;
-  readonly up: number;
-  readonly behind: number;
-  readonly scale: number;
-  readonly phase: number;
-}[] = [
-  { right: -13.2, up: 2.3, behind: 29, scale: 1.05, phase: 0.6 },
-  { right: -11.4, up: -2.9, behind: 28, scale: 0.82, phase: 2.2 },
-  { right: 13.4, up: 1.9, behind: 30, scale: 1.1, phase: 3.8 },
-  { right: 11.8, up: -2.7, behind: 27, scale: 0.8, phase: 5.1 },
-];
-
 const BIRDS: readonly {
   readonly right: number;
   readonly up: number;
@@ -358,12 +278,10 @@ export function SkyBackdrop({
     [p.cloudTop, p.cloudBottom],
   );
   const beamTex = useMemo(() => createSunbeamTexture(p.beam), [p.beam]);
-  const farIslandGeo = useMemo(() => buildDistantIsland(p), [p]);
   const birdGeo = useMemo(() => buildBirdGeometry(p.bird), [p.bird]);
 
   const upperRefs = useRef<(THREE.Mesh | null)[]>([]);
   const seaRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const farRefs = useRef<(THREE.Mesh | null)[]>([]);
   const birdRefs = useRef<(THREE.Mesh | null)[]>([]);
   const starsRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -389,17 +307,11 @@ export function SkyBackdrop({
     () => CLOUD_SEA.map((c) => skyPosition(c.right, c.up, c.behind)),
     [],
   );
-  const farBase = useMemo(
-    () => DISTANT_ISLANDS.map((d) => skyPosition(d.right, d.up, d.behind)),
-    [],
-  );
-  const celestialPos = useMemo(
+  const beamOrigin = useMemo(
     () =>
-      atmosphere === "night"
-        ? skyPosition(9.4, 5.2, 33)
-        : atmosphere === "sunset"
-          ? skyPosition(-9.2, 4.5, 33)
-          : skyPosition(-9.8, 5.4, 33),
+      atmosphere === "sunset"
+        ? skyPosition(-9.2, 4.5, 33)
+        : skyPosition(-9.8, 5.4, 33),
     [atmosphere],
   );
 
@@ -415,7 +327,6 @@ export function SkyBackdrop({
 
   useEffect(() => () => cloudTex?.dispose(), [cloudTex]);
   useEffect(() => () => beamTex?.dispose(), [beamTex]);
-  useEffect(() => () => farIslandGeo.dispose(), [farIslandGeo]);
   useEffect(() => () => birdGeo.dispose(), [birdGeo]);
 
   useEffect(() => {
@@ -458,14 +369,6 @@ export function SkyBackdrop({
       m.position.set(base[0] + dx * s2, base[1], base[2] - dx * s2);
     }
 
-    for (let i = 0; i < DISTANT_ISLANDS.length; i++) {
-      const m = farRefs.current[i];
-      if (!m) continue;
-      const d = DISTANT_ISLANDS[i];
-      const base = farBase[i];
-      m.position.y = base[1] + Math.sin(t * 0.52 + d.phase) * 0.1;
-    }
-
     if (atmosphere !== "night") {
       for (let i = 0; i < BIRDS.length; i++) {
         const m = birdRefs.current[i];
@@ -498,61 +401,41 @@ export function SkyBackdrop({
 
   return (
     <group name={`sky-backdrop-${countryMap}-${atmosphere}`}>
-      {/* 1. Celestial sun/moon orb + soft atmospheric halo + gentle sunbeam shafts */}
-      <group position={celestialPos} quaternion={billboardQuat}>
-        <mesh raycast={NO_RAYCAST}>
-          <circleGeometry args={[atmosphere === "night" ? 0.9 : 1.15, 28]} />
-          <meshBasicMaterial
-            color={p.celestial}
-            transparent
-            opacity={atmosphere === "day" ? 0.78 : 0.92}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh position={[0, 0, -0.05]} raycast={NO_RAYCAST}>
-          <circleGeometry args={[atmosphere === "night" ? 2.2 : 3.2, 28]} />
-          <meshBasicMaterial
-            color={p.halo}
-            transparent
-            opacity={atmosphere === "day" ? 0.24 : 0.32}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        {atmosphere !== "night" && beamTex && (
-          <>
-            <mesh
-              position={[3.8, -4.6, -0.1]}
-              rotation={[0, 0, -0.58]}
-              raycast={NO_RAYCAST}
-            >
-              <planeGeometry args={[5.5, 16]} />
-              <meshBasicMaterial
-                map={beamTex}
-                transparent
-                opacity={0.7}
-                depthWrite={false}
-                toneMapped={false}
-              />
-            </mesh>
-            <mesh
-              position={[6.8, -5.2, -0.12]}
-              rotation={[0, 0, -0.45]}
-              raycast={NO_RAYCAST}
-            >
-              <planeGeometry args={[4.4, 15]} />
-              <meshBasicMaterial
-                map={beamTex}
-                transparent
-                opacity={0.5}
-                depthWrite={false}
-                toneMapped={false}
-              />
-            </mesh>
-          </>
-        )}
-      </group>
+      {/* Gentle sunbeam shafts */}
+      {atmosphere !== "night" && beamTex && (
+        <group position={beamOrigin} quaternion={billboardQuat}>
+          <mesh
+            position={[3.8, -4.6, -0.1]}
+            rotation={[0, 0, -0.58]}
+            renderOrder={ABOVE_SEA}
+            raycast={NO_RAYCAST}
+          >
+            <planeGeometry args={[5.5, 16]} />
+            <meshBasicMaterial
+              map={beamTex}
+              transparent
+              opacity={0.7}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh
+            position={[6.8, -5.2, -0.12]}
+            rotation={[0, 0, -0.45]}
+            renderOrder={ABOVE_SEA}
+            raycast={NO_RAYCAST}
+          >
+            <planeGeometry args={[4.4, 15]} />
+            <meshBasicMaterial
+              map={beamTex}
+              transparent
+              opacity={0.5}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      )}
 
       {/* Night twinkling 3D starfield */}
       {atmosphere === "night" && (
@@ -560,6 +443,7 @@ export function SkyBackdrop({
           ref={starsRef}
           args={[undefined, undefined, STAR_COUNT]}
           frustumCulled={false}
+          renderOrder={ABOVE_SEA}
           raycast={NO_RAYCAST}
         >
           <octahedronGeometry args={[1, 0]} />
@@ -573,28 +457,6 @@ export function SkyBackdrop({
         </instancedMesh>
       )}
 
-      {/* 2. Hazy aerial-perspective distant archipelago silhouettes */}
-      {DISTANT_ISLANDS.map((d, i) => (
-        <mesh
-          key={d.phase}
-          ref={(el) => {
-            farRefs.current[i] = el;
-          }}
-          geometry={farIslandGeo}
-          position={farBase[i]}
-          scale={d.scale}
-          rotation={[0, d.phase, 0]}
-          raycast={NO_RAYCAST}
-        >
-          <meshBasicMaterial
-            vertexColors
-            transparent
-            opacity={p.farOpacity}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-
       {/* 3. Soft feathered lower cloud-sea mist deck hovering beneath the island */}
       {cloudTex &&
         CLOUD_SEA.map((c, i) => (
@@ -605,6 +467,7 @@ export function SkyBackdrop({
             }}
             position={seaBase[i]}
             quaternion={billboardQuat}
+            renderOrder={ABOVE_SEA}
             raycast={NO_RAYCAST}
           >
             <planeGeometry args={[c.w, c.h]} />
@@ -627,6 +490,7 @@ export function SkyBackdrop({
             }}
             position={upperBase[i]}
             quaternion={billboardQuat}
+            renderOrder={ABOVE_SEA}
             raycast={NO_RAYCAST}
           >
             <planeGeometry args={[c.w, c.h]} />
@@ -649,12 +513,13 @@ export function SkyBackdrop({
             }}
             geometry={birdGeo}
             position={skyPosition(b.right, b.up, b.behind)}
+            renderOrder={ABOVE_SEA}
             raycast={NO_RAYCAST}
           >
             <meshBasicMaterial
               vertexColors
               transparent
-              opacity={0.68}
+              opacity={0.92}
               depthWrite={false}
             />
           </mesh>

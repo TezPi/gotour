@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { COUNTRY_MAP_IDS } from "../../shared/board/index.js";
 import {
@@ -6,10 +7,12 @@ import {
   CAMERA_OFFSET,
   reserveAnchor,
 } from "./board-layout.js";
+import { shorelineSegments } from "./Harbor.js";
 import {
   buildMainSurround,
   ISLAND_TOP,
   isSurroundPropClear,
+  SEA_LEVEL,
 } from "./IslandSurround.js";
 import { skyPosition } from "./SkyBackdrop.js";
 
@@ -66,13 +69,15 @@ describe("IslandSurround", () => {
       }
 
       // True high-low 3D relief: raised corner hills rise > 0.55 above ISLAND_TOP
-      // and sculpted cliffs plunge > 2.5 below ISLAND_TOP.
+      // and the shores run on below the waterline, so no gap shows at the sea.
       expect(terrainMaxY, `${countryMap} raised hill top`).toBeGreaterThan(
         ISLAND_TOP + 0.55,
       );
-      expect(terrainMinY, `${countryMap} deep cliff bottom`).toBeLessThan(
-        ISLAND_TOP - 2.5,
-      );
+      expect(terrainMinY, `${countryMap} shore foot`).toBeLessThan(SEA_LEVEL);
+      expect(
+        shorelineSegments([built.cliffs], SEA_LEVEL).length,
+        `${countryMap} waterline`,
+      ).toBeGreaterThan(0);
 
       for (const [x, z] of built.propPositions) {
         expect(
@@ -89,6 +94,18 @@ describe("IslandSurround", () => {
       built.water.dispose();
       built.glow.dispose();
     }
+  });
+
+  it("traces the waterline where a hull crosses the sea", () => {
+    const box = new THREE.BoxGeometry(2, 2, 2);
+    const segments = shorelineSegments([box], 0.5);
+    expect(segments.length).toBeGreaterThan(0);
+    expect(segments.length % 4).toBe(0);
+    for (let i = 0; i < segments.length; i += 2)
+      expect(
+        Math.max(Math.abs(segments[i]), Math.abs(segments[i + 1])),
+      ).toBeCloseTo(1);
+    expect(shorelineSegments([box], 3)).toEqual([]);
   });
 
   it("places SkyBackdrop elements strictly behind the board and inside the camera far plane", () => {

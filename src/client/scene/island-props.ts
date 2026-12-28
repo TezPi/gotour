@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Vec3 } from "./board-layout.js";
 
 /**
@@ -70,6 +71,15 @@ function seeded(seed: number) {
   };
 }
 
+/** Shared vertices, so normals computed after displacement come out smooth:
+    molded plastic instead of cut facets. */
+function roundIcosahedron(radius: number, detail: number) {
+  const geo = new THREE.IcosahedronGeometry(radius, detail);
+  geo.deleteAttribute("normal");
+  geo.deleteAttribute("uv");
+  return mergeVertices(geo);
+}
+
 /**
  * Creates a vertex-displaced angular sculpted boulder with a grounded flat base
  * and natural faceted stone planes (replaces smooth clay-egg spheres!).
@@ -80,7 +90,7 @@ export function sculptRockGeometry(
   rz: number,
   seedVal: number,
 ): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const geo = roundIcosahedron(1, 2);
   const pos = geo.getAttribute("position");
   const p1 = (seedVal % 97) * 0.13;
   const p2 = (seedVal % 53) * 0.21;
@@ -109,7 +119,7 @@ export function sculptRockGeometry(
  * detail-1 icosahedron keep dense 25-tree forests lush AND 60fps fast).
  */
 function leafyPuffGeometry(r: number, seedVal: number): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(r, 1);
+  const geo = roundIcosahedron(r, 1);
   const pos = geo.getAttribute("position");
   const phase = (seedVal % 89) * 0.17;
   for (let i = 0; i < pos.count; i++) {

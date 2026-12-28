@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Hand-painted procedural CanvasTextures for the 3D floating island diorama
+ * Hand-painted procedural CanvasTextures for the 3D harbor island diorama
  * and sky backdrop. Generates painterly grass/sand gradients, baked board AO,
  * stratified cliff walls, soft feathered clouds and subtle sunbeams at zero
  * asset download cost, and returns `null` safely in non-DOM test environments.
