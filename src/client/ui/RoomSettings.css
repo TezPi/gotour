@@ -386,7 +386,8 @@
   border-color: var(--settings-blue);
 }
 
-.room-setting-bots {
+.room-setting-bots,
+.room-settings-careers {
   grid-column: 1 / -1;
 }
 

@@ -431,6 +431,17 @@ export function activePlaygroundDeck(
   const valid = new Set<PlaygroundCardId>(PLAYGROUND_CARDS);
   return [...new Set(config.playgroundCards.filter((card) => valid.has(card)))];
 }
+/** Active subset of the 20 Professions enabled for this match. */
+export function activeCareerPool(
+  config: Pick<GameConfig, "extraRules" | "enabledCareers">,
+): readonly Career[] {
+  if (!config.extraRules?.includes("careers")) return [];
+  if (config.enabledCareers === undefined) return CAREERS;
+  const valid = new Set<Career>(CAREERS);
+  return [
+    ...new Set(config.enabledCareers.filter((career) => valid.has(career))),
+  ];
+}
 export function economyOf(state: Pick<PublicState, "economy">): EconomyState {
   return state.economy ?? { phase: "stable", doubles: 0, fund: 0 };
 }
@@ -2513,17 +2524,18 @@ function resolver(
   };
   const startDecision = () => {
     const player = getPlayer(state, state.activeSeat);
-    if (ruleOn(state, "careers") && !player.extras?.career) {
+    const careerPool = activeCareerPool(state.config);
+    if (careerPool.length > 0 && !player.extras?.career) {
       const taken = new Set(
         state.players
           .map((candidate) => candidate.extras?.career)
           .filter((value): value is Career => value !== undefined),
       );
-      const options = CAREERS.filter((career) => !taken.has(career));
+      const options = careerPool.filter((career) => !taken.has(career));
       open({
         kind: "career",
         seat: player.seat,
-        options: options.length > 0 ? options : [...CAREERS],
+        options: options.length > 0 ? options : [...careerPool],
       });
       return;
     }
@@ -7218,6 +7230,8 @@ export function createGame(
     throw new RangeError("Unsupported card deck");
   if (config.playgroundCards?.some((card) => !PLAYGROUND_CARDS.includes(card)))
     throw new RangeError("Unsupported playground event card");
+  if (config.enabledCareers?.some((career) => !CAREERS.includes(career)))
+    throw new RangeError("Unsupported career");
   if (
     config.turnOrderRule !== undefined &&
     !["clockwise", "shuffled"].includes(config.turnOrderRule)

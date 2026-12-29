@@ -90,6 +90,7 @@ export const RoomConfigSchema = z
       .array(z.enum(PLAYGROUND_CARDS))
       .max(PLAYGROUND_CARDS.length)
       .optional(),
+    enabledCareers: z.array(z.enum(CAREERS)).max(CAREERS.length).optional(),
     decisionSeconds: z.number().int().min(10).max(60).default(30),
     randomnessMode: z.enum(["secure", "drand"]).default("secure"),
   })

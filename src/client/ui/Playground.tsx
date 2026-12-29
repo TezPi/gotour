@@ -12,6 +12,10 @@ import {
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import { CareerCard } from "./CareerCard.js";
+import CareerChecklist, {
+  nextCareerConfig,
+  selectedCareers,
+} from "./CareerChecklist.js";
 import { CAREER_INFO } from "./careers-data.js";
 import Icon from "./Icon.js";
 import { PlaygroundCard } from "./PlaygroundCard.js";
@@ -575,9 +579,11 @@ const SECTIONS: readonly Text[] = [
 type RoomRulesControl = {
   readonly extraRules: readonly ExtraRule[];
   readonly playgroundCards?: readonly PlaygroundCardId[];
+  readonly enabledCareers?: readonly Career[];
   readonly onChange: (
     nextExtraRules: ExtraRule[],
     nextPlaygroundCards: PlaygroundCardId[] | undefined,
+    nextEnabledCareers: Career[] | undefined,
   ) => void;
 };
 type QuickToggles = {
@@ -912,7 +918,43 @@ export function RuleBook({
                   ? `${t(...PLAYGROUND_CARD_INFO[previewPgCard].body)} (${t("Métiers :", "Careers:", "Nghề:")} ${t(...PLAYGROUND_CARD_INFO[previewPgCard].synergy)})`
                   : description}
             </p>
-            {rule.key === "playgroundEvents" ? (
+            {rule.key === "careers" ? (
+              <CareerChecklist
+                compact
+                activeCareer={previewCareer}
+                onPreview={(career) => {
+                  const prevIdx = CAREERS.indexOf(previewCareer);
+                  const nextIdx = CAREERS.indexOf(career);
+                  setDirection(nextIdx >= prevIdx ? 1 : -1);
+                  setPreviewCareer(career);
+                }}
+                selected={
+                  roomRules
+                    ? selectedCareers(
+                        roomRules.extraRules,
+                        roomRules.enabledCareers,
+                      )
+                    : CAREERS
+                }
+                onChange={
+                  roomRules
+                    ? (nextCareers) => {
+                        const updated = nextCareerConfig(
+                          roomRules.extraRules,
+                          nextCareers,
+                        );
+                        roomRules.onChange(
+                          updated.extraRules,
+                          roomRules.playgroundCards
+                            ? [...roomRules.playgroundCards]
+                            : undefined,
+                          updated.enabledCareers,
+                        );
+                      }
+                    : undefined
+                }
+              />
+            ) : rule.key === "playgroundEvents" ? (
               <PlaygroundCardChecklist
                 compact
                 activeCard={previewPgCard}
@@ -940,6 +982,9 @@ export function RuleBook({
                         roomRules.onChange(
                           updated.extraRules,
                           updated.playgroundCards,
+                          roomRules.enabledCareers
+                            ? [...roomRules.enabledCareers]
+                            : undefined,
                         );
                       }
                     : undefined
@@ -959,6 +1004,9 @@ export function RuleBook({
                       nextExtra,
                       roomRules.playgroundCards
                         ? [...roomRules.playgroundCards]
+                        : undefined,
+                      roomRules.enabledCareers
+                        ? [...roomRules.enabledCareers]
                         : undefined,
                     );
                   }}

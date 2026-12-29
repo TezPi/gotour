@@ -10,6 +10,8 @@ import {
 import { recommendedBoardSize } from "../../shared/board/index.js";
 import {
   type BotDifficulty,
+  CAREERS,
+  type Career,
   EXTRA_RULES,
   type ExtraRule,
   PLAYGROUND_CARDS,
@@ -31,6 +33,7 @@ import "./RoomSettings.css";
 const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
+const CareerChecklist = lazy(() => import("./CareerChecklist.js"));
 const PlaygroundCardChecklist = lazy(
   () => import("./PlaygroundCardChecklist.js"),
 );
@@ -516,29 +519,29 @@ function ExtraRulesSetting({
         {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
       </legend>
       <div className="room-settings-toggles">
-        {EXTRA_RULES.filter((rule) => rule !== "playgroundEvents").map(
-          (rule) => (
-            <div className="room-setting-toggle-row" key={rule}>
-              <label className="room-setting-toggle">
-                <input
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={enabled.includes(rule)}
-                  onChange={(event) =>
-                    onChange({
-                      ...config,
-                      extraRules: event.currentTarget.checked
-                        ? [...enabled, rule]
-                        : enabled.filter((entry) => entry !== rule),
-                    })
-                  }
-                />
-                <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
-              </label>
-              <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
-            </div>
-          ),
-        )}
+        {EXTRA_RULES.filter(
+          (rule) => rule !== "playgroundEvents" && rule !== "careers",
+        ).map((rule) => (
+          <div className="room-setting-toggle-row" key={rule}>
+            <label className="room-setting-toggle">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={enabled.includes(rule)}
+                onChange={(event) =>
+                  onChange({
+                    ...config,
+                    extraRules: event.currentTarget.checked
+                      ? [...enabled, rule]
+                      : enabled.filter((entry) => entry !== rule),
+                  })
+                }
+              />
+              <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
+            </label>
+            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
+          </div>
+        ))}
       </div>
       <Suspense fallback={null}>
         <PlaygroundCardChecklist
@@ -914,6 +917,41 @@ export function RoomSettings({
           onChange={onChange}
           disabled={disabled}
         />
+        <div className="room-settings-careers">
+          <Suspense fallback={null}>
+            <CareerChecklist
+              selected={
+                (config.extraRules ?? []).includes("careers")
+                  ? (config.enabledCareers ?? CAREERS)
+                  : []
+              }
+              disabled={disabled}
+              onChange={(nextCareers: Career[]) => {
+                const chosen = new Set(nextCareers);
+                const ordered = CAREERS.filter((career) => chosen.has(career));
+                const withoutCareers = (config.extraRules ?? []).filter(
+                  (entry) => entry !== "careers",
+                );
+                if (ordered.length === 0) {
+                  update({
+                    extraRules: withoutCareers,
+                    enabledCareers: undefined,
+                  });
+                } else if (ordered.length === CAREERS.length) {
+                  update({
+                    extraRules: [...withoutCareers, "careers"],
+                    enabledCareers: undefined,
+                  });
+                } else {
+                  update({
+                    extraRules: [...withoutCareers, "careers"],
+                    enabledCareers: [...ordered],
+                  });
+                }
+              }}
+            />
+          </Suspense>
+        </div>
       </div>
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>

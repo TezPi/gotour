@@ -133,5 +133,16 @@ describe("San Choi expansion intents", () => {
         playgroundCards: ["notACard"],
       }).success,
     ).toBe(false);
+    expect(
+      RoomConfigSchema.parse({
+        extraRules: ["careers"],
+        enabledCareers: ["banker", "ai_founder"],
+      }).enabledCareers,
+    ).toEqual(["banker", "ai_founder"]);
+    expect(
+      RoomConfigSchema.safeParse({
+        enabledCareers: ["notACareer"],
+      }).success,
+    ).toBe(false);
   });
 });

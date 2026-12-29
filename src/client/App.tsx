@@ -1233,6 +1233,10 @@ function MatchView({
   const [menuPauses, setMenuPauses] = useState(true);
   const soloObservedPause = useRef(game.pause?.kind === "paused");
   const [tool, setTool] = useState<GameTool>(null);
+  const [cameraMode, setCameraMode] = useState<"overview" | "first-person">(
+    "overview",
+  );
+  const [fpSeatOverride, setFpSeatOverride] = useState<Seat | null>(null);
   const [rollAnchor, setRollAnchor] = useState<{
     x: number;
     y: number;
@@ -1337,6 +1341,32 @@ function MatchView({
     ? (room.lobby?.waiting.filter((member) => !member.approved).length ?? 0)
     : 0;
   const ownPlayer = game.players.find((player) => player.seat === controlSeat);
+  const activeSeats = game.players
+    .filter((player) => !player.bankrupt)
+    .map((player) => player.seat);
+  const defaultFpSeat =
+    (controlSeat !== null && activeSeats.includes(controlSeat)
+      ? controlSeat
+      : own !== null && activeSeats.includes(own)
+        ? own
+        : activeSeats.includes(authoritativeSeat)
+          ? authoritativeSeat
+          : activeSeats[0]) ?? 0;
+  const firstPersonSeat: Seat =
+    fpSeatOverride !== null && activeSeats.includes(fpSeatOverride)
+      ? fpSeatOverride
+      : defaultFpSeat;
+  const fpPlayer = game.players.find(
+    (player) => player.seat === firstPersonSeat,
+  );
+  const cycleFpSeat = (step: -1 | 1) => {
+    if (activeSeats.length <= 1) return;
+    const idx = Math.max(0, activeSeats.indexOf(firstPersonSeat));
+    setFpSeatOverride(
+      activeSeats[(idx + step + activeSeats.length) % activeSeats.length] ??
+        defaultFpSeat,
+    );
+  };
   const salePending =
     controlSeat !== null &&
     authoritative.status === "active" &&
@@ -1493,18 +1523,43 @@ function MatchView({
     return () => cancelAnimationFrame(frame);
   }, [tool]);
   useEffect(() => {
-    const closeOverlays = (event: KeyboardEvent) => {
+    const onShortcut = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setTool(null);
         setInspectorOpen(false);
         overlayTrigger.current?.focus();
+        return;
+      }
+      if (
+        !boardZoomAvailable ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      )
+        return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      )
+        return;
+      if (event.key.toLowerCase() === "v") {
+        if (document.querySelector("dialog[open]")) return;
+        event.preventDefault();
+        setCameraMode((current) =>
+          current === "first-person" ? "overview" : "first-person",
+        );
       }
     };
-    window.addEventListener("keydown", closeOverlays);
+    window.addEventListener("keydown", onShortcut);
     return () => {
-      window.removeEventListener("keydown", closeOverlays);
+      window.removeEventListener("keydown", onShortcut);
     };
-  }, []);
+  }, [boardZoomAvailable]);
   return (
     <>
       <div className="board-stage">
@@ -1548,6 +1603,8 @@ function MatchView({
               onRollAnchor={setRollAnchor}
               saleSeat={salePending ? salePending.seat : undefined}
               saleBlocked={saleBlocked}
+              cameraMode={cameraMode}
+              firstPersonSeat={firstPersonSeat}
             />
           </Suspense>
         </SceneBoundary>
@@ -1630,6 +1687,65 @@ function MatchView({
           onChange={onStreamerChange}
           compact
         />
+        <ActionButton
+          type="button"
+          className="game-tool-button"
+          data-camera-toggle="true"
+          aria-pressed={cameraMode === "first-person"}
+          aria-label={
+            cameraMode === "first-person"
+              ? t(
+                  "Revenir à la vue d'ensemble (V)",
+                  "Return to overview camera (V)",
+                  "Quay về góc nhìn toàn cảnh (V)",
+                )
+              : t(
+                  "Vue 1re personne (V)",
+                  "First-person character view (V)",
+                  "Góc nhìn thứ nhất - nhân vật (V)",
+                )
+          }
+          data-help-title={
+            cameraMode === "first-person"
+              ? t(
+                  "Vue 1re personne active",
+                  "First-person view active",
+                  "Đang ở góc nhìn thứ nhất",
+                )
+              : t(
+                  "Vue 1re personne (V)",
+                  "First-person character view (V)",
+                  "Góc nhìn thứ nhất (V)",
+                )
+          }
+          data-help-message={
+            cameraMode === "first-person"
+              ? t(
+                  "Cliquez ou appuyez sur V pour revenir au plateau complet.",
+                  "Click or press V to return to the full board view.",
+                  "Nhấn nút này hoặc phím V để quay về góc nhìn toàn cảnh.",
+                )
+              : t(
+                  "Voir le plateau depuis les yeux du personnage. Glissez pour regarder autour.",
+                  "See the board from the character's eye level. Drag to look around.",
+                  "Nhìn trực tiếp từ mắt nhân vật trên bàn cờ. Kéo chuột để xoay góc nhìn 360 độ.",
+                )
+          }
+          data-help-pin="false"
+          disabled={!boardZoomAvailable}
+          disabledReason={t(
+            "La vue 1re personne est disponible sur le plateau 3D.",
+            "First-person view is available on the 3D board.",
+            "Góc nhìn thứ nhất chỉ khả dụng trên bàn cờ 3D.",
+          )}
+          onClick={() =>
+            setCameraMode((current) =>
+              current === "first-person" ? "overview" : "first-person",
+            )
+          }
+        >
+          <Icon name="eye" size={18} />
+        </ActionButton>
         <ActionButton
           type="button"
           className="game-tool-button"
@@ -1732,6 +1848,70 @@ function MatchView({
           <Icon name="pause" size={18} />
         </button>
       </nav>
+
+      {cameraMode === "first-person" && fpPlayer && (
+        <aside
+          className="first-person-hud"
+          aria-label={t(
+            "Caméra à la première personne",
+            "First-person character camera",
+            "Thanh điều khiển góc nhìn thứ nhất",
+          )}
+        >
+          <span
+            className="first-person-dot"
+            style={{ background: PLAYER_COLORS[fpPlayer.seat] }}
+            aria-hidden="true"
+          />
+          <span className="first-person-label">
+            {t("Vue 1re pers.", "1st person", "Góc nhìn thứ 1")}
+            {" - "}
+            <strong>{fpPlayer.name}</strong>
+          </span>
+          {activeSeats.length > 1 && (
+            <span className="first-person-switcher">
+              <button
+                type="button"
+                className="first-person-step"
+                aria-label={t(
+                  "Personnage précédent",
+                  "Previous character",
+                  "Nhân vật trước",
+                )}
+                onClick={() => cycleFpSeat(-1)}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="first-person-step"
+                aria-label={t(
+                  "Personnage suivant",
+                  "Next character",
+                  "Nhân vật tiếp theo",
+                )}
+                onClick={() => cycleFpSeat(1)}
+              >
+                ›
+              </button>
+            </span>
+          )}
+          <span className="first-person-tip">
+            {t(
+              "Glisser: regarder · V: quitter",
+              "Drag to look · V to exit",
+              "Kéo chuột nhìn quanh · V thoát",
+            )}
+          </span>
+          <button
+            type="button"
+            className="first-person-exit"
+            onClick={() => setCameraMode("overview")}
+          >
+            {t("Vue globale", "Overview", "Toàn cảnh")}
+          </button>
+        </aside>
+      )}
 
       {(() => {
         const useRails = game.players.length > 4;
@@ -2488,11 +2668,17 @@ function App() {
                     ? {
                         extraRules: config.extraRules,
                         playgroundCards: config.playgroundCards,
-                        onChange: (extraRules, playgroundCards) =>
+                        enabledCareers: config.enabledCareers,
+                        onChange: (
+                          extraRules,
+                          playgroundCards,
+                          enabledCareers,
+                        ) =>
                           setConfig((current) => ({
                             ...current,
                             extraRules,
                             playgroundCards,
+                            enabledCareers,
                           })),
                       }
                     : undefined

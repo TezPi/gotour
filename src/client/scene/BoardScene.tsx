@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import {
+  type MutableRefObject,
   type RefObject,
   useCallback,
   useEffect,
@@ -54,6 +55,7 @@ import {
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
+  BOARD_DRAG_THRESHOLD,
   type BoardOrientation,
   type BoardPan,
   boardScreenHit,
@@ -112,6 +114,14 @@ import {
 import { Coast } from "./Coast.js";
 import { restPose, steerJet, walkRoute } from "./choreography.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
+import {
+  type CameraMode,
+  clampFirstPersonLook,
+  DEFAULT_FP_LOOK,
+  type FirstPersonLook,
+  FirstPersonRig,
+  FirstPersonSkyDome,
+} from "./FirstPersonRig.js";
 import { FestivalParty } from "./festival-party.js";
 import { HousePlates } from "./house-plates.js";
 import { useHouseRows, windowLight } from "./house-rows.js";
@@ -162,6 +172,12 @@ type BoardProps = {
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
   saleBlocked?: boolean;
+  cameraMode?: CameraMode;
+  firstPersonSeat?: Seat;
+};
+type SceneContentProps = BoardProps & {
+  fpLookRef?: MutableRefObject<FirstPersonLook>;
+  fpInvalidateRef?: MutableRefObject<(() => void) | null>;
 };
 
 function saleTargets(state: PublicState | null, seat?: Seat): number[] {
@@ -1875,9 +1891,23 @@ function interfaceZoom() {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
-function SceneContent(props: BoardProps) {
+function SceneContent(props: SceneContentProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
-  const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
+  const isFirstPerson = !preview && props.cameraMode === "first-person";
+  const fpSeat: Seat =
+    props.firstPersonSeat ?? state?.pending?.seat ?? state?.activeSeat ?? 0;
+  const isFirstPersonRef = useRef(isFirstPerson);
+  isFirstPersonRef.current = isFirstPerson;
+  const fpSeatRef = useRef(fpSeat);
+  fpSeatRef.current = fpSeat;
+  const fallbackLookRef = useRef<FirstPersonLook>({ ...DEFAULT_FP_LOOK });
+  const fallbackInvalidateRef = useRef<(() => void) | null>(null);
+  const fpLookRef = props.fpLookRef ?? fallbackLookRef;
+  const fpInvalidateRef = props.fpInvalidateRef ?? fallbackInvalidateRef;
+  const { reducedMotion } = useDirector();
+  const rotation = isFirstPerson
+    ? DEFAULT_BOARD_ROTATION
+    : (props.rotation ?? DEFAULT_BOARD_ROTATION);
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const boardSize = boardSizeOf(boardConfig);
@@ -1965,8 +1995,34 @@ function SceneContent(props: BoardProps) {
     [cashTexture, dieGeometry],
   );
 
+  const restoreOverviewCamera = useCallback(
+    (ortho: THREE.OrthographicCamera) => {
+      frameBoard(
+        ortho,
+        size.width,
+        size.height,
+        Boolean(preview),
+        zoom,
+        pan,
+        interfaceZoom(),
+        rotation,
+      );
+    },
+    [size.width, size.height, preview, zoom, pan, rotation],
+  );
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
   useEffect(() => {
+    if (isFirstPerson) {
+      if (onRollAnchor) {
+        onRollAnchor({
+          x: size.width / 2,
+          y: size.height * 0.78,
+        });
+      }
+      invalidate();
+      return;
+    }
     if (camera instanceof THREE.OrthographicCamera)
       frameBoard(
         camera,
@@ -1989,6 +2045,7 @@ function SceneContent(props: BoardProps) {
     }
     invalidate();
   }, [
+    isFirstPerson,
     camera,
     size.width,
     size.height,
@@ -2077,7 +2134,9 @@ function SceneContent(props: BoardProps) {
           ...pawnPosition(player.seat, player.position, snapSize),
         );
         pawn.scale.set(1, 1, 1);
-        pawn.visible = !player.bankrupt;
+        pawn.visible =
+          !player.bankrupt &&
+          (!isFirstPersonRef.current || player.seat !== fpSeatRef.current);
       }
       for (let index = 0; index < 2; index++) {
         const die = dice.current[index];
@@ -3138,11 +3197,26 @@ function SceneContent(props: BoardProps) {
           color="#ffd78c"
         />
       )}
-      <SkyBackdrop
-        countryMap={countryMap}
-        atmosphere={atmosphere}
-        animated={ambient}
-        lowGraphics={props.lowGraphics}
+      {isFirstPerson ? (
+        <FirstPersonSkyDome atmosphere={atmosphere} countryMap={countryMap} />
+      ) : (
+        <SkyBackdrop
+          countryMap={countryMap}
+          atmosphere={atmosphere}
+          animated={ambient}
+          lowGraphics={props.lowGraphics}
+        />
+      )}
+      <FirstPersonRig
+        active={isFirstPerson}
+        seat={fpSeat}
+        state={state}
+        boardSize={boardSize}
+        pawns={pawns}
+        lookRef={fpLookRef}
+        reducedMotion={reducedMotion}
+        onRestoreOverview={restoreOverviewCamera}
+        onInvalidateRef={fpInvalidateRef}
       />
       <group name="board-user-view" quaternion={rotation}>
         <IslandSurround
@@ -3450,7 +3524,10 @@ export default function BoardScene(props: BoardProps) {
   const config = props.state?.config ?? props.config;
   const boardSize = boardSizeOf(config);
   const countryMap = config?.countryMap ?? DEFAULT_COUNTRY_MAP;
+  const isFirstPerson = !props.preview && props.cameraMode === "first-person";
   const layer = useRef<HTMLElement>(null);
+  const fpLookRef = useRef<FirstPersonLook>({ ...DEFAULT_FP_LOOK });
+  const fpInvalidateRef = useRef<(() => void) | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [orientation, setOrientation] = useState<BoardOrientation>(
     DEFAULT_BOARD_ORIENTATION,
@@ -3483,7 +3560,11 @@ export default function BoardScene(props: BoardProps) {
   const pan = useBoardView({
     layer,
     enabled: Boolean(
-      props.interactiveZoom && !props.preview && size.width && size.height,
+      props.interactiveZoom &&
+        !props.preview &&
+        !isFirstPerson &&
+        size.width &&
+        size.height,
     ),
     locked: Boolean(props.viewLocked),
     zoom,
@@ -3498,11 +3579,135 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
-  const resolvedProps = {
+
+  // Reset first-person head gaze when toggling POV, changing watched seat, or pressing Reset View.
+  useEffect(() => {
+    void props.viewResetKey;
+    void props.firstPersonSeat;
+    if (!isFirstPerson) return;
+    fpLookRef.current = { ...DEFAULT_FP_LOOK };
+    fpInvalidateRef.current?.();
+  }, [isFirstPerson, props.viewResetKey, props.firstPersonSeat]);
+
+  // Drag on the canvas to look 360 degrees around the board; scroll wheel adjusts FOV.
+  useEffect(() => {
+    if (!isFirstPerson || props.viewLocked) return;
+    const element = layer.current;
+    if (!element) return;
+    let pointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let dragged = false;
+    const hasOpenDialog = () =>
+      Array.from(
+        document.querySelectorAll(
+          "dialog[open], [role='dialog'], [role='alertdialog']",
+        ),
+      ).some((dialog) => dialog.getClientRects().length > 0);
+    const down = (event: PointerEvent) => {
+      if (
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !(event.target instanceof HTMLCanvasElement) ||
+        hasOpenDialog()
+      )
+        return;
+      pointerId = event.pointerId;
+      startX = lastX = event.clientX;
+      startY = lastY = event.clientY;
+      dragged = false;
+      element.dataset.boardDragging = "false";
+    };
+    const move = (event: PointerEvent) => {
+      if (pointerId !== event.pointerId) return;
+      if (hasOpenDialog()) {
+        pointerId = null;
+        element.dataset.boardDragging = "false";
+        return;
+      }
+      if (
+        !dragged &&
+        Math.hypot(event.clientX - startX, event.clientY - startY) >=
+          BOARD_DRAG_THRESHOLD
+      ) {
+        dragged = true;
+        element.dataset.boardDragging = "true";
+        try {
+          element.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer already ended.
+        }
+      }
+      if (dragged) {
+        const dx = event.clientX - lastX;
+        const dy = event.clientY - lastY;
+        const cur = fpLookRef.current;
+        fpLookRef.current = clampFirstPersonLook({
+          yaw: cur.yaw + dx * 0.0055,
+          pitch: cur.pitch + dy * 0.0045,
+          fov: cur.fov,
+        });
+        fpInvalidateRef.current?.();
+        event.preventDefault();
+      }
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    const up = (event: PointerEvent) => {
+      if (pointerId !== event.pointerId) return;
+      pointerId = null;
+      if (element.hasPointerCapture(event.pointerId))
+        element.releasePointerCapture(event.pointerId);
+      element.dataset.boardDragging = "false";
+    };
+    const click = (event: MouseEvent) => {
+      if (!dragged || event.detail === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dragged = false;
+    };
+    const wheel = (event: WheelEvent) => {
+      if (
+        !(event.target instanceof HTMLCanvasElement) ||
+        event.deltaY === 0 ||
+        hasOpenDialog()
+      )
+        return;
+      event.preventDefault();
+      const cur = fpLookRef.current;
+      fpLookRef.current = clampFirstPersonLook({
+        ...cur,
+        fov: cur.fov + Math.sign(event.deltaY) * 2.5,
+      });
+      fpInvalidateRef.current?.();
+    };
+    element.addEventListener("pointerdown", down);
+    element.addEventListener("pointermove", move);
+    element.addEventListener("pointerup", up);
+    element.addEventListener("pointercancel", up);
+    element.addEventListener("click", click, true);
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      element.dataset.boardDragging = "false";
+      element.removeEventListener("pointerdown", down);
+      element.removeEventListener("pointermove", move);
+      element.removeEventListener("pointerup", up);
+      element.removeEventListener("pointercancel", up);
+      element.removeEventListener("click", click, true);
+      element.removeEventListener("wheel", wheel);
+    };
+  }, [isFirstPerson, props.viewLocked]);
+
+  const resolvedProps: SceneContentProps = {
     ...props,
     zoom,
     pan,
     rotation,
+    fpLookRef,
+    fpInvalidateRef,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -3524,6 +3729,7 @@ export default function BoardScene(props: BoardProps) {
       className="canvas-layer"
       aria-label={t("Plateau de jeu", "Game board", "Bàn cờ 3D")}
       tabIndex={props.interactiveZoom ? 0 : undefined}
+      data-camera-mode={isFirstPerson ? "first-person" : "overview"}
       data-board-zoom={zoom}
       data-board-yaw={orientation.yaw}
       data-board-pitch={orientation.pitch}
@@ -3561,7 +3767,9 @@ export default function BoardScene(props: BoardProps) {
       >
         <SceneContent {...resolvedProps} />
       </Canvas>
-      {!props.preview && <SaleLabels {...resolvedProps} {...size} />}
+      {!props.preview && !isFirstPerson && (
+        <SaleLabels {...resolvedProps} {...size} />
+      )}
     </section>
   );
 }

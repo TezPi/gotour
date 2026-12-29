@@ -2,6 +2,9 @@
 .game-shell .canvas-layer[data-board-view-locked="true"] {
   touch-action: none;
 }
+.canvas-layer[data-camera-mode="first-person"] canvas {
+  cursor: grab;
+}
 .canvas-layer[data-board-dragging="true"],
 .canvas-layer[data-board-dragging="true"] canvas,
 .canvas-layer[data-board-dragging="true"] button {

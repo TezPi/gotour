@@ -9,9 +9,10 @@
   Pawnshop Owner, Tech / AI Founder, Private Investigator, Auction Specialist,
   Chief Accountant, Community Sponsor and Green Energy Tycoon). Each profession
   includes its own passive perk, a 3-round active skill and a balancing weakness.
-- Added an illustrated 20-card Profession selector, a dedicated Career Skill
-  button and cooldown dialog before rolling, and a quick toggle and card browser
-  in the Playground rulebook.
+- Added an illustrated 20-card Profession selector, a custom Professions
+  checklist in the left column of room settings and the Playground rulebook
+  (letting hosts choose which professions enter a match), and a dedicated
+  Career Skill button and cooldown dialog before rolling.
 - Added 8 new Playground expansion rules (Corner Gold Land, Homestay / Airbnb,
   Heritage Zone, Compound Estate, Foundation Collapse, Residential Zoning, Hot
   Cash Loan and the 50-Card Playground Event Deck, with individual checkboxes
@@ -21,3 +22,15 @@
 - Added illustrated vintage card prints for all 20 Professions and all 60
   Playground expansion cards in the rulebook, Career selector, Career Skill
   dialog, and live Playground Event card viewer with click-to-zoom inspection.
+- Added keyboard controls across turn decisions and dialogs: Left/Right arrows
+  move between choices and Enter/Space confirms the highlighted action.
+- Added a First-Person character camera mode on the 3D board (toolbar eye
+  button or V shortcut) that follows a pawn at street eye level, turns smoothly
+  around corners, lets players drag to look 360 degrees or scroll to adjust
+  field of view, and switch between active characters.
+
+### Fixed
+
+- Rebuilt the opening turn-order wheel animation on the GPU compositor with a
+  guaranteed reveal timer and highlighted winning sector badge so it stays
+  smooth while the 3D board initializes and always shows who goes first.

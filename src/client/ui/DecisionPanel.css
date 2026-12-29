@@ -715,3 +715,26 @@
   text-align: left;
   white-space: normal;
 }
+
+/* Keyboard selection ring & desktop shortcut hint (ArrowLeft/Right + Enter/Space) */
+.decision-panel [data-kb-selected="true"],
+.career-skill-dialog [data-kb-selected="true"] {
+  outline: 3px solid #f4c430;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(244, 196, 48, 0.28);
+}
+
+.decision-kb-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #54727a;
+  letter-spacing: 0.01em;
+}
+
+@media (pointer: coarse) {
+  .decision-kb-hint {
+    display: none;
+  }
+}

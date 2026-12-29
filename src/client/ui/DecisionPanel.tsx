@@ -839,6 +839,21 @@ function confirmLabel(action: Action, state: PublicState, seat: Seat): string {
   }
 }
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function hasExternalDialogOpen(): boolean {
+  return Boolean(
+    document.querySelector(
+      ".start-order-dialog[open], .playground-dialog[open], .pause-dialog[open], .print-viewer[open]",
+    ),
+  );
+}
+
 export default function DecisionPanel({
   state,
   seat: viewer,
@@ -862,12 +877,15 @@ export default function DecisionPanel({
     tile: number | null;
   } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [rollSlot, setRollSlot] = useState(0);
   const [skillDialogOpen, setSkillDialogOpen] = useState(false);
+  const [skillTargetIdx, setSkillTargetIdx] = useState(0);
   const skillDialogRef = useRef<HTMLDialogElement>(null);
   const [pgCardOpen, setPgCardOpen] = useState(false);
   const pgCardRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!skillDialogOpen) return;
+    setSkillTargetIdx(0);
     const el = skillDialogRef.current;
     el?.showModal();
     return () => el?.close();
@@ -1214,6 +1232,205 @@ export default function DecisionPanel({
     if (dismissed === decisionKey && !modalOpen && !obscuredRef.current)
       resumeRef.current?.focus();
   }, [dismissed, decisionKey, modalOpen]);
+  useEffect(() => {
+    void decisionKey;
+    setRollSlot(0);
+  }, [decisionKey]);
+
+  const rollDockItems: { readonly id: string; readonly run: () => void }[] = [];
+  if (ownTurn && pending?.kind === "roll") {
+    const rollAct = actions.find((action) => action.type === "Roll");
+    if (rollAct) rollDockItems.push({ id: "roll", run: () => act(rollAct) });
+    if (seat !== null && careerSkillStatus(state, seat).career)
+      rollDockItems.push({
+        id: "career-skill",
+        run: () => setSkillDialogOpen(true),
+      });
+    if (actions.some((action) => action.type === "DrawPlaygroundCard"))
+      rollDockItems.push({
+        id: "pg-draw",
+        run: () => act({ type: "DrawPlaygroundCard" }),
+      });
+  }
+  const activeRollItem =
+    rollDockItems[
+      rollDockItems.length > 0 ? rollSlot % rollDockItems.length : 0
+    ];
+
+  const modalNavChoices: Action[] = !pending
+    ? []
+    : pending.kind === "career"
+      ? actions.filter((action) => action.type === "ChooseCareer")
+      : construction
+        ? [
+            ...constructions,
+            ...actions.filter(
+              (action) =>
+                action.type === "BuildMall" || action.type === "Reclassify",
+            ),
+            ...(decline ? [decline] : []),
+          ]
+        : pending.kind === "island"
+          ? [
+              ...islandChoices
+                .map((choice) =>
+                  actions.find((action) => action.type === choice.type),
+                )
+                .filter((action): action is Action => Boolean(action)),
+              ...actions.filter((action) => action.type === "CommunityService"),
+            ]
+          : [
+              ...actions.filter((action) => action.type !== "Decline"),
+              ...(decline ? [decline] : []),
+            ];
+
+  const kbRef = useRef<{ onKeyDown: (event: KeyboardEvent) => void }>({
+    onKeyDown: () => {},
+  });
+  kbRef.current.onKeyDown = (event: KeyboardEvent) => {
+    if (
+      !ownTurn ||
+      busy ||
+      rngBusy ||
+      blocked ||
+      obscured ||
+      skillDialogOpen ||
+      pgCardOpen
+    )
+      return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (isTypingTarget(event.target) || hasExternalDialogOpen()) return;
+    const key = event.key;
+    const isPrev =
+      key === "ArrowLeft" || (pending?.kind === "career" && key === "ArrowUp");
+    const isNext =
+      key === "ArrowRight" ||
+      (pending?.kind === "career" && key === "ArrowDown");
+    const isConfirm = key === "Enter" || key === " ";
+    if (!isPrev && !isNext && !isConfirm) return;
+    if (isConfirm && event.repeat) return;
+
+    // 1. Dismissed modal resume bar: Enter/Space reopens it.
+    if (
+      !modalOpen &&
+      pending &&
+      pending.kind !== "roll" &&
+      !boardPick &&
+      !debt
+    ) {
+      if (isConfirm) {
+        event.preventDefault();
+        setDismissed(null);
+      }
+      return;
+    }
+
+    // 2. Roll dock: Left/Right switches Roll / Career Skill / Playground Card; Enter/Space activates.
+    if (pending?.kind === "roll" && rollDockItems.length > 0) {
+      event.preventDefault();
+      if (isPrev || isNext) {
+        const delta = isNext ? 1 : -1;
+        setRollSlot(
+          (current) =>
+            (current + delta + rollDockItems.length) % rollDockItems.length,
+        );
+      } else if (isConfirm && activeRollItem) {
+        activeRollItem.run();
+      }
+      return;
+    }
+
+    // 3. Board-pick bar (Travel / Host / Card target): Left/Right cycles spaces; Enter/Space confirms.
+    if (boardPick) {
+      if (isPrev || isNext) {
+        if (pickActions.length === 0) return;
+        event.preventDefault();
+        const curIdx = pickedAction
+          ? pickActions.findIndex((a) => a.tile === pickedAction.tile)
+          : -1;
+        const nextIdx =
+          curIdx === -1
+            ? isNext
+              ? 0
+              : pickActions.length - 1
+            : (curIdx + (isNext ? 1 : -1) + pickActions.length) %
+              pickActions.length;
+        onPick(pickActions[nextIdx].tile);
+      } else if (isConfirm) {
+        event.preventDefault();
+        if (pickedAction) act(pickedAction);
+        else if (freeRoll) act(freeRoll);
+        else if (decline) act(decline);
+      }
+      return;
+    }
+
+    // 4. Forced sale bar: Left/Right cycles sellable cities (+ Finish selling when settled); Enter/Space confirms.
+    if (debt) {
+      const saleNav: Action[] = [
+        ...actions.filter((action) => action.type === "Sell"),
+        ...(decline && saleSettled ? [decline] : []),
+      ];
+      if (isPrev || isNext) {
+        if (saleNav.length === 0) return;
+        event.preventDefault();
+        const curIdx = selectedAction
+          ? saleNav.findIndex(
+              (action) => actionKey(action) === actionKey(selectedAction),
+            )
+          : -1;
+        const nextIdx =
+          curIdx === -1
+            ? isNext
+              ? 0
+              : saleNav.length - 1
+            : (curIdx + (isNext ? 1 : -1) + saleNav.length) % saleNav.length;
+        choose(saleNav[nextIdx]);
+      } else if (isConfirm) {
+        event.preventDefault();
+        if (selectedAction) confirm();
+        else if (pending.targets.length === 0 && rescueLoan) act(rescueLoan);
+      }
+      return;
+    }
+
+    // 5. All decision modals (Buy/Build/Buyout/Career/Island/Offer/Auction/Hui/Loan/Rent-card/Card-choice/Player).
+    if (modalOpen) {
+      if (isPrev || isNext) {
+        if (modalNavChoices.length === 0) return;
+        event.preventDefault();
+        const curIdx = selectedAction
+          ? modalNavChoices.findIndex(
+              (action) => actionKey(action) === actionKey(selectedAction),
+            )
+          : -1;
+        const nextIdx =
+          curIdx === -1
+            ? isNext
+              ? 0
+              : modalNavChoices.length - 1
+            : (curIdx + (isNext ? 1 : -1) + modalNavChoices.length) %
+              modalNavChoices.length;
+        choose(modalNavChoices[nextIdx]);
+        if (pending?.kind === "career") {
+          requestAnimationFrame(() => {
+            dialogRef.current
+              ?.querySelector<HTMLElement>('.career-tile[aria-selected="true"]')
+              ?.scrollIntoView({ block: "nearest" });
+          });
+        }
+      } else if (isConfirm && selectedAction) {
+        event.preventDefault();
+        confirm();
+      }
+    }
+  };
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => kbRef.current.onKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
   function choose(action: Action) {
     setSelection({
       decision: decisionKey,
@@ -1770,7 +1987,16 @@ export default function DecisionPanel({
                         <dialog
                           ref={pgCardRef}
                           className="playground-dialog career-skill-dialog"
-                          onKeyDown={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => {
+                            event.stopPropagation();
+                            if (
+                              (event.key === "Enter" || event.key === " ") &&
+                              !event.repeat
+                            ) {
+                              event.preventDefault();
+                              setPgCardOpen(false);
+                            }
+                          }}
                           onCancel={(event) => {
                             event.preventDefault();
                             event.stopPropagation();
@@ -1823,6 +2049,10 @@ export default function DecisionPanel({
                         type="button"
                         key={actionKey(action)}
                         className="button primary roll-button"
+                        data-kb-selected={
+                          rollDockItems.length > 1 &&
+                          activeRollItem?.id === "roll"
+                        }
                         aria-label={actionLabel(action, state)}
                         disabled={blocked}
                         disabledReason={unavailableReason}
@@ -1861,6 +2091,9 @@ export default function DecisionPanel({
                             type="button"
                             className="button career-skill-trigger"
                             data-ready={status.ready && skillActions.length > 0}
+                            data-kb-selected={
+                              activeRollItem?.id === "career-skill"
+                            }
                             disabled={blocked}
                             disabledReason={unavailableReason}
                             onClick={() => setSkillDialogOpen(true)}
@@ -1873,7 +2106,53 @@ export default function DecisionPanel({
                               <dialog
                                 ref={skillDialogRef}
                                 className="playground-dialog career-skill-dialog"
-                                onKeyDown={(event) => event.stopPropagation()}
+                                onKeyDown={(event) => {
+                                  event.stopPropagation();
+                                  if (skillActions.length === 0) {
+                                    if (
+                                      (event.key === "Enter" ||
+                                        event.key === " ") &&
+                                      !event.repeat
+                                    ) {
+                                      event.preventDefault();
+                                      setSkillDialogOpen(false);
+                                    }
+                                    return;
+                                  }
+                                  if (
+                                    event.key === "ArrowLeft" ||
+                                    event.key === "ArrowUp"
+                                  ) {
+                                    event.preventDefault();
+                                    setSkillTargetIdx(
+                                      (i) =>
+                                        (i - 1 + skillActions.length) %
+                                        skillActions.length,
+                                    );
+                                  } else if (
+                                    event.key === "ArrowRight" ||
+                                    event.key === "ArrowDown"
+                                  ) {
+                                    event.preventDefault();
+                                    setSkillTargetIdx(
+                                      (i) => (i + 1) % skillActions.length,
+                                    );
+                                  } else if (
+                                    (event.key === "Enter" ||
+                                      event.key === " ") &&
+                                    !event.repeat
+                                  ) {
+                                    event.preventDefault();
+                                    const targetAction =
+                                      skillActions[
+                                        skillTargetIdx % skillActions.length
+                                      ];
+                                    if (targetAction && !blocked) {
+                                      setSkillDialogOpen(false);
+                                      act(targetAction);
+                                    }
+                                  }
+                                }}
                                 onCancel={(event) => {
                                   event.preventDefault();
                                   event.stopPropagation();
@@ -1926,11 +2205,15 @@ export default function DecisionPanel({
                                               )}
                                       </p>
                                     ) : (
-                                      skillActions.map((skillAction) => (
+                                      skillActions.map((skillAction, idx) => (
                                         <ActionButton
                                           key={actionKey(skillAction)}
                                           type="button"
                                           className="button secondary"
+                                          data-kb-selected={
+                                            idx ===
+                                            skillTargetIdx % skillActions.length
+                                          }
                                           disabled={blocked}
                                           disabledReason={unavailableReason}
                                           onClick={() => {
@@ -1957,6 +2240,7 @@ export default function DecisionPanel({
                     <ActionButton
                       type="button"
                       className="button pg-draw-trigger"
+                      data-kb-selected={activeRollItem?.id === "pg-draw"}
                       disabled={blocked}
                       disabledReason={unavailableReason}
                       onClick={() => act({ type: "DrawPlaygroundCard" })}
@@ -2550,6 +2834,7 @@ export default function DecisionPanel({
             <ActionButton
               type="button"
               className="button quiet"
+              data-kb-selected={selectedAction?.type === "Decline"}
               disabled={blocked}
               disabledReason={unavailableReason}
               onClick={() => {
@@ -2579,6 +2864,13 @@ export default function DecisionPanel({
             <Icon name="arrow" size={20} />
           </ActionButton>
         </div>
+        <p className="decision-kb-hint" aria-hidden="true">
+          {t(
+            "← → Choisir · Entrée / Espace Confirmer",
+            "← → Select · Enter / Space Confirm",
+            "← → Di chuyển chọn · Enter / Space Xác nhận",
+          )}
+        </p>
       </motion.div>
     </dialog>,
     document.body,
