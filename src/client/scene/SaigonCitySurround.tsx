@@ -1898,7 +1898,7 @@ export function buildSaigonCitySurround(): {
 
 // ── SCULPTED ANIMATED CHIBI SAIGON TRAFFIC (Real Wheels, Beveled Bodies, Glass!) ──
 
-type VehicleSpec = {
+export type VehicleSpec = {
   readonly loopRadius: number;
   readonly laneOffset: number;
   readonly dir: 1 | -1;
@@ -2072,7 +2072,7 @@ function sampleSquareLoop(
   }
 }
 
-function VehicleFleet({
+export function VehicleFleet({
   specs,
   isBus,
   animated,

@@ -36,6 +36,12 @@ export {
   REFERENCE_CITY_ECONOMY_48,
 } from "./city-economy.js";
 export {
+  CITY_MAP_IDS,
+  type CityMapId,
+  isCityMapId,
+} from "./city-maps.js";
+export {
+  type ClassicMapId,
   COUNTRY_MAP_IDS,
   COUNTRY_MAPS,
   type CountryMapId,
