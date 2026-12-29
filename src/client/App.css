@@ -68,13 +68,20 @@
 }
 .match-topbar {
   position: absolute;
-  top: 18px;
+  top: 8px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
+  padding: 1px 16px 2px 12px;
+  border: 3px solid var(--toy-rim);
+  border-radius: 999px;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
+  box-shadow:
+    0 4px 0 var(--toy-lip),
+    0 9px 14px color-mix(in srgb, var(--toy-shadow) 28%, transparent);
   white-space: nowrap;
   color: #174c5c;
 }
@@ -83,13 +90,11 @@
   align-items: center;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 250, 240, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  color: #164454;
+  background: var(--toy-sky-lip);
+  color: #fff;
+  font-family: var(--display);
   font-size: 12px;
-  font-weight: 800;
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 0 rgba(48, 114, 134, 0.28);
 }
 .match-topbar .brand {
   font-size: 24px;
@@ -112,9 +117,9 @@
   color: #225b6d;
 }
 .match-time .match-clock {
-  font-size: 19px;
+  font-family: var(--display);
+  font-size: 18px;
   line-height: 1;
-  font-weight: 850;
   color: #163e4d;
   font-variant-numeric: tabular-nums;
 }
@@ -152,24 +157,28 @@
 }
 .game-tool-button {
   position: relative;
-  width: 34px;
-  height: 33px;
+  width: 38px;
+  height: 36px;
   padding: 0;
-  background: #dcf3f2;
-  border: 0;
-  border-radius: 7px;
-  color: #245566;
+  background: linear-gradient(#fffefa, var(--toy-cream));
+  border: 3px solid var(--toy-rim);
+  border-radius: 12px;
+  color: #1f5a86;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 0 #4fa6bb;
-  transition:
-    background 150ms,
-    transform 150ms;
+  box-shadow:
+    0 3px 0 var(--toy-lip),
+    0 6px 9px color-mix(in srgb, var(--toy-shadow) 26%, transparent);
+  transition: transform 150ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .game-tool-button:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #fffaf0;
-  transform: translateY(-1px);
+  background: #fff;
+  transform: translateY(-2px);
+}
+.game-tool-button:active:not(:is(:disabled, [aria-disabled="true"])) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--toy-lip);
 }
 .game-tool-button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.45;
@@ -319,23 +328,25 @@
   z-index: 2;
   width: 80px;
   height: 88px;
-  border: 4px solid #fffaf0;
-  border-radius: 16px;
+  border: 5px solid var(--toy-rim);
+  border-radius: 22px;
   background: radial-gradient(
     circle at 50% 30%,
     color-mix(in srgb, var(--player-color) 16%, #fffaf0) 0 42%,
     color-mix(in srgb, var(--player-color) 42%, #fffaf0) 100%
   );
   box-shadow:
-    0 4px 0 var(--hud-dark),
-    0 10px 22px #0f40521f;
+    inset 0 3px 0 #ffffff8c,
+    0 5px 0 var(--hud-dark),
+    0 10px 18px color-mix(in srgb, var(--toy-shadow) 34%, transparent);
 }
 .player-card.active .player-avatar {
-  border-color: #ffd45e;
+  border-color: var(--toy-gold-lit);
   box-shadow:
+    inset 0 3px 0 #ffffff8c,
     0 0 0 3px var(--player-color),
-    0 4px 0 3px var(--hud-dark),
-    0 10px 24px #0f405233;
+    0 5px 0 3px var(--hud-dark),
+    0 10px 20px color-mix(in srgb, var(--toy-shadow) 40%, transparent);
 }
 .player-card-body {
   position: relative;
@@ -344,17 +355,21 @@
   display: flex;
   flex-direction: column;
   margin-left: -18px;
-  border-radius: 0 14px 14px 0;
-  background: #fffaf0;
+  border: 4px solid var(--toy-rim);
+  border-left: 0;
+  border-radius: 0 20px 20px 0;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
   box-shadow:
-    0 4px 0 #3b819766,
-    0 10px 22px #0f40521a;
+    0 5px 0 var(--toy-lip),
+    0 11px 18px color-mix(in srgb, var(--toy-shadow) 30%, transparent);
   overflow: hidden;
 }
 .player-card[data-seat="2"] .player-card-body,
 .player-card[data-seat="3"] .player-card-body {
   margin: 0 -18px 0 0;
-  border-radius: 14px 0 0 14px;
+  border: 4px solid var(--toy-rim);
+  border-right: 0;
+  border-radius: 20px 0 0 20px;
 }
 /* The deciding player's clock, right under their ribbon. Bottom seats carry
    the ribbon below the cash plate, so the bar moves with it. */
@@ -421,7 +436,7 @@
   gap: 8px;
   justify-content: space-between;
   padding: 6px 12px 6px var(--hud-inset);
-  background: var(--player-color);
+  background: linear-gradient(#ffffff3d, #ffffff00 55%), var(--player-color);
   color: #fffaf0;
 }
 .player-card[data-seat="2"] .player-name-row,
@@ -433,7 +448,7 @@
   order: 3;
 }
 .player-name-row strong {
-  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-family: var(--display);
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -486,12 +501,14 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 12px 10px var(--hud-inset);
+  padding: 8px 12px 10px var(--hud-inset);
+  --outline: #17324a;
+  color: #fff;
+  font-family: var(--display);
   font-size: 30px;
-  font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.01em;
 }
 .player-card[data-seat="2"] .player-cash,
 .player-card[data-seat="3"] .player-cash {
@@ -500,13 +517,21 @@
 .coin-symbol {
   display: grid;
   place-items: center;
-  height: 17px;
-  width: 17px;
+  flex-shrink: 0;
+  height: 24px;
+  width: 24px;
+  border: 2px solid var(--toy-gold-lip);
   border-radius: 50%;
-  color: #d4911b;
-  background: #ffe08a;
-  box-shadow: 0 2px 0 #b98823;
-  font-size: 10px;
+  color: var(--toy-gold-lip);
+  background: radial-gradient(
+    circle at 35% 28%,
+    #fff3c2,
+    var(--toy-gold-lit) 35%,
+    var(--toy-gold)
+  );
+  box-shadow: 0 2px 0 var(--toy-gold-lip);
+  font-size: 11px;
+  text-shadow: none;
 }
 .player-held-cards {
   position: absolute;
@@ -565,12 +590,13 @@
   max-height: calc(100svh - 220px);
 }
 .game-shell .decision-panel {
-  border-radius: 14px;
-  background: #fffaf0;
-  padding: 17px 20px 16px;
+  border: 4px solid var(--toy-rim);
+  border-radius: 22px;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
+  padding: 15px 18px 14px;
   box-shadow:
-    0 4px 0 #59949780,
-    0 8px 25px #173b451c;
+    0 6px 0 var(--toy-lip),
+    0 13px 25px color-mix(in srgb, var(--toy-shadow) 32%, transparent);
   max-height: inherit;
   overflow-y: auto;
 }
@@ -610,10 +636,6 @@
   padding: 10px 9px;
   font-size: 14px;
 }
-.game-shell .decision-actions .button.quiet {
-  background: #eaeada;
-  box-shadow: none;
-}
 .game-shell .decision-property {
   display: flex;
   align-items: baseline;
@@ -626,7 +648,7 @@
   margin-top: 6px;
 }
 .game-shell .decision-property strong {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 24px;
   font-weight: 900;
   letter-spacing: -0.03em;
@@ -686,7 +708,8 @@
   .decision-panel[data-kind="roll"][data-own="true"][data-busy="false"] {
   width: auto;
   margin: 0;
-  padding: 0 0 8px;
+  padding: 0 0 10px;
+  border: 0;
   background: none;
   box-shadow: none;
   overflow: visible;
@@ -717,63 +740,28 @@
   justify-content: center;
   margin-top: 0;
 }
-/* A physical blue key: a glossy cap on a dark base that sinks when pressed. */
+/* The GO key: a thick red cap with a white rim that sinks when pressed. */
 .game-shell .decision-panel .roll-button {
-  --push: 7px;
+  --lift: 9px;
   position: relative;
   width: auto;
   min-height: 0;
-  padding: 12px 40px 11px;
-  gap: 10px;
-  border-radius: 14px;
-  background: linear-gradient(#5bbcf8, #2d8fe2 70%);
-  color: #fff;
-  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  padding: 8px 32px 9px;
+  gap: 12px;
+  border-width: 5px;
+  border-radius: 26px;
+  font-size: 30px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  text-shadow: 0 2px 0 #1c64a8;
-  box-shadow:
-    inset 0 2px 0 #ffffff70,
-    inset 0 -3px 0 #1f78c780,
-    0 var(--push) 0 #1a5c9c,
-    0 calc(var(--push) + 7px) 16px #0f2d4a52;
-  transition:
-    translate 70ms ease-out,
-    box-shadow 70ms ease-out,
-    filter 120ms;
 }
-.game-shell
-  .decision-panel
-  .roll-button:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: linear-gradient(#5bbcf8, #2d8fe2 70%);
-  transform: none;
-  filter: brightness(1.07);
-  box-shadow:
-    inset 0 2px 0 #ffffff70,
-    inset 0 -3px 0 #1f78c780,
-    0 var(--push) 0 #1a5c9c,
-    0 calc(var(--push) + 7px) 16px #0f2d4a52;
-}
-.game-shell
-  .decision-panel
-  .roll-button:active:not(:is(:disabled, [aria-disabled="true"])) {
-  transform: none;
-  translate: 0 calc(var(--push) - 1px);
-  box-shadow:
-    inset 0 2px 0 #ffffff50,
-    inset 0 -2px 0 #1f78c780,
-    0 1px 0 #1a5c9c,
-    0 3px 6px #0f2d4a40;
+.game-shell .decision-panel .roll-button svg {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 2px 0 var(--toy-red-lip));
 }
 .game-shell .decision-panel .roll-button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.7;
-  translate: 0 calc(var(--push) - 1px);
-  box-shadow: 0 1px 0 #1a5c9c;
-}
-.game-shell .decision-panel .roll-button svg {
-  filter: drop-shadow(0 2px 0 #1c64a8);
+  transform: translateY(calc(var(--lift) - 1px));
 }
 /* A ring that keeps swelling off the key so the eye lands on it. */
 .game-shell
@@ -781,7 +769,9 @@
   .roll-button:not(:is(:disabled, [aria-disabled="true"]))::after {
   content: "";
   position: absolute;
-  inset: 0;
+  z-index: -1;
+  inset: -5px;
+  border: 5px solid var(--toy-rim);
   border-radius: inherit;
   pointer-events: none;
   animation: roll-ring 1.8s ease-out infinite;
@@ -794,10 +784,12 @@
 }
 @keyframes roll-ring {
   from {
-    box-shadow: 0 0 0 0 #fffaf0cc;
+    opacity: 0.85;
+    transform: none;
   }
   to {
-    box-shadow: 0 0 0 18px #fffaf000;
+    opacity: 0;
+    transform: scale(1.22, 1.45);
   }
 }
 .game-shell .decision-panel[data-own="false"] {
@@ -889,7 +881,7 @@
 }
 .pick-name strong {
   overflow: hidden;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 19px;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -990,7 +982,7 @@
   margin-bottom: 19px;
 }
 .tool-drawer-head h2 {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 23px;
   line-height: 1.1;
   font-weight: 900;
@@ -1256,7 +1248,7 @@
   border: 0;
   top: -4px;
   left: -2px;
-  background: #c74024;
+  background: var(--toy-red);
   transform: skewX(-13deg);
 }
 .building-miniature[data-level="4"] i::after {
@@ -1281,7 +1273,7 @@
   left: 0;
   border-left-width: 8px;
   border-right-width: 9px;
-  border-bottom: 11px solid #c74024;
+  border-bottom: 11px solid var(--toy-red);
 }
 .building-miniature[data-level="5"] i::after {
   width: 6px;
@@ -1437,7 +1429,7 @@
   display: inline-flex;
   align-items: center;
   gap: 11px;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-weight: 900;
   font-size: 34px;
   letter-spacing: -0.04em;
@@ -1523,10 +1515,12 @@
   z-index: 1;
   width: 100%;
   padding: 24px;
-  border: 2px solid #fffdf4;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: 0 6px 0 #5e89954d;
+  border: 4px solid var(--toy-rim);
+  border-radius: 26px;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
+  box-shadow:
+    0 7px 0 var(--toy-lip),
+    0 16px 30px color-mix(in srgb, var(--toy-shadow) 26%, transparent);
 }
 .travel-stamp {
   display: inline-flex;
@@ -1539,7 +1533,7 @@
 }
 .welcome-copy h1,
 .room-lobby h1 {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: clamp(30px, 3vw, 42px);
   line-height: 1.05;
   letter-spacing: -0.04em;
@@ -1588,58 +1582,100 @@ input::placeholder {
   margin-bottom: 12px;
 }
 .button {
+  --lit: #fffefa;
+  --face: var(--toy-cream);
+  --lip: var(--toy-lip);
+  --lift: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 0;
-  border-radius: 8px;
+  border: 3px solid var(--toy-rim);
+  border-radius: 15px;
   min-height: 46px;
-  padding: 12px 18px;
-  font-size: 14px;
+  padding: 9px 16px;
+  color: var(--ink);
+  background: var(--toy-sheen), linear-gradient(var(--lit), var(--face));
+  background-clip: padding-box;
+  font-family: var(--display);
+  font-size: 15px;
   line-height: 1.25;
-  font-weight: 750;
+  box-shadow:
+    0 var(--lift) 0 var(--lip),
+    0 calc(var(--lift) + 4px) 10px
+    color-mix(in srgb, var(--toy-shadow) 30%, transparent);
   transition:
-    background 150ms,
-    transform 150ms,
+    filter 150ms,
+    transform 150ms cubic-bezier(0.2, 1.4, 0.4, 1),
     box-shadow 150ms;
 }
 .button:hover:not(:is(:disabled, [aria-disabled="true"])) {
   transform: translateY(-2px);
+  filter: brightness(1.05);
 }
 .button:active:not(:is(:disabled, [aria-disabled="true"])) {
-  transform: translateY(1px);
-  box-shadow: none;
+  transform: translateY(calc(var(--lift) - 1px));
+  box-shadow: 0 1px 0 var(--lip);
+  transition-duration: 60ms;
 }
 .button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
-  box-shadow: none;
+  box-shadow: 0 1px 0 var(--lip);
 }
+/* Emerald confirms, spends and earns; red is kept for the trigger that starts
+   things and for alerts. */
 .button.primary {
-  background: var(--coral);
-  color: #fffaf0;
-  box-shadow: 0 4px 0 var(--coral-dark);
+  --lit: var(--toy-green-lit);
+  --face: var(--toy-green);
+  --lip: var(--toy-green-lip);
+  --outline: var(--toy-green-lip);
+  color: #fff;
 }
-.button.primary:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #b8331b;
-  box-shadow: 0 6px 0 var(--coral-dark);
-}
-.button.secondary {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 3px 0 #bbd1be;
-}
-.button.secondary:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #fff;
-  box-shadow: 0 5px 0 #bbd1be;
+.button.primary:is(.welcome-play, .roll-button) {
+  --lit: var(--toy-red-lit);
+  --face: var(--toy-red);
+  --lip: var(--toy-red-lip);
+  --outline: var(--toy-red-lip);
 }
 .button.ink {
-  background: var(--ink);
+  --lit: #35606c;
+  --face: var(--ink);
+  --lip: #0b2229;
   color: var(--paper);
 }
+.button.blue {
+  --lit: var(--toy-sky-lit);
+  --face: var(--toy-sky);
+  --lip: var(--toy-sky-lip);
+  --outline: var(--toy-sky-lip);
+  color: #fff;
+}
 .button.quiet {
-  background: #ecede1;
-  color: #425b5f;
+  --lit: #f4f1e4;
+  --face: #e7e2d0;
+  --lip: #cbc1a4;
+  --lift: 3px;
+  color: #3a5257;
+}
+/* A dark rim around light letters: it carries the contrast on bright paint and
+   gives counters their molded look. */
+.button.primary,
+.button.blue,
+.sale-confirmation .decision-bankruptcy,
+.player-cash,
+.decision-popup-ribbon,
+.construction-cost {
+  text-shadow:
+    0 0 1px var(--outline),
+    1.5px 0 0 var(--outline),
+    -1.5px 0 0 var(--outline),
+    0 1.5px 0 var(--outline),
+    0 -1.5px 0 var(--outline),
+    1px 1px 0 var(--outline),
+    -1px 1px 0 var(--outline),
+    1px -1px 0 var(--outline),
+    -1px -1px 0 var(--outline),
+    0 3px 0 var(--outline);
 }
 .welcome-play {
   width: 100%;
@@ -1767,13 +1803,28 @@ input::placeholder {
 .welcome-board-preview > .scene-loading {
   height: 100%;
 }
+.welcome-board-preview {
+  margin-bottom: calc(30px * var(--ui-zoom));
+}
+/* The preview is a framed window onto the harbor. */
+.welcome-board-preview,
+.room-preview {
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 5px var(--toy-rim),
+    0 12px 0 var(--toy-lip),
+    0 16px 30px color-mix(in srgb, var(--toy-shadow) 26%, transparent);
+}
 .welcome-quick-settings {
   min-width: 0;
   padding: 18px 24px;
-  border: 2px solid #fffdf4;
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 5px 0 #5e89954d;
+  border: 4px solid var(--toy-rim);
+  border-radius: 24px;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
+  box-shadow:
+    0 6px 0 var(--toy-lip),
+    0 14px 26px color-mix(in srgb, var(--toy-shadow) 24%, transparent);
 }
 .welcome-setup-title {
   display: block;
@@ -1808,17 +1859,6 @@ input::placeholder {
   .welcome-quick-settings .room-settings-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.welcome-copy .welcome-play {
-  background: #236cce;
-  box-shadow: 0 4px 0 #174986;
-}
-.welcome-copy .welcome-play:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #185bb8;
-  box-shadow: 0 5px 0 #174986;
-}
-.welcome-copy .button.secondary {
-  background: #e8ece6;
 }
 .welcome-copy .settings-trigger {
   margin-top: 18px;
@@ -2128,7 +2168,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   font-variant-numeric: tabular-nums;
 }
 .decision-panel h2 {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 27px;
   line-height: 1.07;
   letter-spacing: -0.03em;
@@ -2388,7 +2428,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   margin: 0 0 15px;
 }
 .end-panel h2 {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 27px;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -2444,7 +2484,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   gap: 15px;
 }
 .help-top h2 {
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 31px;
   letter-spacing: -0.03em;
 }
@@ -2669,7 +2709,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
     top: 12px;
   }
   .match-topbar {
-    top: 12px;
+    top: 5px;
   }
   .game-tools {
     top: 48px;
@@ -2688,7 +2728,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
     gap: 6px;
     margin-top: 10px;
   }
-  .game-shell .decision-actions .button {
+  .game-shell .decision-actions .button:not(.roll-button) {
     min-height: 38px;
     font-size: 14px;
     padding: 9px 7px;
@@ -3070,14 +3110,14 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   width: 100%;
   min-height: 52px;
   margin-top: 20px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 3px solid var(--toy-rim);
+  border-radius: 15px;
   color: #173b45;
-  background: #e4f2e8;
+  background: linear-gradient(#e6f6ff, #c9e8fb);
   font-size: 14px;
   text-align: left;
-  box-shadow: 0 3px 0 #a9cabc;
+  box-shadow: 0 4px 0 #8dbcd8;
 }
 
 .settings-trigger-title {
@@ -3091,7 +3131,7 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
 }
 
 .settings-trigger:hover {
-  background: #f6fcf2;
+  background: #eef9ff;
 }
 
 .settings-trigger:active {
@@ -3202,10 +3242,10 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
 .lobby-quick-picks {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border: 2px solid #fffdf4;
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 3px 0 #56a7bf44;
+  border: 4px solid var(--toy-rim);
+  border-radius: 20px;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
+  box-shadow: 0 5px 0 var(--toy-lip);
 }
 .lobby-quick-picks .country-picker,
 .lobby-quick-picks .player-count-picker {
@@ -3474,15 +3514,12 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   color: #2f1713;
 }
 [data-atmosphere="sunset"] .match-country-badge {
-  background: rgba(255, 246, 232, 0.9);
-  border-color: rgba(255, 220, 178, 0.85);
-  color: #6b2416;
-  box-shadow: 0 2px 0 rgba(128, 48, 30, 0.25);
+  background: #8d3a24;
 }
 [data-atmosphere="sunset"] .game-tool-button {
-  background: #fff1df;
+  background: linear-gradient(#fffaf2, #ffe9cf);
   color: #5d251b;
-  box-shadow: 0 2px 0 #a85442;
+  box-shadow: 0 3px 0 #d49a72;
 }
 
 [data-atmosphere="night"] .topbar,
@@ -3526,20 +3563,24 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
 [data-atmosphere="night"] .brand-mark i:nth-child(4) {
   background: #ffd76a;
 }
+[data-atmosphere="night"] .match-topbar {
+  border-color: #b9cdf2;
+  background: linear-gradient(#34548f, #1f3766);
+  box-shadow: 0 4px 0 #0d1c3c;
+}
 [data-atmosphere="night"] .match-country-badge {
-  background: rgba(20, 36, 70, 0.86);
-  border-color: rgba(255, 224, 138, 0.42);
-  color: #ffe79e;
-  box-shadow: 0 2px 0 rgba(5, 11, 24, 0.65);
+  background: #ffe08a;
+  color: #1d3358;
 }
 [data-atmosphere="night"] .game-tool-button {
-  background: rgba(24, 42, 78, 0.88);
+  background: linear-gradient(#34548f, #1f3766);
+  border-color: #b9cdf2;
   color: #e7f0ff;
-  box-shadow: 0 2px 0 rgba(7, 14, 30, 0.72);
+  box-shadow: 0 3px 0 #0d1c3c;
 }
 [data-atmosphere="night"]
   .game-tool-button:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: rgba(38, 63, 114, 0.96);
+  background: #3d61a5;
   color: #ffe494;
 }
 [data-atmosphere="night"] .atmosphere-picker {
@@ -3551,4 +3592,9 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
 }
 [data-atmosphere="night"] .atmosphere-pill:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.money-counter {
+  display: inline-block;
+  transform-origin: left center;
 }

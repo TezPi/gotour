@@ -134,14 +134,11 @@
 
 /* Emerald "Draw Playground Card" trigger beside Roll */
 .decision-actions .button.pg-draw-trigger {
-  background: linear-gradient(180deg, #1b7346 0%, #0f4b2c 100%);
-  border: 1.5px solid #d4af37;
-  color: #fbf0cd;
-  box-shadow: 0 4px 12px rgba(15, 71, 43, 0.35);
-}
-
-.decision-actions .button.pg-draw-trigger:hover:not(:disabled) {
-  background: linear-gradient(180deg, #218551 0%, #145c38 100%);
+  --lit: #2f9a63;
+  --face: #14633b;
+  --lip: #0a3b22;
+  border-color: var(--toy-gold-lit);
+  color: #fff4d2;
 }
 
 /* Compact active event ribbon shown in-game when a Playground card fires */

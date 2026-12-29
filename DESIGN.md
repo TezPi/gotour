@@ -12,10 +12,13 @@ colors:
   grass-deep: "#95b949"
   grass-detail: "#d5e698"
   paper: "#fffaf0"
-  primary: "#c74024"
-  primary-dark: "#98291a"
-  primary-hover: "#b8331b"
-  gold: "#ffcb55"
+  ivory: "#fff8e7"
+  cream: "#f5ecda"
+  go: "#e30613"
+  confirm: "#1fa83d"
+  sky-key: "#1e88e5"
+  gold: "#ffb800"
+  shadow: "#5c6fa3"
   sea: "#67cbe3"
   player-coral: "#be3d24"
   player-blue: "#236cce"
@@ -23,7 +26,7 @@ colors:
   player-green: "#26764c"
 typography:
   display:
-    fontFamily: "Trebuchet MS, Segoe UI, sans-serif"
+    fontFamily: "Paytone One, Trebuchet MS, Segoe UI, sans-serif"
     fontWeight: 900
   body:
     fontFamily: "Segoe UI, system-ui, sans-serif"
@@ -39,9 +42,9 @@ spacing:
   panel: "24px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.small}"
+    backgroundColor: "{colors.confirm}"
+    textColor: "#ffffff"
+    rounded: "{rounded.panel}"
     padding: "14px 22px"
   button-secondary:
     backgroundColor: "{colors.paper}"
@@ -109,22 +112,32 @@ sidebar or additional dashboard is introduced.
 
 Build the scene with React Three Fiber and Three.js. GSAP owns scene choreography and Motion owns DOM transitions. The Director separates authoritative state from the events already shown to the player. The screen's strategy is recorded in its Experience surface brief, not a marketing-page layout.
 
+## Tactile toybox
+
+The user set this direction in December 2026: the match reads as an expensive tabletop toy set in a sunlit harbor. It extends the rules below and wins where they differ.
+
+- **Surfaces:** ivory-to-cream panels with a 3-5 px white rim, a solid extruded lip and one gloss sheen. The recipe lives in the `--toy-*` tokens (`src/client/index.css`) and `.button` (`src/client/App.css`); a variant sets `--lit`, `--face` and `--lip`, never its own shadows.
+- **Color roles:** red is the roll/play key and rival targets only. Emerald confirms, buys and builds. Sky blue carries titles and secondary keys. Gold marks the active player, selection and festivals. Seat colors still identify players and nothing else.
+- **Light:** a warm key from the upper left, warm hemisphere light and periwinkle shadows (`SHADOW_TINT`). Shadows are never neutral gray or black. Every lit material gets the shared soft rim in `toy-shading.ts`.
+- **Surroundings:** the board island sits in a harbor with toy boats. Water, shores and foliage stay softer and lighter than the lots, whose country color runs as a vivid strip under the price.
+- **Not simulated:** the visuals show only what the rules contain. No dice stock, raid, heist or album control exists without a server rule behind it.
+
 ## Colors
 
-Sky blue owns the viewport as a soft radial gradient with a few faint floating tiles, a green park town with pale paving owns the board center and ivory carries the track and compact functional controls. Each country paves its cities its own way, in its own color, as on the reference boards: a lawn, flagstones, a Portuguese wave mosaic, smooth concrete slabs for Germany (square) and Switzerland (long, staggered), crazy paving, slate and a timber deck. Stones vary slightly in tone and carry a soft lit and shaded edge so the ground reads as built, not printed; their joints stay only a little deeper than the stones, so a pavement never competes with names and prices. Six country colors are vivid hues spread around the wheel (blue, orange, green, yellow, teal, orchid pink) and the two concrete regions take muted tones (slate lavender, warm taupe), so none reads as another; look-alike pairs sit on different sides of the board and yellow stays away from the beaches' sand. Price strips, the tax square and the chance squares are smooth light concrete. Ink preserves readable prices and names; coral identifies the current primary action; gold identifies festivals and their multiplier. Four player colors identify the players.
+Sky blue owns the viewport as a soft radial gradient, a green park town with pale paving owns the board center and ivory carries the track and compact functional controls. Each country paves its cities its own way, in its own color, as on the reference boards: a lawn, flagstones, a Portuguese wave mosaic, smooth concrete slabs for Germany (square) and Switzerland (long, staggered), crazy paving, slate and a timber deck. Stones vary slightly in tone and carry a soft lit and shaded edge so the ground reads as built, not printed; their joints stay only a little deeper than the stones, so a pavement never competes with names and prices. Six country colors are vivid hues spread around the wheel (blue, orange, green, yellow, teal, orchid pink) and the two concrete regions take muted tones (slate lavender, warm taupe), so none reads as another; look-alike pairs sit on different sides of the board and yellow stays away from the beaches' sand. Price strips, the tax square and the chance squares are smooth light concrete. Ink preserves readable prices and names; red identifies the roll and play keys, emerald the other confirming actions; gold identifies festivals and their multiplier. Four player colors identify the players.
 
 **The Identity Rule.** Players are told apart by color only (user decision, 3 October 2026). Pawns, roofs, flags, rents, corner HUDs and the inspector use the player's color; no circle, diamond, triangle or square symbols appear anywhere. The four colors stay far apart in hue and lightness, and names accompany colors wherever a player is referred to in text.
 
 ## Typography
 
-Keep system fonts and avoid a network font requirement. Trebuchet supplies the compact toy-game identity; Segoe UI supplies functional labels. Cash, prices, dice values and countdowns use tabular numerals. Essential desktop HUD labels remain at least 14 px at the minimum layout target. Large marketing headlines do not occupy the match viewport.
+Paytone One (SIL OFL, self-hosted in `public/assets/fonts`, with Vietnamese) supplies the toy-game identity for titles, keys and counters; the system UI font supplies functional labels. Counters on ivory carry a dark outline and a hard lower shadow, except where they are too small for it to stay legible. Cash, prices, dice values and countdowns use tabular numerals. Essential desktop HUD labels remain at least 14 px at the minimum layout target. Large marketing headlines do not occupy the match viewport.
 
 Primary player names, decision prompts, deadlines and choices use at least 14 px.
 Supporting portfolio counts and connection/seat captions may use 9–12 px; money
 uses 24–31 px, contextual titles 21–24 px, and the lobby alone uses display sizes.
 Construction-choice prices use 19 px at the main target and 17 px at 1280×720;
 their rent and hotel prerequisites use at least 14 px.
-Solid coral actions use a darker tone so ivory button text exceeds 4.5:1 contrast.
+White key labels carry a dark outline from the key's own lip color.
 
 Board lettering is part of the track: town names and prices sit on their tiles. Prices use the compact printed form (350K, 1,2M) so they can be large; the corner names use white letters with a dark outline. Selected and decision-related destinations receive a readable DOM label with their price, owner and rent; small perspective labels never become the only way to understand a choice.
 
@@ -136,7 +149,7 @@ Place four compact player HUDs at the corners, approximately 296×98 px at the m
 
 Journal, randomness proof, instructions, room information and tile details are closed by default. Open them as dismissible popovers or dialogs through labeled controls. Selecting a board tile opens details for that tile, without previous/next navigation or a toolbar magnifier. During a match, graphics quality is selected only in Pause > Video with High and Low choices side by side. The room panel shows compact player portraits with names below, and the leader can choose an eligible successor there. The shared avatar renderer keeps cosmetic appearance independent of seat color and room role, ready for future custom portraits. The lobby exposes name, create/join and settings alongside the world; it does not determine the match's composition.
 
-Mobile is best effort. A future touch adaptation may use its own layout; portrait stacking and physical phone FPS do not constrain the PC design or block this prototype.
+Mobile is best effort. An upright phone (up to 600 px wide) has its own layout in `src/client/portrait.css`: the player chips on top, a clear board leaning toward the eye, and the round roll key at the bottom between two dock keys on each side. Choices open as a bottom sheet. It never changes the PC design, and physical phone FPS remains unmeasured.
 
 ## Elevation & Depth
 

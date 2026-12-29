@@ -54,7 +54,7 @@
 }
 .city-card-ribbon h2 {
   margin: 0;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 25px;
   line-height: 1.1;
   font-weight: 900;

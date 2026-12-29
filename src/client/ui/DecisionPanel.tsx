@@ -2630,6 +2630,14 @@ export default function DecisionPanel({
                           disabled={blocked || !legal}
                           onClick={() => choose(action)}
                         >
+                          <span
+                            className="construction-pips"
+                            aria-hidden="true"
+                          >
+                            {[0, 1, 2, 3, 4].map((step) => (
+                              <i key={step} data-on={step <= action.level} />
+                            ))}
+                          </span>
                           <CityIllustration
                             level={action.level}
                             color={PLAYER_COLORS[seat]}

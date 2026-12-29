@@ -3,14 +3,13 @@
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. Four
 coordinated environment layers frame all 10 country maps: a multi-tier sliced
-**Isometric Floating Island Diorama** with raised corner hills, lowered cliff
-balconies, geological cliff strata and orbiting satellite islets; a **Board
+**Harbor Island Diorama** with raised corner hills, lowered cliff balconies and
+islets, all standing in a sea with shore foam and toy boats; a **Board
 Environment** with recessed inner courtyard retaining walls, flagstone player
 reserve pads and corner stepping-stone paths; **Scenic Border** vignettes tailored
 to each map (gateway archways, summit pavilions/windmills/towers, multi-tier
 waterfalls, biome trees, fences and glowing lanterns); and a 3D **Backdrop /
-Skybox** with a cloud-sea mist deck, drifting parallax clouds, distant floating
-archipelago silhouettes, sun/moon glow, soaring birds and night stars.
+Skybox** with drifting parallax clouds, light beams, soaring birds and night stars.
 Four compact player HUDs sit at the corners; only the current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
@@ -58,6 +57,14 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   event queue, change a shared rule or send a server intent.
 - **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
   cool fill, environment map for subtle reflections on coins and landmarks.
+  Shadows are tinted periwinkle, and every lit material shares one soft rim light
+  (`scene/toy-shading.ts`).
+- **Harbor:** `scene/Harbor.tsx` draws one shader plane; the shoreline is traced
+  from the land meshes into a small texture, so foam follows any country map. Water
+  and boats hold still with reduced motion or Low graphics.
+- **Feedback:** money that arrives punches the purse to 1.15x once. A card that
+  hits a rival marks its legal lots with pulsing red reticles; they hold still with
+  reduced motion.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
@@ -219,8 +226,9 @@ The first nine entries in the picker use the painted meshes in
 `public/assets/miniatures/cast.glb`. They occupy slots 50-58 so saved looks
 keep their original IDs. The first eight double as defaults by seat.
 Each mesh name pairs the model ID with a part, such as `calico_armL`.
-Blender object origins are the pivots. Each player gets independent transforms
-for the head, eyelids, arms, legs and optional tail while sharing geometry.
+Node origins are the pivots. Each player gets independent transforms for the
+head, eyelids, arms, legs and optional tail while sharing geometry. Arms rest
+in different poses, so a cheer raises each one to the same final angle.
 GSAP drives the steps, turns and cheers in the Director's timeline.
 The championship cup flies to the host city alongside play. A reset cancels
 the flight and restores the resting pose.
@@ -244,10 +252,37 @@ blender -b --factory-startup --python-exit-code 1 -P tools/art/miniatures/build.
 node tools/art/miniatures/render.mjs
 ```
 
-Blender validates and exports Meshopt-compressed GLBs with vertex colours
-and saves a numbered editable copy in `.local/miniatures/GoTour-NNN.blend`.
-The second command renders WebP portraits for the lobby and contact sheets in
-`.local/miniatures`. Pass `--chrome` to use an installed Chrome browser.
+Blender validates and exports the scenery and houses as Meshopt-compressed GLBs
+with vertex colours and saves a numbered editable copy in
+`.local/miniatures/GoTour-NNN.blend`. The second command writes contact sheets
+of all three GLBs to `.local/miniatures`. Pass `--chrome` to use an installed
+Chrome browser.
+
+### The cast
+
+`tools/art/cast-photo/cast.py` sculpts the nine characters as vinyl toys from
+rounded solids that melt into each other. One source feeds the board, the
+player cards and the promotional photographs, so change a character there.
+
+`game.py` writes `cast.glb` in about a minute. It builds each moving part as its
+own closed solid, so joints stay shut when limbs swing, then keeps the fewest
+triangles that stay within half a millimetre of the sculpt (10-27 thousand per
+character) and paints in contact shade and the shine of metal. It needs numpy,
+scikit-image and meshoptimizer, but not Blender:
+
+```bash
+python tools/art/cast-photo/game.py
+```
+
+`photo.py` renders one toy in a Cycles studio, by default a promotional picture.
+`--portrait` renders the transparent WebP for the player cards, and `--crop`
+one part at full size to inspect it. It needs bpy and a copy of the
+tezpi-3d-motion skill, which is not part of this repository:
+
+```bash
+export TEZPI_3D=/path/to/tezpi-3d-motion
+python tools/art/cast-photo/photo.py calico public/assets/miniatures/calico.webp --portrait --size 256x256 --spp 64
+```
 
 ## Current illustrated moments
 

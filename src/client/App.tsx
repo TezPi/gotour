@@ -105,8 +105,22 @@ import {
 import { QuickSettings } from "./ui/RoomSettings.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
+import "./portrait.css";
 
-const BoardScene = lazy(() => import("./scene/BoardScene.js"));
+// Board textures are painted once, so the display face has to be there first. A
+// failed or slow font never holds the board back: the fallback face paints it.
+const boardFont = () =>
+  Promise.race([
+    document.fonts.load("900 40px 'Paytone One'", "Aạ").catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 2_500)),
+  ]);
+const BoardScene = lazy(async () => {
+  const [scene] = await Promise.all([
+    import("./scene/BoardScene.js"),
+    boardFont(),
+  ]);
+  return scene;
+});
 const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
 const Playground = lazy(() => import("./ui/Playground.js"));
 // Match-only card, dialog and decision UI stays out of the lobby download.
@@ -151,6 +165,7 @@ function Logo({ small = false }: { small?: boolean }) {
 function MoneyCounter({ value }: { value: number }) {
   const [display, setDisplay] = useState(value);
   const previous = useRef(value);
+  const counter = useRef<HTMLSpanElement>(null);
   const { reducedMotion } = useDirector();
   useEffect(() => {
     if (reducedMotion) {
@@ -163,10 +178,27 @@ function MoneyCounter({ value }: { value: number }) {
       ease: "easeOut",
       onUpdate: (amount) => setDisplay(Math.round(amount)),
     });
+    // Money that lands gives the purse a punch; money that leaves does not.
+    const punch =
+      value > previous.current && counter.current
+        ? animate(
+            counter.current,
+            { scale: [1, 1.15, 1] },
+            { duration: 0.42, ease: [0.34, 1.56, 0.64, 1] },
+          )
+        : null;
     previous.current = value;
-    return () => controls.stop();
+    return () => {
+      controls.stop();
+      punch?.complete();
+    };
   }, [value, reducedMotion]);
-  return <>{fullMoney(display)}</>;
+  return (
+    <span ref={counter} className="money-counter">
+      {/* The narrow space of French grouping vanishes between outlined digits. */}
+      {fullMoney(display).replaceAll("\u202f", "\u00a0")}
+    </span>
+  );
 }
 
 function victoryReason(kind: WinKind) {
@@ -1770,6 +1802,7 @@ function MatchView({
           className="game-tool-button"
           aria-label={t("Carnet de voyage", "Game log")}
           title={t("Carnet de voyage", "Game log")}
+          data-dock={t("Carnet", "Log", "Nhật ký")}
           aria-expanded={tool === "journal"}
           aria-controls="game-tool-panel"
           onClick={(event) => showTool("journal", event.currentTarget)}
@@ -1794,6 +1827,7 @@ function MatchView({
           className="game-tool-button"
           aria-label={t("Règles de la partie", "Game rules")}
           title={t("Règles de la partie", "Game rules")}
+          data-dock={t("Règles", "Rules", "Luật")}
           aria-haspopup="dialog"
           onClick={(event) =>
             openPauseMenu("rules", false, event.currentTarget)
@@ -1814,6 +1848,7 @@ function MatchView({
               : t("Inviter des joueurs", "Invite players")
           }
           title={t("Inviter des joueurs", "Invite players")}
+          data-dock={t("Inviter", "Invite", "Mời")}
           aria-expanded={tool === "room"}
           onClick={(event) => showTool("room", event.currentTarget)}
         >

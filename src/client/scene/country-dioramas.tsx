@@ -1899,7 +1899,6 @@ export function CountryDioramaLandmarks({
               <meshStandardMaterial
                 color={countryMap === "eg" ? "#fff6e0" : "#c96b2c"}
                 roughness={0.7}
-                flatShading
               />
             </mesh>
           )}

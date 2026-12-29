@@ -30,7 +30,8 @@ function numberAtlas() {
   canvas.height = ROWS * CELL[1];
   const context = canvas.getContext("2d");
   if (context) {
-    context.font = "900 38px 'Trebuchet MS', 'Segoe UI', sans-serif";
+    context.font =
+      "900 38px 'Paytone One', 'Trebuchet MS', 'Segoe UI', sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
     for (let number = 0; number < MAX_BOARD_SIZE; number++) {

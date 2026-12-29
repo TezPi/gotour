@@ -180,7 +180,7 @@ function Island({
         castShadow
       >
         <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#8f8c84" roughness={0.95} flatShading />
+        <meshStandardMaterial color="#8f8c84" roughness={0.95} />
       </mesh>
       <mesh
         position={at(8, -0.52, -0.58, LOT_TOP + 0.03)}
@@ -188,7 +188,7 @@ function Island({
         castShadow
       >
         <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#a6a196" roughness={0.95} flatShading />
+        <meshStandardMaterial color="#a6a196" roughness={0.95} />
       </mesh>
       {/* Thatched 3D Tiki Cabana on stilts */}
       <group
@@ -223,11 +223,11 @@ function Island({
         {/* Layered palm-thatch conical roof */}
         <mesh position={[0, 0.31, 0]} castShadow>
           <coneGeometry args={[0.29, 0.17, 8]} />
-          <meshStandardMaterial color="#cfa04f" roughness={0.94} flatShading />
+          <meshStandardMaterial color="#cfa04f" roughness={0.94} />
         </mesh>
         <mesh position={[0, 0.39, 0]}>
           <coneGeometry args={[0.14, 0.08, 8]} />
-          <meshStandardMaterial color="#b9893a" roughness={0.95} flatShading />
+          <meshStandardMaterial color="#b9893a" roughness={0.95} />
         </mesh>
         {/* Wooden pier jetty extending toward lagoon */}
         <mesh position={[0.25, 0.014, 0.06]} castShadow receiveShadow>

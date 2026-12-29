@@ -11,6 +11,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   type BoardRule,
   type BoardSize,
@@ -63,6 +64,8 @@ import {
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  isPortraitPhone,
+  restingOrientation,
 } from "./board-framing.js";
 import {
   BOARD_BOTTOM,
@@ -142,6 +145,7 @@ import {
   SpecialTileProps,
 } from "./monopoly-models.js";
 import { SkyBackdrop } from "./SkyBackdrop.js";
+import { SHADOW_TINT } from "./toy-shading.js";
 import { useBoardView } from "./use-board-view.js";
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
@@ -307,10 +311,15 @@ function BoardBase({
     [boardSize],
   );
   useEffect(() => () => shadowTrack.dispose(), [shadowTrack]);
-  const lower = BOARD_HALF * 2 + 0.34;
+  const lower = BOARD_HALF * 2 + 0.44;
   const trim = BOARD_HALF * 2 + 0.16;
   const upper = BOARD_HALF * 2 + 0.08;
   const seam = 0.09;
+  const plinth = useMemo(
+    () => new RoundedBoxGeometry(lower, seam - BOARD_BOTTOM, lower, 4, 0.09),
+    [lower],
+  );
+  useEffect(() => () => plinth.dispose(), [plinth]);
   const cornerOffset = BOARD_HALF + 0.11;
   // Recessed inner courtyard frame + outer contact shadow skirt for bold 3D height relief
   const innerRim = useMemo(
@@ -338,9 +347,9 @@ function BoardBase({
       >
         <planeGeometry args={[lower + 0.36, lower + 0.36]} />
         <meshBasicMaterial
-          color="#1a2e1c"
+          color={SHADOW_TINT}
           transparent
-          opacity={0.34}
+          opacity={0.36}
           depthWrite={false}
         />
       </mesh>
@@ -352,19 +361,22 @@ function BoardBase({
         position={[0, LOT_TOP + 0.002, 0]}
         receiveShadow
       >
-        <shadowMaterial color="#271533" opacity={0.3} depthWrite={false} />
+        <shadowMaterial color={SHADOW_TINT} opacity={0.32} depthWrite={false} />
       </mesh>
-      {/* Beveled outer tabletop base */}
+      {/* The stacked slabs are mostly covered. Drawn from the top down after
+          everything else, their hidden pixels are never shaded. */}
+      {/* Lacquered outer base with a rounded lip */}
       <mesh
+        geometry={plinth}
+        renderOrder={3}
         position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
         receiveShadow
         castShadow
       >
-        <boxGeometry args={[lower, seam - BOARD_BOTTOM, lower]} />
-        <meshStandardMaterial map={wood} roughness={0.44} metalness={0.08} />
+        <meshStandardMaterial map={wood} roughness={0.28} metalness={0.02} />
       </mesh>
       {/* Thin brushed-gold inlay molding */}
-      <mesh position={[0, seam + 0.015, 0]} receiveShadow>
+      <mesh position={[0, seam + 0.015, 0]} renderOrder={2} receiveShadow>
         <boxGeometry args={[trim, 0.03, trim]} />
         <meshStandardMaterial
           color="#d8b04c"
@@ -375,12 +387,13 @@ function BoardBase({
       {/* Ivory board substrate framing the board spaces */}
       <mesh
         position={[0, (seam + BOARD_TOP) / 2, 0]}
+        renderOrder={1}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
-        <meshStandardMaterial color="#efe8dc" roughness={0.78} />
+        <meshStandardMaterial color="#fbf1dd" roughness={0.42} />
       </mesh>
       {/* 4 brushed-brass corner bumper plates */}
       {[-1, 1].flatMap((sx) =>
@@ -434,7 +447,7 @@ function BoardBase({
           receiveShadow
         >
           <boxGeometry args={[w, LOT_TOP - ROAD_TOP + 0.008, d]} />
-          <meshStandardMaterial color="#d2c6b0" roughness={0.78} />
+          <meshStandardMaterial color="#efe0c2" roughness={0.5} />
         </mesh>
       ))}
       <mesh
@@ -443,7 +456,7 @@ function BoardBase({
         position={[0, LOT_TOP - 0.004, 0]}
         receiveShadow
       >
-        <meshStandardMaterial color="#e3d8c3" roughness={0.76} />
+        <meshStandardMaterial color="#f8ecd3" roughness={0.5} />
       </mesh>
       {/* Recessed inner perimeter shadow lip for strong sunken-courtyard depth */}
       <mesh
@@ -452,9 +465,9 @@ function BoardBase({
         position={[0, ROAD_TOP + 0.004, 0]}
       >
         <meshBasicMaterial
-          color="#1e2430"
+          color={SHADOW_TINT}
           transparent
-          opacity={0.26}
+          opacity={0.3}
           depthWrite={false}
         />
       </mesh>
@@ -601,7 +614,7 @@ function BoardTiles({
   const mesh = useRef<THREE.InstancedMesh>(null);
   const transforms = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const neutral = useMemo(() => new THREE.Color("#ece6ef"), []);
+  const neutral = useMemo(() => new THREE.Color("#f8ecd4"), []);
   useEffect(() => {
     if (targets == null || saleBlocked) document.body.style.cursor = "";
   }, [targets, saleBlocked]);
@@ -1163,17 +1176,91 @@ function unitFrameGeometry(inset: number) {
   return new THREE.ShapeGeometry(shape);
 }
 
+const SPARKS = 18;
+
+/** An unclaimed or own lot is an offer; a rival's lot is a target. */
+const TARGET_RED = "#e30613";
+
+function reticleGeometry() {
+  const marks = [0, 1, 2, 3].map((quarter) =>
+    new THREE.PlaneGeometry(0.07, 0.2)
+      .translate(0, 0.36, 0)
+      .rotateZ((quarter * Math.PI) / 2),
+  );
+  const parts = [
+    new THREE.RingGeometry(0.29, 0.36, 40),
+    new THREE.CircleGeometry(0.055, 20),
+    ...marks,
+  ];
+  const merged = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return merged.rotateX(-Math.PI / 2);
+}
+
+function TargetReticles({
+  targets,
+  boardSize,
+  still,
+}: {
+  targets: readonly number[];
+  boardSize: BoardSize;
+  still: boolean;
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const transform = useMemo(() => new THREE.Object3D(), []);
+  const geometry = useMemo(reticleGeometry, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useFrame(({ clock }) => {
+    const marks = mesh.current;
+    if (!marks) return;
+    const pulse = still ? 1 : 1 + 0.1 * Math.sin(clock.elapsedTime * 5);
+    for (let index = 0; index < targets.length; index++) {
+      // Over the buildings, so the printed name stays readable.
+      const tile = targets[index];
+      const [x, z] = tilePoint(
+        tile,
+        0,
+        buildingBandZ(tile, boardSize),
+        boardSize,
+      );
+      transform.position.set(x, LOT_TOP + 0.12, z);
+      transform.scale.setScalar(pulse);
+      transform.updateMatrix();
+      marks.setMatrixAt(index, transform.matrix);
+    }
+    marks.count = targets.length;
+    marks.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[geometry, undefined, MAX_BOARD_SIZE]}
+      frustumCulled={false}
+      renderOrder={5}
+    >
+      <meshBasicMaterial
+        color={TARGET_RED}
+        transparent
+        depthTest={false}
+        toneMapped={false}
+      />
+    </instancedMesh>
+  );
+}
+
 /** Legal spaces glow in the chooser's colour; the clicked one carries a pin. */
 function PickHighlights({
   targets,
   picked,
   color,
+  hostile = false,
   boardSize = DEFAULT_BOARD_SIZE,
   lowGraphics = false,
 }: {
   targets: readonly number[];
   picked: number | null;
   color: string;
+  hostile?: boolean;
   boardSize?: BoardSize;
   lowGraphics?: boolean;
 }) {
@@ -1258,6 +1345,13 @@ function PickHighlights({
       >
         <meshBasicMaterial color={color} toneMapped={false} />
       </instancedMesh>
+      {hostile && (
+        <TargetReticles
+          targets={targets}
+          boardSize={boardSize}
+          still={staticHighlights}
+        />
+      )}
       {picked !== null && (
         <group position={[pinX, LOT_TOP, pinZ]}>
           <group ref={pin}>
@@ -1320,21 +1414,39 @@ function ShieldMarkers({ state }: { state: PublicState | null }) {
       {state?.properties
         .filter((property) => property.shielded)
         .map((property) => {
-          const [x, z] = tileCenter(property.tile, boardSize);
+          const [x, z] = tilePoint(
+            property.tile,
+            0,
+            buildingBandZ(property.tile, boardSize),
+            boardSize,
+          );
           return (
-            <sprite
-              key={property.tile}
-              position={[x, LOT_TOP + 0.8, z]}
-              scale={[0.46, 0.52, 1]}
-              renderOrder={4}
-            >
-              <spriteMaterial
-                map={texture}
-                transparent
-                depthTest={false}
-                toneMapped={false}
-              />
-            </sprite>
+            <group key={property.tile} position={[x, LOT_TOP, z]}>
+              <mesh scale={[1, 1.1, 1]} renderOrder={3}>
+                <sphereGeometry
+                  args={[0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2]}
+                />
+                <meshStandardMaterial
+                  color="#29b6f6"
+                  transparent
+                  opacity={0.3}
+                  roughness={0.15}
+                  depthWrite={false}
+                />
+              </mesh>
+              <sprite
+                position={[0, 0.8, 0]}
+                scale={[0.46, 0.52, 1]}
+                renderOrder={4}
+              >
+                <spriteMaterial
+                  map={texture}
+                  transparent
+                  depthTest={false}
+                  toneMapped={false}
+                />
+              </sprite>
+            </group>
           );
         })}
     </>
@@ -1915,6 +2027,15 @@ function SceneContent(props: SceneContentProps) {
   const { atmosphere } = useAtmosphere();
   const chosen =
     props.saleSeat !== undefined ? props.selected : (props.picked ?? null);
+  const chooser = props.pickSeat ?? state?.pending?.seat;
+  const hostile = Boolean(
+    state?.pending?.kind === "card-target" &&
+      props.targets?.length &&
+      props.targets.every((tile) => {
+        const owner = getProperty(state, tile)?.owner;
+        return owner != null && owner !== chooser;
+      }),
+  );
   const { camera, invalidate, size, gl, viewport } = useThree();
   const ambient = useAmbientMotion({
     state,
@@ -2393,17 +2514,21 @@ function SceneContent(props: SceneContentProps) {
       sprite.visible = false;
       invalidate();
     }
-    /** Eight sparks fly out of a lot as `sparkProgress` runs from 0 to 1. */
+    /** Confetti flies out of a lot as `sparkProgress` runs from 0 to 1. */
     function drawSparks(x: number, z: number, spread = 0.45, lift = 0.6) {
       const burst = sparks.current;
       if (!burst) return;
       const progress = sparkProgress.value;
-      for (let index = 0; index < 8; index++) {
-        const angle = (index * Math.PI) / 4;
-        const radius = 0.16 + progress * spread;
+      for (let index = 0; index < SPARKS; index++) {
+        // Three staggered crowns, each flying a little farther and lower.
+        const crown = index % 3;
+        const angle = (index * Math.PI * 2) / SPARKS;
+        const radius = 0.16 + progress * spread * (0.7 + crown * 0.3);
         sparkTransform.position.set(
           x + Math.cos(angle) * radius,
-          LOT_TOP + 0.1 + Math.sin(progress * Math.PI) * lift,
+          LOT_TOP +
+            0.1 +
+            Math.sin(progress * Math.PI) * lift * (1.3 - crown * 0.3),
           z + Math.sin(angle) * radius,
         );
         sparkTransform.rotation.set(progress * Math.PI, angle, Math.PI / 4);
@@ -3152,10 +3277,11 @@ function SceneContent(props: SceneContentProps) {
           }
         : {
             ambient: 0.42,
-            hemi: ["#e8f8ff", "#78624d", 0.78] as [string, string, number],
+            // Warm sky over a cool bounce: shaded sides turn periwinkle.
+            hemi: ["#fff1dc", "#8ba0e6", 0.86] as [string, string, number],
             keyPos: [-9.5, 11.2, 5.5] as [number, number, number],
-            keyColor: "#fff7e2",
-            keyIntensity: 2.15,
+            keyColor: "#ffeccb",
+            keyIntensity: 2.2,
             rimPos: [9, 6, -8.5] as [number, number, number],
             rimColor: "#a6deff",
             rimIntensity: 0.6,
@@ -3253,7 +3379,12 @@ function SceneContent(props: SceneContentProps) {
             picked={
               chosen != null && props.targets.includes(chosen) ? chosen : null
             }
-            color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
+            color={
+              hostile
+                ? TARGET_RED
+                : PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]
+            }
+            hostile={hostile}
             boardSize={boardSize}
             lowGraphics={props.lowGraphics}
           />
@@ -3364,7 +3495,7 @@ function SceneContent(props: SceneContentProps) {
         <instancedMesh
           ref={sparks}
           visible={false}
-          args={[undefined, undefined, 8]}
+          args={[undefined, undefined, SPARKS]}
           frustumCulled={false}
         >
           <boxGeometry />
@@ -3532,7 +3663,11 @@ export default function BoardScene(props: BoardProps) {
   const [orientation, setOrientation] = useState<BoardOrientation>(
     DEFAULT_BOARD_ORIENTATION,
   );
-  const rotation = useMemo(() => boardViewRotation(orientation), [orientation]);
+  const portrait = !props.preview && isPortraitPhone(size.width, size.height);
+  const rotation = useMemo(
+    () => boardViewRotation(restingOrientation(orientation, portrait)),
+    [orientation, portrait],
+  );
   const hitTest = useRef<BoardHitTest>(() => false);
   const setHitTest = useCallback((test: BoardHitTest) => {
     hitTest.current = test;

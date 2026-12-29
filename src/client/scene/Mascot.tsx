@@ -14,6 +14,18 @@ export interface FigureMotion {
   board?: boolean;
 }
 
+/** Where a cheering arm stops, in radians up from hanging straight down. */
+const CHEER_ARM = 2.2;
+
+/** How far this arm still has to rise; some are sculpted already waving. */
+function cheerReach(arm: THREE.Mesh) {
+  arm.geometry.computeBoundingBox();
+  const { x, y } = (arm.geometry.boundingBox as THREE.Box3).getCenter(
+    new THREE.Vector3(),
+  );
+  return Math.max(0, CHEER_ARM - Math.atan2(Math.abs(x), -y));
+}
+
 // Reuse the gltfjsx meshes and their Blender joint origins. Each player gets
 // independent transforms, even when several seats share the same character.
 export function Mascot({
@@ -27,7 +39,7 @@ export function Mascot({
   const rig = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.57,
+      roughness: 0.42,
     });
     function part(name: string) {
       const source = mesh(nodes, `${model}_${name}`);
@@ -61,6 +73,8 @@ export function Mascot({
       material,
       hip: legL.position.clone(),
       shoulder: armL.position.clone(),
+      reachL: cheerReach(armL),
+      reachR: cheerReach(armR),
     };
   }, [nodes, model]);
   useEffect(() => () => rig.material.dispose(), [rig]);
@@ -123,9 +137,9 @@ export function Mascot({
       stepLeg(legL, hip.y, hip.z, hip.y, stride, Math.max(0, lift));
       stepLeg(legR, hip.y, hip.z, hip.y, -stride, Math.max(0, -lift));
       const swing = stride * 0.64 + breath * 0.06;
-      const raise = cheer * 1.6 + breath * 0.055;
-      armL.rotation.set(swing, 0, -raise);
-      armR.rotation.set(-swing, 0, raise);
+      const sway = breath * 0.055;
+      armL.rotation.set(swing, 0, -cheer * rig.reachL - sway);
+      armR.rotation.set(-swing, 0, cheer * rig.reachR + sway);
     }
     if (tail)
       tail.rotation.set(
