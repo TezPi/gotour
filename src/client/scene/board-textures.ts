@@ -1293,6 +1293,34 @@ export function lawnTexture(
       // Subtle golden Egyptian solar disc & scarab ring
       ring(0.46, 0.02, mix(theme.plazaFill, "#24a8b8", 0.48));
       disc(0, 0, 0.14, mix(theme.plazaRing, "#d99d2b", 0.6));
+    } else if (countryMap === "saigon") {
+      // Sunken Saigon park grass speckled with tiny golden Hoa Mai flowers
+      const flowerRng = noise(8881);
+      for (let f = 0; f < 56; f++) {
+        const fx = (flowerRng() - 0.5) * (TOWN_HALF * 1.85);
+        const fz = (flowerRng() - 0.5) * (TOWN_HALF * 1.85);
+        if (Math.hypot(fx, fz) < 1.35) continue;
+        disc(
+          fx,
+          fz,
+          0.035 + flowerRng() * 0.02,
+          f % 3 === 0 ? "#fff3a6" : "#ffd647",
+        );
+      }
+      // Saigon District 1 Special Event: crimson-gold crest & 5-petal Hoa Mai blossom
+      ring(0.54, 0.026, mix(theme.plazaFill, "#c9352b", 0.62));
+      ring(0.46, 0.016, mix(theme.plazaFill, "#f2be35", 0.78));
+      for (let p = 0; p < 5; p++) {
+        const angle = (p * Math.PI * 2) / 5 - Math.PI / 2;
+        disc(
+          Math.cos(angle) * 0.2,
+          Math.sin(angle) * 0.2,
+          0.11,
+          mix(theme.plazaFill, "#f5c638", 0.72),
+        );
+      }
+      disc(0, 0, 0.11, "#d63b2f");
+      disc(0, 0, 0.055, "#ffe48a");
     } else {
       disc(0, 0, 0.12, theme.plazaRing);
     }

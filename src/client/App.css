@@ -107,6 +107,11 @@
 .match-topbar .brand-dot {
   margin-left: -7px;
 }
+.match-country-badge[data-event="true"] {
+  background: linear-gradient(135deg, #c92e28, #e87a24);
+  color: #fff8de;
+  box-shadow: 0 2px 0 #8a1d17;
+}
 .match-time {
   display: flex;
   align-items: center;
@@ -2918,6 +2923,11 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
   }
   .match-topbar .brand-mark {
     display: none;
+  }
+  .match-country-badge[data-event="true"] {
+    background: linear-gradient(135deg, #c92e28, #e87a24);
+    color: #fff8de;
+    box-shadow: 0 2px 0 #8a1d17;
   }
   .match-time {
     font-size: 10px;

@@ -54,6 +54,7 @@ import {
   createIslandTopTexture,
 } from "./island-textures.js";
 import { bake } from "./Landmarks.js";
+import { SaigonCitySurround } from "./SaigonCitySurround.js";
 
 /**
  * 10 Bespoke Isometric Harbor Island Dioramas surrounding the game board.
@@ -1198,6 +1199,7 @@ function addLushPerimeterDressing(
     readonly ["parasol" | "stall" | "tent", string, string]
   > = {
     world: ["stall", "#e64438", "#fff8e8"],
+    saigon: ["stall", "#c9352b", "#f4c430"],
     vn: ["stall", "#cc4626", "#f4c245"],
     us: ["stall", "#356648", "#e8d8b5"],
     jp: ["parasol", "#d93829", "#f5ebd6"],
@@ -3408,7 +3410,24 @@ const SATELLITES: readonly SatelliteSpec[] = [
   },
 ];
 
-export function IslandSurround({
+export function IslandSurround(props: {
+  countryMap: CountryMapId;
+  atmosphere: AtmosphereMode;
+  animated?: boolean;
+  lowGraphics?: boolean;
+}) {
+  if (props.countryMap === "saigon") {
+    return (
+      <SaigonCitySurround
+        atmosphere={props.atmosphere}
+        animated={props.animated}
+      />
+    );
+  }
+  return <HarborIslandSurround {...props} />;
+}
+
+function HarborIslandSurround({
   countryMap,
   atmosphere,
   animated = true,

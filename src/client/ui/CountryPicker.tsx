@@ -14,6 +14,35 @@ import "./CountryPicker.css";
 
 function CountryFlag({ id }: { id: CountryMapId }) {
   switch (id) {
+    case "saigon":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="sg-ev" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#c92e28" />
+              <stop offset="58%" stopColor="#e86f2c" />
+              <stop offset="100%" stopColor="#f5c63d" />
+            </linearGradient>
+          </defs>
+          <rect width="36" height="24" rx="3" fill="url(#sg-ev)" />
+          {/* Stylized Bitexco + Ben Thanh Event emblem */}
+          <path d="M8 20V13l4-4 4 4v7h-8Z" fill="#fff4d2" opacity="0.92" />
+          <circle cx="12" cy="14" r="1.4" fill="#c92e28" />
+          <path d="M21 20l2-14 4.5 2.5L26 20h-5Z" fill="#fffdf5" />
+          <rect
+            x="26.2"
+            y="10.2"
+            width="4.4"
+            height="1.5"
+            rx="0.7"
+            fill="#ffe169"
+          />
+          <polygon
+            points="30,3.2 30.8,5.2 32.8,5.2 31.2,6.4 31.8,8.3 30,7.1 28.2,8.3 28.8,6.4 27.2,5.2 29.2,5.2"
+            fill="#fff6b8"
+          />
+        </svg>
+      );
     case "vn":
       return (
         <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
@@ -194,6 +223,7 @@ const COMPACT_COUNTRY_LABELS: Readonly<
   Record<CountryMapId, Readonly<{ vi: string; en: string; fr: string }>>
 > = {
   world: { vi: "Thế Giới", en: "World", fr: "Monde" },
+  saigon: { vi: "Sài Gòn Q.1", en: "Saigon D1", fr: "Saigon D1" },
   vn: { vi: "Việt Nam", en: "Vietnam", fr: "Vietnam" },
   us: { vi: "Mỹ", en: "USA", fr: "États-Unis" },
   jp: { vi: "Nhật Bản", en: "Japan", fr: "Japon" },
@@ -229,6 +259,7 @@ export function CountryPicker({
         {COUNTRY_MAP_IDS.map((id) => {
           const map = COUNTRY_MAPS[id];
           const selected = value === id;
+          const isEvent = Boolean(map.eventBadge);
           const title = compact
             ? COMPACT_COUNTRY_LABELS[id][locale]
             : map.label[locale];
@@ -238,14 +269,22 @@ export function CountryPicker({
               type="button"
               aria-pressed={selected}
               disabled={disabled}
-              className={`country-card${selected ? " selected" : ""}`}
+              className={`country-card${selected ? " selected" : ""}${isEvent ? " country-card--event" : ""}`}
               data-country={id}
+              data-event={isEvent ? "true" : undefined}
               title={`${map.label[locale]} - ${map.subtitle[locale]}`}
               onClick={() => onChange(id)}
             >
               <CountryFlag id={id} />
               <span className="country-card-copy">
-                <strong>{title}</strong>
+                <span className="country-card-head">
+                  <strong>{title}</strong>
+                  {map.eventBadge && (
+                    <span className="country-event-pill">
+                      {map.eventBadge[locale]}
+                    </span>
+                  )}
+                </span>
                 {!compact && <small>{map.landmarkTitle[locale]}</small>}
               </span>
             </button>

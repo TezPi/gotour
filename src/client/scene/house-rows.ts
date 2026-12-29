@@ -7,6 +7,7 @@ import { mesh, useMiniatures } from "./miniatures.js";
 const STYLES = 20;
 const FIRST: Record<CountryMapId, number> = {
   vn: 13,
+  saigon: 14,
   world: 0,
   jp: 4,
   kr: 10,

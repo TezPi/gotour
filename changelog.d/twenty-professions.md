@@ -33,6 +33,17 @@
   Rules & Cards popup featuring section tabs, category filters,
   diacritic-insensitive search, bulk toggle actions, and illustrated card
   previews.
+- Added the Saigon District 1 Special Event map rendered as a stylized beveled
+  clay miniature city diorama featuring rounded-corner concrete blocks with
+  terracotta curbs, muted asphalt avenues and zebra crosswalks, sculpted chibi
+  taxis and buses with wheels and glass cabins, ground contact shadows, custom
+  Saigon board plinth with a Start-corner concrete staircase, Golden Lotus
+  centerpiece, Treasury Vault and Armored Cash Truck corner props, chibi
+  pedestrians, L-shaped streetlamps, and iconic surrounding District 1 landmarks
+  (Ben Thanh Market, Notre-Dame Cathedral, Central Post Office, 30/4 Park with
+  S-curved footpath and arched gate, Bitexco Financial Tower, Landmark 81,
+  Saigon City Hall, Nguyen Hue Walking Street, Opera House, Independence
+  Palace, Ba Son Bridge and Ben Thanh Metro entrances).
 
 ### Fixed
 

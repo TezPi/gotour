@@ -14,7 +14,12 @@ import {
   isSurroundPropClear,
   SEA_LEVEL,
 } from "./IslandSurround.js";
+import {
+  buildSaigonCitySurround,
+  SAIGON_PLAZA_TOP,
+} from "./SaigonCitySurround.js";
 import { skyPosition } from "./SkyBackdrop.js";
+import { buildChibiVehicleMeshParts } from "./saigon-clay-props.js";
 
 describe("IslandSurround", () => {
   it("seats the main island plateau just beneath BOARD_BOTTOM", () => {
@@ -33,9 +38,10 @@ describe("IslandSurround", () => {
     }
   });
 
-  it("builds finite multi-tier 3D high/low terrain for all 10 country maps", () => {
-    expect(COUNTRY_MAP_IDS).toHaveLength(10);
-    for (const countryMap of COUNTRY_MAP_IDS) {
+  it("builds finite multi-tier 3D high/low terrain for all 10 island maps", () => {
+    const islandMaps = COUNTRY_MAP_IDS.filter((id) => id !== "saigon");
+    expect(islandMaps).toHaveLength(10);
+    for (const countryMap of islandMaps) {
       const built = buildMainSurround(countryMap);
       let terrainMinY = Number.POSITIVE_INFINITY;
       let terrainMaxY = Number.NEGATIVE_INFINITY;
@@ -93,6 +99,63 @@ describe("IslandSurround", () => {
       built.props.dispose();
       built.water.dispose();
       built.glow.dispose();
+    }
+  });
+
+  it("builds the Saigon District 1 Special Event city surround with clear plaza and tall landmarks", () => {
+    const city = buildSaigonCitySurround();
+    let maxY = Number.NEGATIVE_INFINITY;
+    let maxExtent = 0;
+
+    for (const [label, geo] of [
+      ["solid", city.solid],
+      ["glass", city.glass],
+      ["water", city.water],
+      ["glow", city.glow],
+      ["metal", city.metal],
+      ["ao", city.ao],
+    ] as const) {
+      const pos = geo.getAttribute("position");
+      expect(pos, `saigon:${label}`).toBeDefined();
+      expect(pos.count, `saigon:${label}`).toBeGreaterThan(0);
+      for (let i = 0; i < pos.array.length; i += 3) {
+        const x = pos.array[i];
+        const y = pos.array[i + 1];
+        const z = pos.array[i + 2];
+        expect(
+          Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
+        ).toBe(true);
+        if (y > maxY) maxY = y;
+        maxExtent = Math.max(maxExtent, Math.abs(x), Math.abs(z));
+      }
+    }
+
+    expect(maxY).toBeGreaterThan(SAIGON_PLAZA_TOP + 3.5);
+    expect(maxExtent).toBeGreaterThan(24);
+    for (const [x, z] of city.propPositions) {
+      expect(
+        isSurroundPropClear(x, z),
+        `saigon plaza prop at (${x}, ${z}) collides with board or reserve`,
+      ).toBe(true);
+    }
+
+    city.solid.dispose();
+    city.glass.dispose();
+    city.water.dispose();
+    city.glow.dispose();
+    city.metal.dispose();
+    city.ao.dispose();
+
+    for (const isBus of [false, true]) {
+      const veh = buildChibiVehicleMeshParts(isBus);
+      expect(veh.body.getAttribute("position").count).toBeGreaterThan(100);
+      expect(veh.trim.getAttribute("position").count).toBeGreaterThan(100);
+      expect(veh.glass.getAttribute("position").count).toBeGreaterThan(24);
+      expect(veh.lights.getAttribute("position").count).toBeGreaterThan(24);
+      veh.body.dispose();
+      veh.trim.dispose();
+      veh.glass.dispose();
+      veh.lights.dispose();
     }
   });
 

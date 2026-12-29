@@ -1127,6 +1127,72 @@ function buildCountryMonument(countryMap: CountryMapId): {
     })),
   ];
   switch (countryMap) {
+    case "saigon": {
+      // Saigon District 1 Special Event: Golden Lotus Plaza + Bitexco Event Spire
+      const solid = bake([
+        ...terrace(),
+        // Warm granite & crimson-gold Saigon ceremonial plinth
+        {
+          geometry: cyl(0.44, 0.47, 0.04, 24),
+          color: "#f4ebd6",
+          position: [0, 0.02, 0],
+        },
+        {
+          geometry: cyl(0.36, 0.39, 0.035, 24),
+          color: "#c9382b",
+          position: [0, 0.052, 0],
+        },
+        // 8 sculpted golden lotus petals framing the central spire
+        ...Array.from({ length: 8 }, (_, i) => {
+          const a = (i * Math.PI) / 4;
+          return {
+            geometry: new THREE.ConeGeometry(0.11, 0.24, 5),
+            color: i % 2 === 0 ? "#f7c948" : "#e88b35",
+            position: [Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22] as Vec3,
+            rotation: [Math.sin(a) * 0.48, -a, -Math.cos(a) * 0.48] as Vec3,
+          };
+        }),
+        // Sleek miniature Saigon skytower rising from the golden lotus core
+        {
+          geometry: cyl(0.11, 0.16, 0.42, 12),
+          color: "#4da2d6",
+          position: [0, 0.28, 0],
+          scale: [0.88, 1, 1.12],
+        },
+        {
+          geometry: cyl(0.075, 0.11, 0.34, 12),
+          color: "#72c4eb",
+          position: [0.02, 0.65, 0],
+          scale: [0.88, 1, 1.12],
+        },
+        // Signature miniature cantilevered golden helipad!
+        {
+          geometry: cyl(0.11, 0.1, 0.025, 16),
+          color: "#fff4d2",
+          position: [-0.17, 0.56, 0],
+        },
+        // Crown spire
+        {
+          geometry: new THREE.ConeGeometry(0.08, 0.24, 10),
+          color: "#f5c542",
+          position: [0.025, 0.94, 0],
+        },
+      ]);
+      const glow = bake([
+        {
+          geometry: cyl(0.08, 0.08, 0.016, 16),
+          color: "#ffe169",
+          position: [-0.17, 0.578, 0],
+        },
+        {
+          geometry: new THREE.SphereGeometry(0.042, 10, 8),
+          color: "#ffe875",
+          position: [0.025, 1.08, 0],
+        },
+        ring(0.37, 0.072, "#ffdb6b", 0.012),
+      ]);
+      return { solid, glow };
+    }
     case "vn": {
       // Việt Nam: Tháp Rùa Hồ Gươm (Turtle Tower on emerald lotus lake) + Lanterns
       const solid = bake([
@@ -2106,7 +2172,10 @@ export function CountryCenterpiece({
       ? "#ffb7cf"
       : countryMap === "fr"
         ? "#c7a8ff"
-        : countryMap === "vn" || countryMap === "cn" || countryMap === "eg"
+        : countryMap === "vn" ||
+            countryMap === "saigon" ||
+            countryMap === "cn" ||
+            countryMap === "eg"
           ? "#ffd859"
           : countryMap === "kr" || countryMap === "gb"
             ? "#8cdfff"

@@ -1649,13 +1649,20 @@ function MatchView({
 
       <header className="match-topbar">
         <Logo small />
-        <span className="match-country-badge">
-          {
-            getCountryMap(game.config.countryMap ?? DEFAULT_COUNTRY_MAP).label[
-              locale
-            ]
-          }
-        </span>
+        {(() => {
+          const mapTheme = getCountryMap(
+            game.config.countryMap ?? DEFAULT_COUNTRY_MAP,
+          );
+          return (
+            <span
+              className="match-country-badge"
+              data-event={mapTheme.eventBadge ? "true" : undefined}
+            >
+              {mapTheme.eventBadge ? `${mapTheme.eventBadge[locale]} · ` : ""}
+              {mapTheme.label[locale]}
+            </span>
+          );
+        })()}
         <div className="match-time">
           {game.config.timeLimitMinutes !== null &&
             game.config.roundLimit < 10_000 && (

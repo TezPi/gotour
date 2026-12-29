@@ -12,9 +12,10 @@ import {
 } from "./index.js";
 
 describe("country maps", () => {
-  it("provides 10 complete country maps with 32 localized tiles in vi, en, and fr", () => {
+  it("provides 11 complete country maps (including the Saigon Event map) with 32 localized tiles in vi, en, and fr", () => {
     expect(COUNTRY_MAP_IDS).toEqual([
       "world",
+      "saigon",
       "vn",
       "us",
       "jp",
@@ -53,6 +54,10 @@ describe("country maps", () => {
     expect(getCountryTileName("vn", 3, "vi")).toBe("Hạ Long");
     expect(getCountryTileName("vn", 27, "vi")).toBe("Hoàn Kiếm");
     expect(getCountryTileName("vn", 31, "vi")).toBe("Quận 1");
+    expect(getCountryTileName("saigon", 13, "vi")).toBe("Chợ Bến Thành");
+    expect(getCountryTileName("saigon", 15, "vi")).toBe("Nhà Thờ Đức Bà");
+    expect(getCountryTileName("saigon", 29, "vi")).toBe("Bitexco");
+    expect(getCountryTileName("saigon", 31, "vi")).toBe("Landmark 81");
     expect(getCountryTileName("us", 31, "en")).toBe("Manhattan");
     expect(getCountryTileName("jp", 31, "en")).toBe("Tokyo");
     expect(getCountryTileName("kr", 31, "en")).toBe("Gangnam");

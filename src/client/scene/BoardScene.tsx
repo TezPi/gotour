@@ -338,9 +338,10 @@ function BoardBase({
   );
   useEffect(() => () => innerRim.dispose(), [innerRim]);
   useEffect(() => () => innerShadow.dispose(), [innerShadow]);
+  const isSaigon = countryMap === "saigon";
   return (
     <group>
-      {/* Crisp contact AO groove under the board plinth so it seats deeply on the grassy island */}
+      {/* Crisp contact AO groove under the board plinth so it seats deeply on the plaza/island */}
       <mesh
         position={[0, BOARD_BOTTOM + 0.002, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -365,7 +366,7 @@ function BoardBase({
       </mesh>
       {/* The stacked slabs are mostly covered. Drawn from the top down after
           everything else, their hidden pixels are never shaded. */}
-      {/* Lacquered outer base with a rounded lip */}
+      {/* Outer base: urban terracotta brick plinth on Saigon Event map, mahogany wood elsewhere */}
       <mesh
         geometry={plinth}
         renderOrder={3}
@@ -373,8 +374,47 @@ function BoardBase({
         receiveShadow
         castShadow
       >
-        <meshStandardMaterial map={wood} roughness={0.28} metalness={0.02} />
+        {isSaigon ? (
+          <meshStandardMaterial
+            color="#c4513f"
+            roughness={0.58}
+            metalness={0.04}
+          />
+        ) : (
+          <meshStandardMaterial map={wood} roughness={0.28} metalness={0.02} />
+        )}
       </mesh>
+      {/* Concrete staircase with side cheek walls descending from the bottom-right GO corner onto District 1 plaza */}
+      {isSaigon && (
+        <group
+          position={[BOARD_HALF + 0.36, BOARD_BOTTOM, BOARD_HALF - 0.92]}
+          rotation={[0, 0, 0]}
+        >
+          {[0, 1, 2, 3].map((step) => (
+            <mesh
+              key={step}
+              position={[step * 0.12 - 0.16, 0.27 - step * 0.068, 0]}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[0.14, 0.072, 0.72]} />
+              <meshStandardMaterial color="#e5eaee" roughness={0.78} />
+            </mesh>
+          ))}
+          {[-0.4, 0.4].map((sz) => (
+            <mesh
+              key={sz}
+              position={[0.02, 0.16, sz]}
+              rotation={[0, 0, -0.45]}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[0.64, 0.11, 0.085]} />
+              <meshStandardMaterial color="#d2dbe0" roughness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      )}
       {/* Thin brushed-gold inlay molding */}
       <mesh position={[0, seam + 0.015, 0]} renderOrder={2} receiveShadow>
         <boxGeometry args={[trim, 0.03, trim]} />
@@ -3325,7 +3365,7 @@ function SceneContent(props: SceneContentProps) {
       )}
       {isFirstPerson ? (
         <FirstPersonSkyDome atmosphere={atmosphere} countryMap={countryMap} />
-      ) : (
+      ) : countryMap === "saigon" ? null : (
         <SkyBackdrop
           countryMap={countryMap}
           atmosphere={atmosphere}
