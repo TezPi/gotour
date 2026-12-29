@@ -7,15 +7,30 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { EXTRA_RULES, type ExtraRule } from "../../shared/engine/index.js";
+import {
+  EXTRA_RULES,
+  type ExtraRule,
+  PLAYGROUND_CARDS,
+  type PlaygroundCardId,
+} from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
-import { ruleImage } from "./playground-art.js";
+import { playgroundCardImage, ruleImage } from "./playground-art.js";
+import {
+  PLAYGROUND_CARD_LIST,
+  type PlaygroundCardCategory,
+} from "./playground-cards-data.js";
 import "./PlaygroundRulesDialog.css";
 
 const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
+const PlaygroundCard = lazy(async () => ({
+  default: (await import("./PlaygroundCard.js")).PlaygroundCard,
+}));
+
+export type PopupSection = "rules" | "cards";
+export type CardFilterCategory = "all" | "selected" | PlaygroundCardCategory;
 
 export type RuleCategory =
   | "all"
@@ -479,6 +494,19 @@ const CATEGORIES: readonly {
   { id: "expansion", label: ["Extension Pro", "Pro Expansion", "Mở rộng Pro"] },
 ];
 
+const CARD_FILTER_CATEGORIES: readonly {
+  readonly id: CardFilterCategory;
+  readonly label: readonly [fr: string, en: string, vi: string];
+}[] = [
+  { id: "all", label: ["Toutes", "All", "Tất cả"] },
+  { id: "selected", label: ["Actives", "Enabled", "Đang bật"] },
+  { id: "market", label: ["Marché", "Market", "Thị trường"] },
+  { id: "finance", label: ["Finance", "Finance", "Tài chính"] },
+  { id: "planning", label: ["Urbanisme", "Planning", "Quy hoạch"] },
+  { id: "legal", label: ["Juridique", "Legal", "Pháp lý"] },
+  { id: "macro", label: ["Macro", "Macro", "Vĩ mô"] },
+];
+
 /** Strip Vietnamese & Latin diacritics so typing "thue" matches "Thuế". */
 function foldText(text: string): string {
   return text
@@ -491,23 +519,37 @@ function foldText(text: string): string {
 
 export default function PlaygroundRulesDialog({
   enabled,
+  selectedCards,
+  initialSection = "rules",
   disabled,
-  onChange,
+  onChangeRules,
+  onChangeCards,
   onClose,
 }: {
   enabled: readonly ExtraRule[];
+  selectedCards: readonly PlaygroundCardId[];
+  initialSection?: PopupSection;
   disabled: boolean;
-  onChange: (next: ExtraRule[]) => void;
+  onChangeRules: (next: ExtraRule[]) => void;
+  onChangeCards: (next: PlaygroundCardId[]) => void;
   onClose: () => void;
 }) {
   const { t } = useLocale();
+  const [section, setSection] = useState<PopupSection>(initialSection);
   const [category, setCategory] = useState<RuleCategory>("all");
+  const [cardCategory, setCardCategory] = useState<CardFilterCategory>("all");
   const [query, setQuery] = useState("");
   const [previewRule, setPreviewRule] = useState<ExtraRule | null>(null);
+  const [previewCard, setPreviewCard] = useState<PlaygroundCardId | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cardModalRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const enabledSet = useMemo(() => new Set(enabled), [enabled]);
+  const selectedCardSet = useMemo(
+    () => new Set(selectedCards),
+    [selectedCards],
+  );
   const selectableEnabledCount = useMemo(
     () => SELECTABLE_EXTRA_RULES.filter((r) => enabledSet.has(r)).length,
     [enabledSet],
@@ -544,8 +586,25 @@ export default function PlaygroundRulesDialog({
     return counts;
   }, [orderedRules, selectableEnabledCount]);
 
+  const cardCategoryCounts = useMemo(() => {
+    const counts: Record<CardFilterCategory, number> = {
+      all: PLAYGROUND_CARD_LIST.length,
+      selected: selectedCards.length,
+      market: 0,
+      finance: 0,
+      planning: 0,
+      legal: 0,
+      macro: 0,
+    };
+    for (const card of PLAYGROUND_CARD_LIST) {
+      counts[card.category] += 1;
+    }
+    return counts;
+  }, [selectedCards.length]);
+
+  const needle = useMemo(() => foldText(query.trim()), [query]);
+
   const filteredRules = useMemo(() => {
-    const needle = foldText(query.trim());
     return orderedRules.filter((rule) => {
       const meta = EXTRA_RULE_META[rule as keyof typeof EXTRA_RULE_META];
       if (category === "selected" && !enabledSet.has(rule)) return false;
@@ -561,7 +620,45 @@ export default function PlaygroundRulesDialog({
       );
       return haystack.includes(needle);
     });
-  }, [orderedRules, category, query, enabledSet, t]);
+  }, [orderedRules, category, needle, enabledSet, t]);
+
+  const filteredCards = useMemo(() => {
+    return PLAYGROUND_CARD_LIST.filter((card) => {
+      if (cardCategory === "selected" && !selectedCardSet.has(card.id))
+        return false;
+      if (
+        cardCategory !== "all" &&
+        cardCategory !== "selected" &&
+        card.category !== cardCategory
+      )
+        return false;
+      if (!needle) return true;
+      const num = String(card.number).padStart(2, "0");
+      const haystack = foldText(
+        `${num} ${card.number} ${t(...card.title)} ${t(...card.body)} ${t(...card.synergy)}`,
+      );
+      return haystack.includes(needle);
+    });
+  }, [cardCategory, needle, selectedCardSet, t]);
+
+  // Count matches in the opposite section so search never leaves users stranded.
+  const otherSectionMatches = useMemo(() => {
+    if (!needle) return 0;
+    if (section === "rules") {
+      return PLAYGROUND_CARD_LIST.filter((card) => {
+        const num = String(card.number).padStart(2, "0");
+        return foldText(
+          `${num} ${card.number} ${t(...card.title)} ${t(...card.body)}`,
+        ).includes(needle);
+      }).length;
+    }
+    return orderedRules.filter((rule) => {
+      const meta = EXTRA_RULE_META[rule as keyof typeof EXTRA_RULE_META];
+      return foldText(
+        `${meta.number} ${t(...meta.label)} ${t(...meta.summary)}`,
+      ).includes(needle);
+    }).length;
+  }, [needle, section, orderedRules, t]);
 
   useLayoutEffect(() => {
     const opener = document.activeElement;
@@ -575,42 +672,82 @@ export default function PlaygroundRulesDialog({
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const modal = cardModalRef.current;
+    if (!modal) return;
+    if (previewCard) {
+      if (!modal.open) modal.showModal();
+    } else if (modal.open) {
+      modal.close();
+    }
+  }, [previewCard]);
+
   const toggleRule = (rule: ExtraRule) => {
     if (disabled) return;
     if (enabledSet.has(rule)) {
-      onChange(enabled.filter((item) => item !== rule));
+      onChangeRules(enabled.filter((item) => item !== rule));
     } else {
-      onChange([...enabled, rule]);
+      onChangeRules([...enabled, rule]);
     }
+  };
+
+  const toggleCard = (id: PlaygroundCardId) => {
+    if (disabled) return;
+    const next = new Set(selectedCards);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChangeCards(PLAYGROUND_CARDS.filter((card) => next.has(card)));
   };
 
   const applyToFiltered = (enable: boolean) => {
-    if (disabled || filteredRules.length === 0) return;
-    const next = new Set(enabled);
-    for (const rule of filteredRules) {
-      if (enable) next.add(rule);
-      else next.delete(rule);
+    if (disabled) return;
+    if (section === "rules") {
+      if (filteredRules.length === 0) return;
+      const next = new Set(enabled);
+      for (const rule of filteredRules) {
+        if (enable) next.add(rule);
+        else next.delete(rule);
+      }
+      onChangeRules(EXTRA_RULES.filter((rule) => next.has(rule)));
+      return;
     }
-    onChange(EXTRA_RULES.filter((rule) => next.has(rule)));
+    if (filteredCards.length === 0) return;
+    const next = new Set(selectedCards);
+    for (const card of filteredCards) {
+      if (enable) next.add(card.id);
+      else next.delete(card.id);
+    }
+    onChangeCards(PLAYGROUND_CARDS.filter((card) => next.has(card)));
   };
 
-  const clearAllRules = () => {
+  const clearCurrentSection = () => {
     if (disabled) return;
-    onChange(
-      enabled.filter(
-        (rule) => rule === "careers" || rule === "playgroundEvents",
-      ),
-    );
+    if (section === "rules") {
+      onChangeRules(
+        enabled.filter(
+          (rule) => rule === "careers" || rule === "playgroundEvents",
+        ),
+      );
+    } else {
+      onChangeCards([]);
+    }
   };
+
+  const shownCount =
+    section === "rules" ? filteredRules.length : filteredCards.length;
+  const totalInSection =
+    section === "rules" ? orderedRules.length : PLAYGROUND_CARD_LIST.length;
+  const activeInSection =
+    section === "rules" ? selectableEnabledCount : selectedCards.length;
 
   return createPortal(
     <dialog
       ref={dialogRef}
       className="pg-rules-dialog"
       aria-label={t(
-        "Sélectionner les règles du Terrain de jeu",
-        "Select Playground rules",
-        "Chọn Luật Sân Chơi",
+        "Sélectionner les règles et cartes du Terrain de jeu",
+        "Select Playground rules and cards",
+        "Chọn Luật & 50 Thẻ Sân Chơi",
       )}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -618,6 +755,10 @@ export default function PlaygroundRulesDialog({
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (previewCard) {
+          setPreviewCard(null);
+          return;
+        }
         if (!previewRule) onClose();
       }}
       onClick={(event) => {
@@ -628,13 +769,17 @@ export default function PlaygroundRulesDialog({
         <header className="pg-rules-header">
           <div className="pg-rules-title-group">
             <h2>
-              {t("Luật Sân Chơi", "Playground Rules", "Chọn Luật Sân Chơi")}
+              {t(
+                "Luật & Thẻ Sân Chơi",
+                "Playground Rules & Cards",
+                "Chọn Luật & Thẻ Sân Chơi",
+              )}
             </h2>
             <span className="pg-rules-badge">
               {t(
-                `${selectableEnabledCount}/${orderedRules.length} actives`,
-                `${selectableEnabledCount}/${orderedRules.length} enabled`,
-                `Đã bật ${selectableEnabledCount}/${orderedRules.length} luật`,
+                `${selectableEnabledCount}/${orderedRules.length} règles · ${selectedCards.length}/${PLAYGROUND_CARD_LIST.length} cartes`,
+                `${selectableEnabledCount}/${orderedRules.length} rules · ${selectedCards.length}/${PLAYGROUND_CARD_LIST.length} cards`,
+                `Đã bật ${selectableEnabledCount}/${orderedRules.length} luật · ${selectedCards.length}/${PLAYGROUND_CARD_LIST.length} thẻ`,
               )}
             </span>
           </div>
@@ -648,6 +793,43 @@ export default function PlaygroundRulesDialog({
           </button>
         </header>
 
+        <div className="pg-rules-sections" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "rules"}
+            className="pg-rules-section-tab"
+            data-active={section === "rules"}
+            onClick={() => setSection("rules")}
+          >
+            <span>
+              {t("Règles avancées", "Playground rules", "Luật mở rộng")}
+            </span>
+            <span className="pg-rules-section-count">
+              {selectableEnabledCount}/{orderedRules.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "cards"}
+            className="pg-rules-section-tab"
+            data-active={section === "cards"}
+            onClick={() => setSection("cards")}
+          >
+            <span>
+              {t(
+                "50 cartes Sân Chơi",
+                "50 Playground cards",
+                "50 Thẻ Sân Chơi",
+              )}
+            </span>
+            <span className="pg-rules-section-count">
+              {selectedCards.length}/{PLAYGROUND_CARD_LIST.length}
+            </span>
+          </button>
+        </div>
+
         <div className="pg-rules-toolbar">
           <div className="pg-rules-search-row">
             <label className="pg-rules-search">
@@ -656,11 +838,19 @@ export default function PlaygroundRulesDialog({
                 ref={searchRef}
                 type="search"
                 value={query}
-                placeholder={t(
-                  "Rechercher par nom, numéro ou mot-clé…",
-                  "Search by name, number or keyword…",
-                  "Tìm theo tên, số luật hoặc từ khóa (vd: thuế, vay, 33…)",
-                )}
+                placeholder={
+                  section === "rules"
+                    ? t(
+                        "Rechercher par nom, numéro ou mot-clé…",
+                        "Search by name, number or keyword…",
+                        "Tìm luật theo tên, số hoặc từ khóa (vd: thuế, vay, 33…)",
+                      )
+                    : t(
+                        "Rechercher parmi les 50 cartes (nom, numéro, effet)…",
+                        "Search 50 event cards (name, number, effect)…",
+                        "Tìm trong 50 thẻ Sân Chơi (vd: lướt sóng, coin, 01…)",
+                      )
+                }
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query && (
@@ -687,7 +877,7 @@ export default function PlaygroundRulesDialog({
                 <button
                   type="button"
                   className="pg-rules-bulk-btn"
-                  disabled={filteredRules.length === 0}
+                  disabled={shownCount === 0}
                   onClick={() => applyToFiltered(true)}
                 >
                   {t("Tout cocher", "Enable shown", "Bật tất cả đang lọc")}
@@ -695,16 +885,16 @@ export default function PlaygroundRulesDialog({
                 <button
                   type="button"
                   className="pg-rules-bulk-btn"
-                  disabled={filteredRules.length === 0}
+                  disabled={shownCount === 0}
                   onClick={() => applyToFiltered(false)}
                 >
                   {t("Tout décocher", "Disable shown", "Bỏ đang lọc")}
                 </button>
-                {selectableEnabledCount > 0 && (
+                {activeInSection > 0 && (
                   <button
                     type="button"
                     className="pg-rules-bulk-btn pg-rules-bulk-btn--danger"
-                    onClick={clearAllRules}
+                    onClick={clearCurrentSection}
                   >
                     {t("Réinitialiser", "Clear all", "Bỏ hết")}
                   </button>
@@ -717,56 +907,95 @@ export default function PlaygroundRulesDialog({
             className="pg-rules-filters"
             role="tablist"
             aria-label={t(
-              "Catégories de règles",
-              "Rule categories",
-              "Bộ lọc nhóm luật",
+              "Catégories de filtre",
+              "Filter categories",
+              "Bộ lọc nhóm",
             )}
           >
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={category === cat.id}
-                className="pg-rules-chip"
-                data-active={category === cat.id}
-                onClick={() => setCategory(cat.id)}
-              >
-                <span>{t(...cat.label)}</span>
-                <span className="pg-rules-chip-count">
-                  {categoryCounts[cat.id]}
-                </span>
-              </button>
-            ))}
+            {section === "rules"
+              ? CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={category === cat.id}
+                    className="pg-rules-chip"
+                    data-active={category === cat.id}
+                    onClick={() => setCategory(cat.id)}
+                  >
+                    <span>{t(...cat.label)}</span>
+                    <span className="pg-rules-chip-count">
+                      {categoryCounts[cat.id]}
+                    </span>
+                  </button>
+                ))
+              : CARD_FILTER_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={cardCategory === cat.id}
+                    className="pg-rules-chip"
+                    data-active={cardCategory === cat.id}
+                    onClick={() => setCardCategory(cat.id)}
+                  >
+                    <span>{t(...cat.label)}</span>
+                    <span className="pg-rules-chip-count">
+                      {cardCategoryCounts[cat.id]}
+                    </span>
+                  </button>
+                ))}
           </div>
         </div>
 
         <div className="pg-rules-body">
-          {filteredRules.length === 0 ? (
+          {shownCount === 0 ? (
             <div className="pg-rules-empty">
               <p>
                 {t(
-                  "Aucune règle ne correspond à ce filtre.",
-                  "No rules match your current filter.",
-                  "Không tìm thấy luật nào khớp với bộ lọc hiện tại.",
+                  "Aucun élément ne correspond à ce filtre.",
+                  "Nothing matches your current filter.",
+                  "Không tìm thấy mục nào khớp với bộ lọc hiện tại.",
                 )}
               </p>
-              <button
-                type="button"
-                className="pg-rules-bulk-btn"
-                onClick={() => {
-                  setCategory("all");
-                  setQuery("");
-                }}
-              >
-                {t(
-                  "Afficher toutes les règles",
-                  "Show all rules",
-                  "Xem tất cả luật",
+              <div className="pg-rules-empty-actions">
+                {otherSectionMatches > 0 && (
+                  <button
+                    type="button"
+                    className="pg-rules-bulk-btn"
+                    onClick={() => {
+                      setSection(section === "rules" ? "cards" : "rules");
+                      setCategory("all");
+                      setCardCategory("all");
+                    }}
+                  >
+                    {section === "rules"
+                      ? t(
+                          `Voir ${otherSectionMatches} résultat(s) dans 50 cartes`,
+                          `View ${otherSectionMatches} match(es) in 50 cards`,
+                          `Xem ${otherSectionMatches} kết quả ở 50 Thẻ Sân Chơi`,
+                        )
+                      : t(
+                          `Voir ${otherSectionMatches} résultat(s) dans Règles`,
+                          `View ${otherSectionMatches} match(es) in Rules`,
+                          `Xem ${otherSectionMatches} kết quả ở Luật mở rộng`,
+                        )}
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  className="pg-rules-bulk-btn"
+                  onClick={() => {
+                    setCategory("all");
+                    setCardCategory("all");
+                    setQuery("");
+                  }}
+                >
+                  {t("Réinitialiser le filtre", "Reset filter", "Xóa bộ lọc")}
+                </button>
+              </div>
             </div>
-          ) : (
+          ) : section === "rules" ? (
             <div className="pg-rules-grid">
               {filteredRules.map((rule) => {
                 const meta =
@@ -823,16 +1052,73 @@ export default function PlaygroundRulesDialog({
                 );
               })}
             </div>
+          ) : (
+            <div className="pg-rules-grid">
+              {filteredCards.map((card) => {
+                const checked = selectedCardSet.has(card.id);
+                const num = String(card.number).padStart(2, "0");
+                const title = t(...card.title);
+                return (
+                  <div
+                    key={card.id}
+                    className="pg-rule-card"
+                    data-checked={checked}
+                    data-disabled={disabled}
+                  >
+                    <label className="pg-rule-card-main">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => toggleCard(card.id)}
+                      />
+                      <img
+                        className="pg-rule-thumb"
+                        src={playgroundCardImage(card.id)}
+                        alt=""
+                        loading="lazy"
+                      />
+                      <div className="pg-rule-text">
+                        <div className="pg-rule-heading">
+                          <span className="pg-rule-num">#{num}</span>
+                          <strong className="pg-rule-name">{title}</strong>
+                        </div>
+                        <p className="pg-rule-desc">{t(...card.body)}</p>
+                      </div>
+                    </label>
+                    <button
+                      type="button"
+                      className="pg-rule-inspect"
+                      title={t(
+                        "Voir la carte",
+                        "Inspect event card",
+                        "Xem chi tiết thẻ sự kiện",
+                      )}
+                      aria-label={`${t("Voir la carte", "Inspect event card", "Xem chi tiết")} - ${title}`}
+                      onClick={() => setPreviewCard(card.id)}
+                    >
+                      <Icon name="book" size={16} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
         <footer className="pg-rules-footer">
           <span className="pg-rules-footer-info">
-            {t(
-              `Affichage : ${filteredRules.length}/${orderedRules.length} · ${selectableEnabledCount} activées`,
-              `Showing ${filteredRules.length}/${orderedRules.length} · ${selectableEnabledCount} enabled`,
-              `Đang hiện ${filteredRules.length}/${orderedRules.length} luật · Đã chọn ${selectableEnabledCount}`,
-            )}
+            {section === "rules"
+              ? t(
+                  `Affichage : ${shownCount}/${totalInSection} règles · ${activeInSection} activées`,
+                  `Showing ${shownCount}/${totalInSection} rules · ${activeInSection} enabled`,
+                  `Đang hiện ${shownCount}/${totalInSection} luật · Đã chọn ${activeInSection}`,
+                )
+              : t(
+                  `Affichage : ${shownCount}/${totalInSection} cartes · ${activeInSection} activées`,
+                  `Showing ${shownCount}/${totalInSection} cards · ${activeInSection} enabled`,
+                  `Đang hiện ${shownCount}/${totalInSection} thẻ · Đã chọn ${activeInSection}`,
+                )}
           </span>
           <button
             type="button"
@@ -851,6 +1137,36 @@ export default function PlaygroundRulesDialog({
             />
           </Suspense>
         )}
+
+        <dialog
+          ref={cardModalRef}
+          className="pg-card-preview-modal"
+          aria-label={t(
+            "Aperçu de la carte Terrain de jeu",
+            "Playground card preview",
+            "Xem chi tiết thẻ Sân Chơi",
+          )}
+          onCancel={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setPreviewCard(null);
+          }}
+        >
+          {previewCard && (
+            <div className="pg-card-preview-body">
+              <Suspense fallback={null}>
+                <PlaygroundCard card={previewCard} />
+              </Suspense>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() => setPreviewCard(null)}
+              >
+                {t("Fermer", "Close", "Đóng")}
+              </button>
+            </div>
+          )}
+        </dialog>
       </div>
     </dialog>,
     document.body,

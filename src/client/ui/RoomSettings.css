@@ -535,3 +535,23 @@
   background: #144d38;
   color: #fffaf0;
 }
+
+.room-extra-chip--cards {
+  border-color: #c8a247;
+  background: #fbf2d6;
+  color: #6b4b07;
+}
+
+.room-extra-chip-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.room-extra-chip-link:hover {
+  text-decoration: underline;
+}

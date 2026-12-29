@@ -34,9 +34,6 @@ const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
 const CareerChecklist = lazy(() => import("./CareerChecklist.js"));
-const PlaygroundCardChecklist = lazy(
-  () => import("./PlaygroundCardChecklist.js"),
-);
 const PlaygroundRulesDialog = lazy(() => import("./PlaygroundRulesDialog.js"));
 
 function RulePreview({ rule, label }: { rule: RuleKey; label: string }) {
@@ -475,14 +472,16 @@ const EXTRA_RULE_LABELS: Readonly<
   ],
 };
 
-/** The expanded "Sân Chơi" rules this room plays with; opens a filterable popup. */
+/** The expanded "Sân Chơi" rules and 50 event cards; unified in a filterable popup. */
 function ExtraRulesSetting({
   config,
   onChange,
   disabled = false,
 }: RoomSettingsProps) {
   const { t } = useLocale();
-  const [popupOpen, setPopupOpen] = useState(false);
+  const [popupSection, setPopupSection] = useState<"rules" | "cards" | null>(
+    null,
+  );
   const enabled = config.extraRules ?? [];
   const selectableRules = EXTRA_RULES.filter(
     (rule) => rule !== "playgroundEvents" && rule !== "careers",
@@ -531,16 +530,16 @@ function ExtraRulesSetting({
           <div className="room-extra-launcher-copy">
             <strong>
               {t(
-                `${activeSelectable.length}/${selectableRules.length} règles actives`,
-                `${activeSelectable.length}/${selectableRules.length} rules enabled`,
-                `Đã chọn ${activeSelectable.length}/${selectableRules.length} luật Sân Chơi`,
+                `${activeSelectable.length}/${selectableRules.length} règles · ${selectedCards.length}/${PLAYGROUND_CARDS.length} cartes`,
+                `${activeSelectable.length}/${selectableRules.length} rules · ${selectedCards.length}/${PLAYGROUND_CARDS.length} cards`,
+                `Đã chọn ${activeSelectable.length}/${selectableRules.length} luật · ${selectedCards.length}/${PLAYGROUND_CARDS.length} thẻ Sân Chơi`,
               )}
             </strong>
             <span className="room-extra-launcher-hint">
               {t(
-                "Filtrez par catégorie ou mot-clé pour choisir vos règles.",
-                "Filter by category or keyword to pick rules.",
-                "Lọc theo nhóm hoặc từ khóa để chọn nhanh luật chơi.",
+                "Filtrez les 35 règles et les 50 cartes Sân Chơi dans une seule fenêtre.",
+                "Filter all 35 rules and 50 Playground cards in one popup.",
+                "Lọc và chọn cả 35 luật mở rộng cùng 50 thẻ Sân Chơi trong một cửa sổ.",
               )}
             </span>
           </div>
@@ -549,19 +548,23 @@ function ExtraRulesSetting({
             className="room-extra-open-btn"
             data-open-playground-rules="true"
             aria-haspopup="dialog"
-            aria-expanded={popupOpen}
-            onClick={() => setPopupOpen(true)}
+            aria-expanded={popupSection !== null}
+            onClick={() => setPopupSection("rules")}
           >
             <Icon name="sliders" size={16} />
             <span>
               {disabled
-                ? t("Voir les règles", "Browse rules", "Xem bộ lọc luật")
-                : t("Choisir les règles", "Select rules", "Chọn luật Sân Chơi")}
+                ? t("Voir les règles", "Browse rules", "Xem luật & thẻ")
+                : t(
+                    "Choisir règles & cartes",
+                    "Select rules & cards",
+                    "Chọn luật Sân Chơi",
+                  )}
             </span>
           </button>
         </div>
 
-        {activeSelectable.length > 0 && (
+        {(activeSelectable.length > 0 || selectedCards.length > 0) && (
           <div className="room-extra-chips">
             {activeSelectable.map((rule) => (
               <span className="room-extra-chip" key={rule}>
@@ -587,33 +590,57 @@ function ExtraRulesSetting({
                 )}
               </span>
             ))}
+            {selectedCards.length > 0 && (
+              <span className="room-extra-chip room-extra-chip--cards">
+                <button
+                  type="button"
+                  className="room-extra-chip-link"
+                  onClick={() => setPopupSection("cards")}
+                >
+                  {t(
+                    `50 cartes (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                    `50 Playground cards (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                    `50 Thẻ Sân Chơi (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                  )}
+                </button>
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="room-extra-chip-remove"
+                    aria-label={t(
+                      "Retirer les 50 cartes Sân Chơi",
+                      "Remove 50 Playground cards",
+                      "Bỏ tất cả 50 Thẻ Sân Chơi",
+                    )}
+                    onClick={() => updateCards([])}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                )}
+              </span>
+            )}
           </div>
         )}
       </div>
 
-      {popupOpen && (
+      {popupSection !== null && (
         <Suspense fallback={null}>
           <PlaygroundRulesDialog
             enabled={enabled}
+            selectedCards={selectedCards}
+            initialSection={popupSection}
             disabled={disabled}
-            onChange={(nextExtraRules) =>
+            onChangeRules={(nextExtraRules) =>
               onChange({
                 ...config,
                 extraRules: nextExtraRules,
               })
             }
-            onClose={() => setPopupOpen(false)}
+            onChangeCards={updateCards}
+            onClose={() => setPopupSection(null)}
           />
         </Suspense>
       )}
-
-      <Suspense fallback={null}>
-        <PlaygroundCardChecklist
-          selected={selectedCards}
-          disabled={disabled}
-          onChange={updateCards}
-        />
-      </Suspense>
     </fieldset>
   );
 }
