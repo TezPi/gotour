@@ -2,9 +2,13 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
+import { strain, watchPace } from "./pace.js";
 
-/** Ambient life renders at this rate between game animations. */
-const AMBIENT_FRAME_MS = 1000 / 30;
+/** Ambient life takes every frame of a 60 Hz display and every other one at 144:
+ * a rate of its own would drift against the display and make the traffic stutter. */
+const AMBIENT_FRAME_MS = 12;
+/** Every other frame at 60 Hz: an even 30 is calmer than an uneven 45. */
+const STRAINED_FRAME_MS = 28;
 
 /**
  * Whether the board's idle life plays: the town's traffic and rides, the
@@ -45,8 +49,20 @@ export function useAmbientMotion({
       invalidate();
       return;
     }
-    const timer = window.setInterval(() => invalidate(), AMBIENT_FRAME_MS);
-    return () => window.clearInterval(timer);
+    const watch = watchPace();
+    let last = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+      frame = requestAnimationFrame(tick);
+      watch(now);
+      if (
+        now - last <
+        (strain.level > 1 ? STRAINED_FRAME_MS : AMBIENT_FRAME_MS)
+      )
+        return;
+      last = now;
+      invalidate();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [animated, invalidate]);
   return animated;
 }
