@@ -32,7 +32,8 @@
   with a single compact summary launcher and a unified filterable Playground
   Rules & Cards popup featuring section tabs, category filters,
   diacritic-insensitive search, bulk toggle actions, and illustrated card
-  previews.
+  previews. Selecting professions now auto-ticks their compatible cards in the
+  50-card deck as editable defaults with a Career match filter and badge.
 - Added the Saigon District 1 Special Event map rendered as a stylized beveled
   clay miniature city diorama featuring rounded-corner concrete blocks with
   terracotta curbs, muted asphalt avenues and zebra crosswalks, sculpted chibi

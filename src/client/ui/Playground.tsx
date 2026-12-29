@@ -4,6 +4,7 @@ import { LOAN_RULES } from "../../shared/board/index.js";
 import {
   CAREERS,
   type Career,
+  compatiblePlaygroundCards,
   EXTRA_RULES,
   type ExtraRule,
   PLAYGROUND_CARDS,
@@ -939,15 +940,39 @@ export function RuleBook({
                 onChange={
                   roomRules
                     ? (nextCareers) => {
+                        const prevCareers = selectedCareers(
+                          roomRules.extraRules,
+                          roomRules.enabledCareers,
+                        );
+                        const added = nextCareers.filter(
+                          (career) => !prevCareers.includes(career),
+                        );
                         const updated = nextCareerConfig(
                           roomRules.extraRules,
                           nextCareers,
                         );
+                        let extraRulesNext = updated.extraRules;
+                        let pgCardsNext = roomRules.playgroundCards
+                          ? [...roomRules.playgroundCards]
+                          : undefined;
+                        if (added.length > 0) {
+                          const currentCards = selectedPlaygroundCards(
+                            roomRules.extraRules,
+                            roomRules.playgroundCards,
+                          );
+                          const mergedCards = new Set(currentCards);
+                          for (const card of compatiblePlaygroundCards(added))
+                            mergedCards.add(card);
+                          const pgUpdated = nextPlaygroundConfig(
+                            extraRulesNext,
+                            [...mergedCards],
+                          );
+                          extraRulesNext = pgUpdated.extraRules;
+                          pgCardsNext = pgUpdated.playgroundCards;
+                        }
                         roomRules.onChange(
-                          updated.extraRules,
-                          roomRules.playgroundCards
-                            ? [...roomRules.playgroundCards]
-                            : undefined,
+                          extraRulesNext,
+                          pgCardsNext,
                           updated.enabledCareers,
                         );
                       }

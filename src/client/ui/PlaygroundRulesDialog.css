@@ -242,6 +242,34 @@
   border-color: #c74024;
 }
 
+.pg-rules-bulk-btn--match {
+  border-color: #c49c3a;
+  background: #fbf1d4;
+  color: #6b4905;
+}
+
+.pg-rules-bulk-btn--match:hover:not(:disabled) {
+  background: #f5e2ad;
+  border-color: #a67e20;
+}
+
+.pg-rules-chip--match:not([data-active="true"]) {
+  border-color: #c8a247;
+  background: #fbf2d6;
+  color: #6b4b07;
+}
+
+.pg-rule-match-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f6e3aa;
+  color: #6b4806;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .pg-rules-filters {
   display: flex;
   align-items: center;

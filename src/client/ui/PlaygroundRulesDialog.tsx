@@ -8,6 +8,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  type Career,
+  compatiblePlaygroundCards,
   EXTRA_RULES,
   type ExtraRule,
   PLAYGROUND_CARDS,
@@ -30,7 +32,11 @@ const PlaygroundCard = lazy(async () => ({
 }));
 
 export type PopupSection = "rules" | "cards";
-export type CardFilterCategory = "all" | "selected" | PlaygroundCardCategory;
+export type CardFilterCategory =
+  | "all"
+  | "selected"
+  | "compatible"
+  | PlaygroundCardCategory;
 
 export type RuleCategory =
   | "all"
@@ -500,6 +506,10 @@ const CARD_FILTER_CATEGORIES: readonly {
 }[] = [
   { id: "all", label: ["Toutes", "All", "Tất cả"] },
   { id: "selected", label: ["Actives", "Enabled", "Đang bật"] },
+  {
+    id: "compatible",
+    label: ["Métiers choisis", "Career match", "Hợp nghề đã chọn"],
+  },
   { id: "market", label: ["Marché", "Market", "Thị trường"] },
   { id: "finance", label: ["Finance", "Finance", "Tài chính"] },
   { id: "planning", label: ["Urbanisme", "Planning", "Quy hoạch"] },
@@ -520,6 +530,7 @@ function foldText(text: string): string {
 export default function PlaygroundRulesDialog({
   enabled,
   selectedCards,
+  enabledCareers = [],
   initialSection = "rules",
   disabled,
   onChangeRules,
@@ -528,6 +539,7 @@ export default function PlaygroundRulesDialog({
 }: {
   enabled: readonly ExtraRule[];
   selectedCards: readonly PlaygroundCardId[];
+  enabledCareers?: readonly Career[];
   initialSection?: PopupSection;
   disabled: boolean;
   onChangeRules: (next: ExtraRule[]) => void;
@@ -549,6 +561,10 @@ export default function PlaygroundRulesDialog({
   const selectedCardSet = useMemo(
     () => new Set(selectedCards),
     [selectedCards],
+  );
+  const compatibleCardSet = useMemo(
+    () => new Set(compatiblePlaygroundCards(enabledCareers)),
+    [enabledCareers],
   );
   const selectableEnabledCount = useMemo(
     () => SELECTABLE_EXTRA_RULES.filter((r) => enabledSet.has(r)).length,
@@ -590,6 +606,7 @@ export default function PlaygroundRulesDialog({
     const counts: Record<CardFilterCategory, number> = {
       all: PLAYGROUND_CARD_LIST.length,
       selected: selectedCards.length,
+      compatible: compatibleCardSet.size,
       market: 0,
       finance: 0,
       planning: 0,
@@ -600,7 +617,7 @@ export default function PlaygroundRulesDialog({
       counts[card.category] += 1;
     }
     return counts;
-  }, [selectedCards.length]);
+  }, [selectedCards.length, compatibleCardSet.size]);
 
   const needle = useMemo(() => foldText(query.trim()), [query]);
 
@@ -626,9 +643,12 @@ export default function PlaygroundRulesDialog({
     return PLAYGROUND_CARD_LIST.filter((card) => {
       if (cardCategory === "selected" && !selectedCardSet.has(card.id))
         return false;
+      if (cardCategory === "compatible" && !compatibleCardSet.has(card.id))
+        return false;
       if (
         cardCategory !== "all" &&
         cardCategory !== "selected" &&
+        cardCategory !== "compatible" &&
         card.category !== cardCategory
       )
         return false;
@@ -639,7 +659,7 @@ export default function PlaygroundRulesDialog({
       );
       return haystack.includes(needle);
     });
-  }, [cardCategory, needle, selectedCardSet, t]);
+  }, [cardCategory, needle, selectedCardSet, compatibleCardSet, t]);
 
   // Count matches in the opposite section so search never leaves users stranded.
   const otherSectionMatches = useMemo(() => {
@@ -717,6 +737,13 @@ export default function PlaygroundRulesDialog({
       if (enable) next.add(card.id);
       else next.delete(card.id);
     }
+    onChangeCards(PLAYGROUND_CARDS.filter((card) => next.has(card)));
+  };
+
+  const applyCareerDefaults = () => {
+    if (disabled || compatibleCardSet.size === 0) return;
+    const next = new Set(selectedCards);
+    for (const card of compatibleCardSet) next.add(card);
     onChangeCards(PLAYGROUND_CARDS.filter((card) => next.has(card)));
   };
 
@@ -874,6 +901,19 @@ export default function PlaygroundRulesDialog({
 
             {!disabled && (
               <div className="pg-rules-bulk">
+                {section === "cards" && compatibleCardSet.size > 0 && (
+                  <button
+                    type="button"
+                    className="pg-rules-bulk-btn pg-rules-bulk-btn--match"
+                    onClick={applyCareerDefaults}
+                  >
+                    {t(
+                      "Activer selon métiers",
+                      "Tick career matches",
+                      "Tự động chọn theo nghề",
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="pg-rules-bulk-btn"
@@ -929,13 +969,16 @@ export default function PlaygroundRulesDialog({
                     </span>
                   </button>
                 ))
-              : CARD_FILTER_CATEGORIES.map((cat) => (
+              : CARD_FILTER_CATEGORIES.filter(
+                  (cat) =>
+                    cat.id !== "compatible" || compatibleCardSet.size > 0,
+                ).map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
                     role="tab"
                     aria-selected={cardCategory === cat.id}
-                    className="pg-rules-chip"
+                    className={`pg-rules-chip${cat.id === "compatible" ? " pg-rules-chip--match" : ""}`}
                     data-active={cardCategory === cat.id}
                     onClick={() => setCardCategory(cat.id)}
                   >
@@ -1082,6 +1125,11 @@ export default function PlaygroundRulesDialog({
                         <div className="pg-rule-heading">
                           <span className="pg-rule-num">#{num}</span>
                           <strong className="pg-rule-name">{title}</strong>
+                          {compatibleCardSet.has(card.id) && (
+                            <span className="pg-rule-match-tag">
+                              {t("Métier", "Match", "Hợp nghề")}
+                            </span>
+                          )}
                         </div>
                         <p className="pg-rule-desc">{t(...card.body)}</p>
                       </div>

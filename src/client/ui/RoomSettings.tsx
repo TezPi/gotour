@@ -12,6 +12,7 @@ import {
   type BotDifficulty,
   CAREERS,
   type Career,
+  compatiblePlaygroundCards,
   EXTRA_RULES,
   type ExtraRule,
   PLAYGROUND_CARDS,
@@ -477,7 +478,12 @@ function ExtraRulesSetting({
   config,
   onChange,
   disabled = false,
-}: RoomSettingsProps) {
+  enabledCareers = [],
+  onCardsChange,
+}: RoomSettingsProps & {
+  enabledCareers?: readonly Career[];
+  onCardsChange?: (nextCards: PlaygroundCardId[]) => void;
+}) {
   const { t } = useLocale();
   const [popupSection, setPopupSection] = useState<"rules" | "cards" | null>(
     null,
@@ -495,6 +501,10 @@ function ExtraRulesSetting({
     ? (config.playgroundCards ?? PLAYGROUND_CARDS)
     : [];
   const updateCards = (nextCards: PlaygroundCardId[]) => {
+    if (onCardsChange) {
+      onCardsChange(nextCards);
+      return;
+    }
     const chosen = new Set(nextCards);
     const ordered = PLAYGROUND_CARDS.filter((card) => chosen.has(card));
     const withoutEvents = enabled.filter(
@@ -628,6 +638,7 @@ function ExtraRulesSetting({
           <PlaygroundRulesDialog
             enabled={enabled}
             selectedCards={selectedCards}
+            enabledCareers={enabledCareers}
             initialSection={popupSection}
             disabled={disabled}
             onChangeRules={(nextExtraRules) =>
@@ -906,8 +917,97 @@ export function RoomSettings({
 }: RoomSettingsProps) {
   const { t } = useLocale();
   const winsHeadingId = useId();
+  // Track cards that were auto-ticked purely from selecting a profession so
+  // unticking that profession cleans them up without touching host overrides.
+  const autoAddedCardsRef = useRef<Set<PlaygroundCardId>>(new Set());
   const update = (patch: Partial<RoomConfig>) => {
     if (!disabled) onChange({ ...config, ...patch });
+  };
+  const extraRules = config.extraRules ?? [];
+  const enabledCareers: readonly Career[] = extraRules.includes("careers")
+    ? (config.enabledCareers ?? CAREERS)
+    : [];
+  const selectedCards: readonly PlaygroundCardId[] = extraRules.includes(
+    "playgroundEvents",
+  )
+    ? (config.playgroundCards ?? PLAYGROUND_CARDS)
+    : [];
+  const handleManualCardsChange = (nextCards: PlaygroundCardId[]) => {
+    const chosen = new Set(nextCards);
+    // Any card explicitly removed or manually toggled stops being auto-managed.
+    for (const card of [...autoAddedCardsRef.current]) {
+      if (!chosen.has(card)) autoAddedCardsRef.current.delete(card);
+    }
+    const ordered = PLAYGROUND_CARDS.filter((card) => chosen.has(card));
+    const withoutEvents = extraRules.filter(
+      (entry) => entry !== "playgroundEvents",
+    );
+    if (ordered.length === 0) {
+      autoAddedCardsRef.current.clear();
+      update({ extraRules: withoutEvents, playgroundCards: undefined });
+    } else if (ordered.length === PLAYGROUND_CARDS.length) {
+      update({
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: undefined,
+      });
+    } else {
+      update({
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: [...ordered],
+      });
+    }
+  };
+  const handleCareersChange = (nextCareers: Career[]) => {
+    const prevSet = new Set(enabledCareers);
+    const chosen = new Set(nextCareers);
+    const orderedCareers = CAREERS.filter((career) => chosen.has(career));
+    const addedCareers = orderedCareers.filter((c) => !prevSet.has(c));
+    const removedCareers = enabledCareers.filter((c) => !chosen.has(c));
+
+    const nextCardSet = new Set(selectedCards);
+    if (addedCareers.length > 0) {
+      for (const card of compatiblePlaygroundCards(addedCareers)) {
+        if (!nextCardSet.has(card)) {
+          nextCardSet.add(card);
+          autoAddedCardsRef.current.add(card);
+        }
+      }
+    }
+    if (removedCareers.length > 0 && autoAddedCardsRef.current.size > 0) {
+      const stillCompatible = new Set(
+        compatiblePlaygroundCards(orderedCareers),
+      );
+      for (const card of [...autoAddedCardsRef.current]) {
+        if (!stillCompatible.has(card)) {
+          nextCardSet.delete(card);
+          autoAddedCardsRef.current.delete(card);
+        }
+      }
+    }
+
+    const orderedCards = PLAYGROUND_CARDS.filter((card) =>
+      nextCardSet.has(card),
+    );
+    const baseRules = extraRules.filter(
+      (entry) => entry !== "careers" && entry !== "playgroundEvents",
+    );
+    const nextExtraRules: ExtraRule[] = [
+      ...baseRules,
+      ...(orderedCareers.length > 0 ? (["careers"] as const) : []),
+      ...(orderedCards.length > 0 ? (["playgroundEvents"] as const) : []),
+    ];
+    update({
+      extraRules: nextExtraRules,
+      enabledCareers:
+        orderedCareers.length === 0 || orderedCareers.length === CAREERS.length
+          ? undefined
+          : [...orderedCareers],
+      playgroundCards:
+        orderedCards.length === 0 ||
+        orderedCards.length === PLAYGROUND_CARDS.length
+          ? undefined
+          : [...orderedCards],
+    });
   };
   return (
     <div
@@ -1011,35 +1111,9 @@ export function RoomSettings({
         <div className="room-settings-careers">
           <Suspense fallback={null}>
             <CareerChecklist
-              selected={
-                (config.extraRules ?? []).includes("careers")
-                  ? (config.enabledCareers ?? CAREERS)
-                  : []
-              }
+              selected={enabledCareers}
               disabled={disabled}
-              onChange={(nextCareers: Career[]) => {
-                const chosen = new Set(nextCareers);
-                const ordered = CAREERS.filter((career) => chosen.has(career));
-                const withoutCareers = (config.extraRules ?? []).filter(
-                  (entry) => entry !== "careers",
-                );
-                if (ordered.length === 0) {
-                  update({
-                    extraRules: withoutCareers,
-                    enabledCareers: undefined,
-                  });
-                } else if (ordered.length === CAREERS.length) {
-                  update({
-                    extraRules: [...withoutCareers, "careers"],
-                    enabledCareers: undefined,
-                  });
-                } else {
-                  update({
-                    extraRules: [...withoutCareers, "careers"],
-                    enabledCareers: [...ordered],
-                  });
-                }
-              }}
+              onChange={handleCareersChange}
             />
           </Suspense>
         </div>
@@ -1071,6 +1145,8 @@ export function RoomSettings({
         config={config}
         onChange={onChange}
         disabled={disabled}
+        enabledCareers={enabledCareers}
+        onCardsChange={handleManualCardsChange}
       />
       {config.randomnessMode === "drand" && (
         <details className="room-settings-fairness">

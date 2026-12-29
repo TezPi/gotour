@@ -137,9 +137,9 @@ export default function CareerChecklist({
       {!compact && (
         <p className="career-checklist-hint">
           {t(
-            "Cochez les métiers disponibles pour cette partie ; chaque joueur en choisit un au début.",
-            "Tick the professions allowed in this match; each player picks one before their first roll.",
-            "Tick chọn những nghề bạn muốn đưa vào ván đấu; đầu trận mỗi người chọn 1 nghề trong danh sách này.",
+            "Cochez les métiers de la partie : leurs cartes Sân Chơi compatibles s'activent par défaut (vous pouvez les retirer ensuite).",
+            "Tick professions for this match: compatible Playground cards auto-enable as defaults (you can untick any anytime).",
+            "Tick chọn nghề vào ván: các thẻ tương thích trong 50 Thẻ Sân Chơi sẽ tự động tick mặc định (chủ phòng có thể gỡ tùy ý).",
           )}
         </p>
       )}
