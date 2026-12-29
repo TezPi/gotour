@@ -21,6 +21,7 @@ import type {
   GameEvent,
   PlayerState,
   PublicState,
+  Seat,
   WinKind,
 } from "../shared/engine/index.js";
 import {
