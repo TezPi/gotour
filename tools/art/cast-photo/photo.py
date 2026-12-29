@@ -50,12 +50,17 @@ def main():
     a.add_argument("--voxel", type=float, default=1.6)
     a.add_argument("--turn", type=float, default=-16)
     a.add_argument("--threads", type=int, default=0)
+    a.add_argument("--crop", help="x0,y0,x1,y1 as fractions from the bottom left, to inspect a part at full size")
     o = a.parse_args()
     w, h = map(int, o.size.split("x"))
     reset(w, h, o.spp)
     quality(o.spp)
     if o.threads:
         C.scene.render.threads_mode, C.scene.render.threads = "FIXED", o.threads
+    if o.crop:
+        k = C.scene.render
+        k.use_border = k.use_crop_to_border = True
+        k.border_min_x, k.border_min_y, k.border_max_x, k.border_max_y = map(float, o.crop.split(","))
     warm, cool = (1, .94, .86), (.80, .90, 1)
     studio([(150, 40, 17, 30, warm, 4.2), (16, 24, 6, 44, cool, 3.2)], "studio_small_08", .14, amb=(.05, .05, .055))
     sweep(PAPER[o.name])

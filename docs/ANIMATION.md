@@ -259,9 +259,10 @@ The second command renders WebP portraits for the lobby and contact sheets in
 ### Cast photos
 
 `tools/art/cast-photo` sculpts the same nine characters as vinyl toys and
-photographs them in a Cycles studio. The pictures are drafts for review and are
-not used by the game; `cast.glb` is unchanged. It needs a copy of the
-tezpi-3d-motion skill, which is not part of this repository:
+photographs them in a Cycles studio. The pictures are promotional art and are
+not used by the game; `cast.glb` is unchanged. `--crop` renders one part at full
+size to inspect it. It needs a copy of the tezpi-3d-motion skill, which is not
+part of this repository:
 
 ```bash
 TEZPI_3D=/path/to/tezpi-3d-motion python tools/art/cast-photo/photo.py calico out.png

@@ -71,13 +71,21 @@ function seeded(seed: number) {
   };
 }
 
+/** Welding is slow and a map has hundreds of puffs, so each ball is welded once. */
+const UNIT_BALLS = new Map<number, THREE.BufferGeometry>();
+
 /** Shared vertices, so normals computed after displacement come out smooth:
     molded plastic instead of cut facets. */
 function roundIcosahedron(radius: number, detail: number) {
-  const geo = new THREE.IcosahedronGeometry(radius, detail);
-  geo.deleteAttribute("normal");
-  geo.deleteAttribute("uv");
-  return mergeVertices(geo);
+  let unit = UNIT_BALLS.get(detail);
+  if (!unit) {
+    const geo = new THREE.IcosahedronGeometry(1, detail);
+    geo.deleteAttribute("normal");
+    geo.deleteAttribute("uv");
+    unit = mergeVertices(geo);
+    UNIT_BALLS.set(detail, unit);
+  }
+  return unit.clone().scale(radius, radius, radius);
 }
 
 /**
