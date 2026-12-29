@@ -2,7 +2,7 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. Four
-coordinated environment layers frame all 10 country maps: a multi-tier sliced
+coordinated environment layers frame the ten island maps: a multi-tier sliced
 **Harbor Island Diorama** with raised corner hills, lowered cliff balconies and
 islets, all standing in a sea with shore foam and toy boats; a **Board
 Environment** with recessed inner courtyard retaining walls, flagstone player
@@ -219,6 +219,37 @@ about a second and the Director catches up. A pawn that walks onto the airport i
 greeted by a second jet that swoops low and rocks its wings; that flyover runs
 alongside play and never holds the event queue. Reduced motion and
 state recovery snap straight to the result.
+
+## Modelled cities
+
+Thailand, Singapore, India, Australia, the Emirates, Greece, Brazil, Norway,
+Mexico and Turkey stand in a modelled city instead of the sea. Each has one GLB
+in `public/assets/cities`, fetched only when a room uses that map; the lobby
+keeps the previous map on screen until the file is ready. Its root nodes are:
+
+| Node | Content |
+| --- | --- |
+| `city` | Streets, blocks, parks and people around the board; the ring road is left free for the live traffic Saigon also uses |
+| `hero` | The great sight behind the dice |
+| `park0` - `park3` | Smaller sights for the wheel, carousel, pond and helipad corners of the town |
+| `home0`, `home1`, `hotel0` | The country's buildings with `solid`, `glass` and owner-tinted `trim` layers |
+
+Mesh materials are only names (`solid`, `glass`, `glow`, `water`, `metal`,
+`trim`): `CityModel.tsx` supplies the real ones, so windows and lamps light up
+with the atmosphere. Repeated models are stored once and placed by reference.
+The scene batches them per material and skips the ones outside the view.
+
+Palettes and place names start in `tools/art/cities/themes.json`;
+`src/shared/board/city-maps.ts` is the copy the game rules use. `game.py` builds
+a city from the same authoring files as the design renders, with fewer segments
+and contact shade painted into the vertices. It needs `bpy`, numpy and
+meshoptimizer:
+
+```bash
+python tools/art/cities/game.py th public/assets/cities/th.glb
+```
+
+`scene.py` renders the design pictures with Cycles from the same models.
 
 ## Blender miniatures
 

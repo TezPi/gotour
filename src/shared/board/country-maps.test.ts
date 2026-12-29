@@ -12,7 +12,7 @@ import {
 } from "./index.js";
 
 describe("country maps", () => {
-  it("provides 11 complete country maps (including the Saigon Event map) with 32 localized tiles in vi, en, and fr", () => {
+  it("provides 21 complete country maps (including the Saigon Event map) with 32 localized tiles in vi, en, and fr", () => {
     expect(COUNTRY_MAP_IDS).toEqual([
       "world",
       "saigon",
@@ -25,6 +25,7 @@ describe("country maps", () => {
       "it",
       "gb",
       "eg",
+      ...["th", "sg", "in", "au", "ae", "gr", "br", "no", "mx", "tr"],
     ]);
     expect(DEFAULT_COUNTRY_MAP).toBe("world");
     for (const id of COUNTRY_MAP_IDS) {
@@ -67,9 +68,17 @@ describe("country maps", () => {
     expect(getCountryTileName("it", 31, "en")).toBe("Rome");
     expect(getCountryTileName("gb", 31, "en")).toBe("London");
     expect(getCountryTileName("eg", 31, "en")).toBe("Giza");
+    // Tile 1, tile 31, the last extra city and one localized name per kind.
+    expect(getCountryTileName("th", 1, "vi")).toBe("Nan");
+    expect(getCountryTileName("th", 31, "vi")).toBe("Bangkok");
+    expect(getCountryTileName("no", 8, "vi")).toBe("Đảo Hoang");
+    expect(getCountryTileName("ae", 25, "vi")).toBe("Đảo Cọ");
+    expect(getCountryTileName("ae", 25, "en")).toBe("The Palm");
+    expect(getCountryTileName("gr", 31, "fr")).toBe("Athènes");
+    expect(COUNTRY_MAPS.tr.extraCities.en.L3).toBe("Taksim");
   });
 
-  it("provides unique localized landmark names for 32, 40, and 48-tile boards in all 10 countries", () => {
+  it("provides unique localized landmark names for 32, 40, and 48-tile boards on every map", () => {
     for (const id of COUNTRY_MAP_IDS) {
       for (const boardSize of BOARD_SIZES) {
         const board = getBoard({ boardRule: "country", boardSize });

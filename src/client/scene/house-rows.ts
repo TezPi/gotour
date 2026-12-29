@@ -1,11 +1,15 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import type { CountryMapId } from "../../shared/board/index.js";
+import {
+  type ClassicMapId,
+  type CountryMapId,
+  isCityMapId,
+} from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
-import { mesh, useMiniatures } from "./miniatures.js";
+import { cityBuilding, mesh, useCity, useMiniatures } from "./miniatures.js";
 
 const STYLES = 20;
-const FIRST: Record<CountryMapId, number> = {
+const FIRST: Record<ClassicMapId, number> = {
   vn: 13,
   saigon: 14,
   world: 0,
@@ -22,9 +26,10 @@ const FIRST: Record<CountryMapId, number> = {
 export function streetStyles(
   board: readonly { kind: string }[],
   map: CountryMapId,
+  count = STYLES,
 ) {
-  let next = FIRST[map];
-  return board.map((tile) => (tile.kind === "city" ? next++ % STYLES : -1));
+  let next = isCityMapId(map) ? 0 : FIRST[map];
+  return board.map((tile) => (tile.kind === "city" ? next++ % count : -1));
 }
 
 export function windowLight(atmosphere: AtmosphereMode) {
@@ -48,18 +53,27 @@ export function useHouseRows(
   map: CountryMapId,
 ) {
   const nodes = useMiniatures("houses");
+  const city = useCity(map);
   const rows = useMemo(() => {
-    const styles = streetStyles(board, map);
+    const homes = city
+      ? Object.keys(city)
+          .filter((name) => /^home\d+$/.test(name))
+          .map((name) => cityBuilding(city[name]))
+      : Array.from({ length: STYLES }, (_, i) => {
+          const name = `home${String(i).padStart(2, "0")}`;
+          return {
+            body: mesh(nodes, `${name}_body`).geometry,
+            trim: mesh(nodes, `${name}_trim`).geometry,
+            glass: mesh(nodes, `${name}_glass`).geometry,
+          };
+        });
+    const styles = streetStyles(board, map, homes.length);
     const group = new THREE.Group();
     function layer(
       name: "body" | "trim" | "glass",
       params: THREE.MeshStandardMaterialParameters,
     ) {
-      const shapes = Array.from(
-        { length: STYLES },
-        (_, i) =>
-          mesh(nodes, `home${String(i).padStart(2, "0")}_${name}`).geometry,
-      );
+      const shapes = homes.map((home) => home[name]);
       const material = new THREE.MeshStandardMaterial(params);
       const batch = new THREE.BatchedMesh(
         board.length * 3,
@@ -126,7 +140,7 @@ export function useHouseRows(
         }
       },
     };
-  }, [nodes, atmosphere, board, map]);
+  }, [nodes, city, atmosphere, board, map]);
   useEffect(() => rows.mount(), [rows]);
   return rows;
 }

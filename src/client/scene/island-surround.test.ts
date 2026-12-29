@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { COUNTRY_MAP_IDS } from "../../shared/board/index.js";
+import { COUNTRY_MAP_IDS, isCityMapId } from "../../shared/board/index.js";
 import {
   BOARD_BOTTOM,
   BOARD_HALF,
@@ -39,7 +39,9 @@ describe("IslandSurround", () => {
   });
 
   it("builds finite multi-tier 3D high/low terrain for all 10 island maps", () => {
-    const islandMaps = COUNTRY_MAP_IDS.filter((id) => id !== "saigon");
+    const islandMaps = COUNTRY_MAP_IDS.filter(
+      (id) => id !== "saigon" && !isCityMapId(id),
+    );
     expect(islandMaps).toHaveLength(10);
     for (const countryMap of islandMaps) {
       const built = buildMainSurround(countryMap);

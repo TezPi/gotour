@@ -1,8 +1,13 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import type { CountryMapId } from "../../shared/board/index.js";
+import {
+  type ClassicMapId,
+  type CountryMapId,
+  isCityMapId,
+} from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { BOARD_BOTTOM, BOARD_HALF, type Vec3 } from "./board-layout.js";
+import { CitySurround } from "./CityModel.js";
 import { Harbor } from "./Harbor.js";
 import {
   addAmalfiCliffVillage,
@@ -59,7 +64,7 @@ import { SaigonCitySurround } from "./SaigonCitySurround.js";
 /**
  * 10 Bespoke Isometric Harbor Island Dioramas surrounding the game board.
  *
- * Each of the 10 country maps has its own distinct terrain formation, custom
+ * Each of the 10 island maps has its own distinct terrain formation, custom
  * architectural vignettes, water feature, lush tree groves with cohesive
  * sunlit-to-shaded color ramps, flowering understory shrubs, lived-in micro-props,
  * vertex-displaced angular rocks, hand-painted grass/sand/cliff textures,
@@ -123,7 +128,7 @@ const blend = (a: string, b: string, t: number) =>
  * The surround is a stage set: warm sandstone under fresh grass, a step paler
  * and calmer than the board so the track keeps the strongest color.
  */
-function paletteFor(countryMap: CountryMapId): SurroundPalette {
+function paletteFor(countryMap: ClassicMapId): SurroundPalette {
   const p = mapPalette(countryMap);
   return {
     ...p,
@@ -158,7 +163,7 @@ function soften(geometry: THREE.BufferGeometry) {
   return geometry;
 }
 
-function mapPalette(countryMap: CountryMapId): SurroundPalette {
+function mapPalette(countryMap: ClassicMapId): SurroundPalette {
   switch (countryMap) {
     case "vn":
       return {
@@ -1067,7 +1072,7 @@ type ShelfMap = Record<string, { x: number; y: number; z: number }>;
 function addLushPerimeterDressing(
   out: DioramaCollector,
   p: SurroundPalette,
-  countryMap: CountryMapId,
+  countryMap: ClassicMapId,
   hills: HillHeights,
   shelves: ShelfMap,
   plant: (
@@ -1195,7 +1200,7 @@ function addLushPerimeterDressing(
   addBarrelCrateCluster(out, -7.15, shelves.leftMid.y, 2.3, 0.4, p);
   track(-7.15, 2.3);
   const canopyByMap: Record<
-    CountryMapId,
+    ClassicMapId,
     readonly ["parasol" | "stall" | "tent", string, string]
   > = {
     world: ["stall", "#e64438", "#fff8e8"],
@@ -1283,7 +1288,7 @@ function addLushPerimeterDressing(
  * ("10 kiểu khác nhau hẳn"), verified by unit tests for finite bounds, high/low
  * relief, and zero overlap with the board or all 8 reserve bays.
  */
-export function buildMainSurround(countryMap: CountryMapId): {
+export function buildMainSurround(countryMap: ClassicMapId): {
   deck: THREE.BufferGeometry;
   cliffs: THREE.BufferGeometry;
   rocks: THREE.BufferGeometry;
@@ -3150,7 +3155,7 @@ function buildSatelliteIslet(
   depth: number,
   seedVal: number,
   p: SurroundPalette,
-  countryMap: CountryMapId,
+  countryMap: ClassicMapId,
   variant: "tree" | "accent" | "lantern",
 ): {
   smooth: THREE.BufferGeometry;
@@ -3416,6 +3421,15 @@ export function IslandSurround(props: {
   animated?: boolean;
   lowGraphics?: boolean;
 }) {
+  if (isCityMapId(props.countryMap)) {
+    return (
+      <CitySurround
+        map={props.countryMap}
+        atmosphere={props.atmosphere}
+        animated={props.animated}
+      />
+    );
+  }
   if (props.countryMap === "saigon") {
     return (
       <SaigonCitySurround
@@ -3424,7 +3438,7 @@ export function IslandSurround(props: {
       />
     );
   }
-  return <HarborIslandSurround {...props} />;
+  return <HarborIslandSurround {...props} countryMap={props.countryMap} />;
 }
 
 function HarborIslandSurround({
@@ -3433,7 +3447,7 @@ function HarborIslandSurround({
   animated = true,
   lowGraphics = false,
 }: {
-  countryMap: CountryMapId;
+  countryMap: ClassicMapId;
   atmosphere: AtmosphereMode;
   animated?: boolean;
   lowGraphics?: boolean;

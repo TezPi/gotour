@@ -2769,9 +2769,9 @@ function App() {
               <span className="travel-stamp">
                 <Icon name="people" size={17} />
                 {t(
-                  "2-8 places · 10 pays · 24-39 lieux",
-                  "2-8 seats · 10 countries · 24-39 places",
-                  "2-8 người chơi · 10 quốc gia · 24-39 địa danh",
+                  "2-8 places · 20 pays · 24-39 lieux",
+                  "2-8 seats · 20 countries · 24-39 places",
+                  "2-8 người chơi · 20 quốc gia · 24-39 địa danh",
                 )}
               </span>
               <h1>{t("Nouvelle partie", "New game", "Ván đấu mới")}</h1>
@@ -2802,7 +2802,6 @@ function App() {
                   }}
                 />
                 <CountryPicker
-                  compact
                   value={config.countryMap}
                   onChange={(countryMap) =>
                     setConfig((current) => ({ ...current, countryMap }))
@@ -2977,7 +2976,6 @@ function App() {
             </div>
             <div className="lobby-quick-picks">
               <CountryPicker
-                compact
                 value={config.countryMap}
                 disabled={!leader || roomOffline || room.pending}
                 onChange={(countryMap) => {

@@ -5,6 +5,7 @@ import {
   isCityTile,
   isResortTile,
 } from "./board.js";
+import { CITY_MAP_DATA, CITY_MAP_IDS, type CityMapId } from "./city-maps.js";
 import {
   type BoardSize,
   type ChanceVariant,
@@ -24,8 +25,11 @@ export const COUNTRY_MAP_IDS = [
   "it",
   "gb",
   "eg",
+  ...CITY_MAP_IDS,
 ] as const;
 export type CountryMapId = (typeof COUNTRY_MAP_IDS)[number];
+/** The maps drawn in code; the others come with a modelled city. */
+export type ClassicMapId = Exclude<CountryMapId, CityMapId>;
 
 export const DEFAULT_COUNTRY_MAP: CountryMapId = "world";
 
@@ -55,9 +59,6 @@ export type ExtraCityKey =
 
 export type CountryMapTheme = {
   readonly id: CountryMapId;
-  readonly code: string;
-  readonly flagColors: readonly [string, string, string];
-  readonly accent: string;
   /** Present on limited / special Event maps to highlight them in pickers and HUD. */
   readonly eventBadge?: LocalizedText;
   readonly label: LocalizedText;
@@ -146,12 +147,9 @@ const CLASSIC_REGION_COLORS: Readonly<Record<CountryId, string>> = {
   L: "#6672cc",
 };
 
-export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
+const CLASSIC_MAPS: Readonly<Record<ClassicMapId, CountryMapTheme>> = {
   world: {
     id: "world",
-    code: "WORLD",
-    flagColors: ["#2b85b8", "#f4c24f", "#3ea86b"],
-    accent: "#2b85b8",
     label: { vi: "Thế Giới", en: "World Tour", fr: "Tour du Monde" },
     subtitle: {
       vi: "Paris · Rome · New York · Tokyo",
@@ -334,9 +332,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
 
   vn: {
     id: "vn",
-    code: "VN",
-    flagColors: ["#da251d", "#ffdf00", "#da251d"],
-    accent: "#d62828",
     label: { vi: "Việt Nam", en: "Vietnam", fr: "Viêt Nam" },
     subtitle: {
       vi: "Hạ Long · Đà Nẵng · Hà Nội · TP.HCM",
@@ -532,9 +527,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
 
   us: {
     id: "us",
-    code: "US",
-    flagColors: ["#1d428a", "#ffffff", "#c8102e"],
-    accent: "#1d428a",
     label: { vi: "Mỹ", en: "United States", fr: "États-Unis" },
     subtitle: {
       vi: "Chicago · Las Vegas · Los Angeles · Manhattan",
@@ -730,9 +722,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
 
   jp: {
     id: "jp",
-    code: "JP",
-    flagColors: ["#ffffff", "#bc002d", "#ffffff"],
-    accent: "#d63b5c",
     label: { vi: "Nhật Bản", en: "Japan", fr: "Japon" },
     subtitle: {
       vi: "Sapporo · Osaka · Kyoto · Tokyo",
@@ -928,9 +917,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
 
   kr: {
     id: "kr",
-    code: "KR",
-    flagColors: ["#ffffff", "#cd2e3a", "#0047a0"],
-    accent: "#1d5bbf",
     label: { vi: "Hàn Quốc", en: "South Korea", fr: "Corée du Sud" },
     subtitle: {
       vi: "Jeju · Gyeongju · Busan · Gangnam",
@@ -1126,9 +1112,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
 
   cn: {
     id: "cn",
-    code: "CN",
-    flagColors: ["#de2910", "#ffde00", "#de2910"],
-    accent: "#c92418",
     label: { vi: "Trung Quốc", en: "China", fr: "Chine" },
     subtitle: {
       vi: "Tây An · Thành Đô · Bắc Kinh · Thượng Hải",
@@ -1323,9 +1306,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
   },
   fr: {
     id: "fr",
-    code: "FR",
-    flagColors: ["#0055a4", "#ffffff", "#ef4135"],
-    accent: "#295da8",
     label: { vi: "Pháp", en: "France", fr: "France" },
     subtitle: {
       vi: "Paris · Provence · Lyon · Nice",
@@ -1422,9 +1402,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
   },
   it: {
     id: "it",
-    code: "IT",
-    flagColors: ["#009246", "#ffffff", "#ce2b37"],
-    accent: "#1e8a52",
     label: { vi: "Ý", en: "Italy", fr: "Italie" },
     subtitle: {
       vi: "Roma · Venice · Florence · Milan",
@@ -1527,9 +1504,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
   },
   gb: {
     id: "gb",
-    code: "GB",
-    flagColors: ["#012169", "#ffffff", "#c8102e"],
-    accent: "#1b428a",
     label: { vi: "Anh Quốc", en: "United Kingdom", fr: "Royaume-Uni" },
     subtitle: {
       vi: "London · Edinburgh · Oxford · York",
@@ -1626,9 +1600,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
   },
   eg: {
     id: "eg",
-    code: "EG",
-    flagColors: ["#ce1126", "#ffffff", "#111111"],
-    accent: "#c98b2c",
     label: { vi: "Ai Cập", en: "Egypt", fr: "Égypte" },
     subtitle: {
       vi: "Giza · Cairo · Luxor · Alexandria",
@@ -1732,9 +1703,6 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
   },
   saigon: {
     id: "saigon",
-    code: "SGN",
-    flagColors: ["#c9352b", "#f4c430", "#1f7a5c"],
-    accent: "#d63b2f",
     eventBadge: {
       vi: "EVENT",
       en: "EVENT",
@@ -1898,6 +1866,42 @@ export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
       },
     ),
   },
+};
+
+const EXTRA_CITY_KEYS = Object.keys(
+  CLASSIC_MAPS.world.extraCities.en,
+) as ExtraCityKey[];
+
+function cityTheme(id: CityMapId): CountryMapTheme {
+  const { lots, extras, vi = {}, fr = {}, ...theme } = CITY_MAP_DATA[id];
+  const names = lots.split("|");
+  const more = extras.split("|");
+  let next = 0;
+  return {
+    ...theme,
+    id,
+    tileNames: localizeTiles(
+      CLASSIC_MAPS.world.tileNames.en.map((name, index) =>
+        isCityTile(BOARD[index]) || isResortTile(BOARD[index])
+          ? names[next++]
+          : name,
+      ),
+      vi,
+      fr,
+    ),
+    extraCities: localizeExtras(
+      Object.fromEntries(
+        EXTRA_CITY_KEYS.map((key, i) => [key, more[i]]),
+      ) as Record<ExtraCityKey, string>,
+    ),
+  };
+}
+
+export const COUNTRY_MAPS: Readonly<Record<CountryMapId, CountryMapTheme>> = {
+  ...CLASSIC_MAPS,
+  ...(Object.fromEntries(
+    CITY_MAP_IDS.map((id) => [id, cityTheme(id)]),
+  ) as Record<CityMapId, CountryMapTheme>),
 };
 
 export function isCountryMapId(value: unknown): value is CountryMapId {

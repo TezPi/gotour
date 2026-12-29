@@ -4,6 +4,7 @@ import {
   type MutableRefObject,
   type RefObject,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -23,6 +24,7 @@ import {
   ECONOMY,
   getBoard,
   getCountryMap,
+  isCityMapId,
   MAX_BOARD_SIZE,
 } from "../../shared/board/index.js";
 import type {
@@ -102,6 +104,7 @@ import {
 } from "./board-layout.js";
 import {
   boardAmount,
+  brickRimTexture,
   cornerTexture,
   FESTIVAL_COLORS,
   gainTexture,
@@ -136,7 +139,7 @@ import {
   STADIUM_ANCHOR,
   trophyGeometry,
 } from "./Landmarks.js";
-import { useScenery } from "./miniatures.js";
+import { useBuildings, useCity, useScenery } from "./miniatures.js";
 import {
   CenterCardDecks,
   detailedLandmarkGeometry,
@@ -299,8 +302,11 @@ function BoardBase({
   );
   const road = useMemo(() => roadTexture(boardSize), [boardSize]);
   const wood = useMemo(
-    () => woodRimTexture(theme.boardRimLight),
-    [theme.boardRimLight],
+    () =>
+      isCityMapId(countryMap)
+        ? brickRimTexture(theme.boardRimLight)
+        : woodRimTexture(theme.boardRimLight),
+    [countryMap, theme.boardRimLight],
   );
   useEffect(() => () => lawn.dispose(), [lawn]);
   useEffect(() => () => road.dispose(), [road]);
@@ -339,6 +345,7 @@ function BoardBase({
   useEffect(() => () => innerRim.dispose(), [innerRim]);
   useEffect(() => () => innerShadow.dispose(), [innerShadow]);
   const isSaigon = countryMap === "saigon";
+  const urban = isSaigon || isCityMapId(countryMap);
   return (
     <group>
       {/* Crisp contact AO groove under the board plinth so it seats deeply on the plaza/island */}
@@ -366,7 +373,7 @@ function BoardBase({
       </mesh>
       {/* The stacked slabs are mostly covered. Drawn from the top down after
           everything else, their hidden pixels are never shaded. */}
-      {/* Outer base: urban terracotta brick plinth on Saigon Event map, mahogany wood elsewhere */}
+      {/* Outer base: plain terracotta in Saigon, brick in the modelled cities, mahogany wood elsewhere */}
       <mesh
         geometry={plinth}
         renderOrder={3}
@@ -381,11 +388,15 @@ function BoardBase({
             metalness={0.04}
           />
         ) : (
-          <meshStandardMaterial map={wood} roughness={0.28} metalness={0.02} />
+          <meshStandardMaterial
+            map={wood}
+            roughness={urban ? 0.6 : 0.28}
+            metalness={0.02}
+          />
         )}
       </mesh>
-      {/* Concrete staircase with side cheek walls descending from the bottom-right GO corner onto District 1 plaza */}
-      {isSaigon && (
+      {/* Concrete staircase with side cheek walls descending from the bottom-right GO corner onto the city pavement */}
+      {urban && (
         <group
           position={[BOARD_HALF + 0.36, BOARD_BOTTOM, BOARD_HALF - 0.92]}
           rotation={[0, 0, 0]}
@@ -866,7 +877,7 @@ function Towns({
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const { hotel, resortVilla } = useScenery();
+  const { hotel, resortVilla } = useBuildings(countryMap);
   const houses = useHouseRows(atmosphere, board, countryMap);
   const landmark = useMemo(detailedLandmarkGeometry, []);
 
@@ -2043,6 +2054,22 @@ function interfaceZoom() {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
+/** Picking another map keeps the old one on screen until its city is loaded. */
+function HeldScene(props: SceneContentProps) {
+  const map = props.config?.countryMap;
+  const shown = useDeferredValue(map);
+  return (
+    <SceneContent
+      {...props}
+      config={
+        props.config && shown !== map
+          ? { ...props.config, countryMap: shown }
+          : props.config
+      }
+    />
+  );
+}
+
 function SceneContent(props: SceneContentProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
   const isFirstPerson = !preview && props.cameraMode === "first-person";
@@ -2064,6 +2091,8 @@ function SceneContent(props: SceneContentProps) {
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const boardSize = boardSizeOf(boardConfig);
   const countryMap = boardConfig?.countryMap ?? DEFAULT_COUNTRY_MAP;
+  // Fetch a city before the island is built, so the scene suspends once.
+  useCity(countryMap);
   const { atmosphere } = useAtmosphere();
   const chosen =
     props.saleSeat !== undefined ? props.selected : (props.picked ?? null);
@@ -3365,7 +3394,7 @@ function SceneContent(props: SceneContentProps) {
       )}
       {isFirstPerson ? (
         <FirstPersonSkyDome atmosphere={atmosphere} countryMap={countryMap} />
-      ) : countryMap === "saigon" ? null : (
+      ) : countryMap === "saigon" || isCityMapId(countryMap) ? null : (
         <SkyBackdrop
           countryMap={countryMap}
           atmosphere={atmosphere}
@@ -3940,7 +3969,7 @@ export default function BoardScene(props: BoardProps) {
           props.onWebGlAvailableChange?.(true);
         }}
       >
-        <SceneContent {...resolvedProps} />
+        <HeldScene {...resolvedProps} />
       </Canvas>
       {!props.preview && !isFirstPerson && (
         <SaleLabels {...resolvedProps} {...size} />
