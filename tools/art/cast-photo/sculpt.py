@@ -52,19 +52,29 @@ def ell(color, c, r, a=(0, 0, 0), k=6, e=2.0, clip=None):
     return Solid(f, c - reach, c + reach, color, k)
 
 
+def taper(p, a, b, ra, rb):
+    """Distance to the hull of two balls. The nearest ball sits off the plain
+    projection by the slope; ignoring that leaves a ridge at every joint."""
+    ba = b - a
+    length = max(1e-3, float(np.linalg.norm(ba)))
+    slope = min(.95, max(-.95, (rb - ra) / length))
+    q = p - a
+    x = q @ (ba / length)
+    h = np.sqrt(np.maximum((q * q).sum(-1) - x * x, 0))
+    t = np.clip(x + h * slope / math.sqrt(1 - slope * slope), 0, length)
+    return np.hypot(h, x - t) - (ra + (rb - ra) * t / length)
+
+
 def cone(color, a, b, ra, rb, k=6):
     a, b = np.array(a, np.float32), np.array(b, np.float32)
-    ba = b - a
-    n = max(1e-6, float(ba @ ba))
 
     def f(p):
-        t = np.clip((p - a) @ ba / n, 0, 1)
-        return np.linalg.norm(p - a - t[..., None] * ba, axis=-1) - (ra + (rb - ra) * t)
+        return taper(p, a, b, ra, rb)
     r = max(ra, rb)
     return Solid(f, np.minimum(a, b) - r, np.maximum(a, b) + r, color, k)
 
 
-def spline(points, radii, n=7, closed=False):
+def spline(points, radii, n=14, closed=False):
     P = np.array(points, float)
     R = np.full(len(P), radii, float) if np.isscalar(radii) else np.array(radii, float)
     Q = np.vstack([P[-1:], P, P[:2]]) if closed else np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
@@ -78,7 +88,7 @@ def spline(points, radii, n=7, closed=False):
     return np.vstack(out + [P[0] if closed else P[-1]]), np.append(rad, S[-1])
 
 
-def tube(color, points, radii, k=6, n=7, closed=False, flat=None):
+def tube(color, points, radii, k=6, n=14, closed=False, flat=None):
     """Tapered tube along a spline. `flat=(origin, scale)` squashes it in depth."""
     P, R = spline(points, radii, n, closed)
     if flat is not None:
@@ -93,9 +103,7 @@ def tube(color, points, radii, k=6, n=7, closed=False, flat=None):
             q[..., 2] = flat[0] + (p[..., 2] - flat[0]) / flat[1]
         best = np.full(q.shape[:-1], 1e3, np.float32)
         for a, b, ra, rb in zip(A, B, R[:-1], R[1:]):
-            ba = b - a
-            t = np.clip((q - a) @ ba / max(1e-6, float(ba @ ba)), 0, 1)
-            np.minimum(best, np.linalg.norm(q - a - t[..., None] * ba, axis=-1) - (ra + (rb - ra) * t), out=best)
+            np.minimum(best, taper(q, a, b, ra, rb), out=best)
         return best * (min(1, flat[1]) if flat is not None else 1)
     lo, hi = (P - R[:, None]).min(0), (P + R[:, None]).max(0)
     if flat is not None:
@@ -156,19 +164,57 @@ class Piece:
         solids = [s for s, union in self.ops if union]
         lo = np.min([s.lo for s in solids], 0) - 3 * h
         hi = np.max([s.hi for s in solids], 0) + 3 * h
-        axes = [np.arange(a, b + h, h, dtype=np.float32) for a, b in zip(lo, hi)]
-        field = np.full([len(a) for a in axes], FAR, np.float32)
+        # Only blocks near a surface get every voxel; deep ones keep one value.
+        n = 4
+        shape = np.ceil((hi - lo) / (n * h)).astype(int) + 1
+        field = np.full((*shape, n, n, n), FAR, np.float32)
+        cell = np.stack(np.meshgrid(*[np.arange(n)] * 3, indexing="ij"), -1) * h
         for s, union in self.ops:
-            m = s.k + 4 * h
-            box = tuple(slice(max(0, int((s.lo[i] - m - lo[i]) / h)), int((s.hi[i] + m - lo[i]) / h) + 2) for i in range(3))
-            p = np.stack(np.meshgrid(*(a[b] for a, b in zip(axes, box)), indexing="ij"), -1)
-            if not p.size:
+            reach = s.k + 8 * h
+            a = np.clip(((s.lo - reach - lo) / (n * h)).astype(int), 0, shape)
+            b = np.clip(((s.hi + reach - lo) / (n * h)).astype(int) + 1, 0, shape)
+            if (b <= a).any():
                 continue
-            d = s.f(p)
-            field[box] = melt(field[box], d, s.k) if union else -melt(-field[box], d, s.k)
+            at = np.stack(np.meshgrid(*map(np.arange, a, b), indexing="ij"), -1).reshape(-1, 3)
+            corner = (lo + at * n * h).astype(np.float32)
+            mid = s.f(corner + (n - 1) * h / 2)
+            near = np.abs(mid) < reach
+            deep = mid <= -reach
+            for ids, d in ((at[near], s.f((corner[near][:, None, None, None] + cell).astype(np.float32))),
+                           (at[deep], mid[deep][:, None, None, None])):
+                b = tuple(ids.T)
+                field[b] = melt(field[b], d, s.k) if union else -melt(-field[b], d, s.k)
+        field = field.transpose(0, 3, 1, 4, 2, 5).reshape(shape * n)
         v, t, _, _ = marching_cubes(field, 0, spacing=(h, h, h), gradient_direction="ascent", allow_degenerate=False)
         v = (v + lo).astype(np.float32)
-        return v, t, self.colors(v)
+        return self.crisp(v, t, self.colors(v))
+
+    def crisp(self, v, t, rgb, rounds=2):
+        """Split triangles along paint edges only, so a printed line stays sharp
+        without a finer grid everywhere."""
+        for _ in range(rounds):
+            e = np.sort(t[:, [[0, 1], [1, 2], [2, 0]]], -1)
+            hot = np.abs(rgb[e[..., 0]] - rgb[e[..., 1]]).max(-1) > .05
+            if not hot.any():
+                break
+            pairs, ids = np.unique(e[hot], axis=0, return_inverse=True)
+            mid = np.full(hot.shape, -1)
+            mid[hot] = ids.ravel() + len(v)
+            m = v[pairs].mean(1)
+            d, g = self.value(m), [self.value(m + o) - self.value(m - o) for o in np.eye(3, dtype=np.float32) * .3]
+            g = np.stack(g, -1)
+            m = m - g / np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None] * np.clip(d, -.2, .2)[:, None]
+            v, rgb = np.concatenate([v, m]), np.concatenate([rgb, self.colors(m)])
+            count, out = hot.sum(1), [t[~hot.any(1)]]
+            # Turn each triangle so its split edges come first, then cut it.
+            turn = np.where(count == 1, hot.argmax(1), np.where(count == 2, (np.argmin(hot, 1) + 1) % 3, 0))
+            order = (turn[:, None] + np.arange(3)) % 3
+            (A, B, C), (x, y, z) = np.take_along_axis(t, order, 1).T, np.take_along_axis(mid, order, 1).T
+            for n, cuts in ((1, ((A, x, C), (x, B, C))), (2, ((x, B, y), (A, x, y), (A, y, C))),
+                            (3, ((A, x, z), (x, B, y), (z, y, C), (x, y, z)))):
+                out += [np.stack(c, -1)[count == n] for c in cuts]
+            t = np.concatenate(out)
+        return v, t, rgb
 
     def colors(self, v):
         solids = [s for s, union in self.ops if union]
@@ -254,3 +300,18 @@ def dome(name, center, normal, r, bands, material, parent=None, shape=None):
     back[used] = np.arange(len(used))
     P = np.array(center) + V[used] @ frame(normal).T
     return to_mesh(name, P.astype(np.float32), back[T], Col[used], material, parent)
+
+
+if __name__ == "__main__":
+    a, b = np.array([0, 0, 0], np.float32), np.array([30, 10, -5], np.float32)
+    p = np.random.default_rng(1).uniform(-40, 60, (500, 3)).astype(np.float32)
+    u = np.linspace(0, 1, 4001)[:, None]
+    balls = np.linalg.norm(p[:, None] - (a + u * (b - a)), axis=-1) - (18 - 14 * u[:, 0])
+    assert np.abs(taper(p, a, b, 18, 4) - balls.min(1)).max() < .01
+    toy = Piece("ball", None).add(ell("ffffff", (0, 0, 0), (20, 20, 20)))
+    toy.paint(lambda v: (v[:, 0] > 3.1) & (v[:, 1] < v[:, 2]), "c02010")
+    v, t, rgb = toy.build(1.5)
+    edges = {(int(i), int(j)) for f in t for i, j in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0]))}
+    assert len(edges) == t.size and all((j, i) in edges for i, j in edges), "split mesh has holes"
+    assert np.abs(np.linalg.norm(v, axis=1) - 20).max() < .1, "split points left the surface"
+    print("taper, paint edges ok", len(t))

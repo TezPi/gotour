@@ -12,7 +12,7 @@ import { SHADOW_TINT } from "./toy-shading.js";
 
 /** Half the square the shoreline is painted on; the sea beyond it is open. */
 const SHORE_HALF = 13;
-const SHORE_PIXELS = 1024;
+const SHORE_PIXELS = 512;
 /** The sea fades out before the camera's near plane could cut it. */
 const SEA_RADIUS = 30;
 

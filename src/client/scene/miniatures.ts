@@ -15,11 +15,16 @@ function loadDecoder() {
   return decoder;
 }
 
-export function useMiniatures(asset: "scenery" | "cast" | "houses") {
+const ASSETS = ["scenery", "houses", "cast"] as const;
+const ASSET_URLS = ASSETS.map((asset) => `/assets/miniatures/${asset}.glb`);
+
+/** All three files load as one: React throws away the half-built island each
+    time the scene suspends, so waiting for them in turn built it three times. */
+export function useMiniatures(asset: (typeof ASSETS)[number]) {
   const { MeshoptDecoder } = use(loadDecoder());
-  return useLoader(GLTFLoader, `/assets/miniatures/${asset}.glb`, (loader) => {
+  return useLoader(GLTFLoader, ASSET_URLS, (loader) => {
     loader.setMeshoptDecoder(MeshoptDecoder);
-  }).nodes;
+  })[ASSETS.indexOf(asset)].nodes;
 }
 
 export function mesh(nodes: Record<string, unknown>, name: string) {

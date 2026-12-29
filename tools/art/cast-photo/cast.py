@@ -528,10 +528,10 @@ def indigo(toy):
         dress.add(tube(bands, [A, (A + B) / 2, B], [16, 21, 27], k=8))
         dress.cut(ell(blue, B + (s * 13, -10, 5), (22, 22, 22), k=3))
     # Pleated skirt: a two-sided lathe with painted embroidery bands.
-    n = 720
-    y, r = spline([(0, 136, 0), (0, 118, 0), (0, 92, 0), (0, 64, 0), (0, 40, 0)], [40, 50, 68, 86, 96], 40)
+    n = 1800
+    y, r = spline([(0, 136, 0), (0, 118, 0), (0, 92, 0), (0, 64, 0), (0, 40, 0)], [40, 50, 68, 86, 96], 110)
     y = y[:, 1]
-    prof = [(a, b, 0) for a, b in zip(y, r)] + [(a, b - 3, 1) for a, b in zip(y[::-1], r[::-1])]
+    prof = [(a, b, 0) for a, b in zip(y, r)] + [(a, b - 3, 1) for a, b in zip(y[::-8], r[::-8])]
     th = np.linspace(0, tau, n, endpoint=False)
     V, Col = [], []
     for yy, rr, inner in prof:
@@ -544,7 +544,8 @@ def indigo(toy):
         for lo, hi, col in ((43, 49, azure), (52, 56, silk), (59, 61.5, "f08fae"), (64, 67, silk), (92, 94, "f08fae")):
             m = step(lo - .5, lo + .5, yy) * (1 - step(hi - .5, hi + .5, yy))
             c = c * (1 - m) + lin(col) * m
-        zig = (np.abs(yy - 78 - 4 * np.sign(np.sin(24 * th)) * np.abs(((24 * th / pi) % 1) - .5) * 2) < 1.3) * (1 - apron)
+        wave = 4 * (4 * np.abs((12 * th / pi) % 1 - .5) - 1)
+        zig = (1 - step(.8, 1.4, np.abs(yy - 78 - wave) * .78)) * (1 - apron)
         Col.append(c * (1 - zig[:, None]) + lin("ffd98a") * zig[:, None])
     k = len(prof)
     i, j = np.meshgrid(np.arange(n), np.arange(k - 1))
