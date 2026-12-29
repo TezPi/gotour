@@ -1,13 +1,11 @@
-"""The game's nine cast members, resculpted as studio vinyl toys.
+"""The game's nine cast members, sculpted as vinyl toys.
 
-Identity (colours, horns, collars, faces) follows tools/art/miniatures/characters.py.
+game.py turns them into board pieces, photo.py into portraits and photographs.
 """
 from math import cos, pi, sin, tau
 
-import bpy
 import numpy as np
-from kit3d import bump, mat, wear
-from sculpt import Piece, cone, dome, ell, frame, lin, spline, step, to_mesh, tube
+from sculpt import Piece, cone, dome, ell, frame, lin, on, spline, step, to_mesh, tube
 
 HY, HR = 218, (108, 90, 94)
 CREAM, SNOW, INK, GOLD, RED, JADE = "fff0cf", "fffaf2", "1b0d14", "ffb629", "e8402c", "17907f"
@@ -15,6 +13,7 @@ CREAM, SNOW, INK, GOLD, RED, JADE = "fff0cf", "fffaf2", "1b0d14", "ffb629", "e84
 
 # -- Materials ---------------------------------------------------------------
 def coated(name, rough, coat=.0, sss=.0, uneven=.05, grain=.0, scale=300, **more):
+    from kit3d import bump, mat, wear  # The game build needs no studio materials.
     m, t, b = mat(name, Roughness=rough, **more)
     n = t.nodes.new("ShaderNodeVertexColor")
     n.layer_name = "Paint"
@@ -57,7 +56,7 @@ class Toy:
             if p.ops:
                 p.mesh(h if p.name in ("skin", "mane", "scarf") else h * .6, root)
         for args in self.domes:
-            dome(*args, parent=root)
+            to_mesh("eye", *dome(*args), self.mats["eye"], root)
         for args in self.raw:
             to_mesh(*args, parent=root)
 
@@ -92,15 +91,15 @@ def body(skin, fur, left="down", right="down", hand=None, foot=None, toe=None):
     skin.add(ell(fur, (0, 78, 0), (62, 62, 54)), ell(fur, (0, 110, 0), (48, 40, 44), k=22))
     for s, pose in ((-1, left), (1, right)):
         path, r = ARMS[pose]
-        P = [(s * x, y, z) for x, y, z in path]
-        skin.add(tube(fur, P, r, k=7))
+        P, side = [(s * x, y, z) for x, y, z in path], "LR"[s > 0]
+        skin.add(*on("arm" + side, tube(fur, P, r, k=7)))
         if hand:
-            skin.add(ell(hand, P[-1], (r[-1] + 1.2,) * 3, k=1.5))
-        skin.add(tube(fur, [(s * 31, 54, 0), (s * 32, 24, 4)], [30, 28], k=9),
-                 ell(foot or fur, (s * 33, 16, 12), (30, 19, 36), k=8, clip=((0, 0, 0), (0, -1, 0))))
+            skin.add(*on("arm" + side, ell(hand, P[-1], (r[-1] + 1.2,) * 3, k=1.5)))
+        skin.add(*on("leg" + side, tube(fur, [(s * 31, 54, 0), (s * 32, 24, 4)], [30, 28], k=9),
+                     ell(foot or fur, (s * 33, 16, 12), (30, 19, 36), k=8, clip=((0, 0, 0), (0, -1, 0)))))
         for j in (-1, 0, 1):
-            skin.add(ell(toe or fur, (s * 33 + j * 16, 11, 40 - abs(j) * 4), (9.5, 10, 10), k=3,
-                         clip=((0, 0, 0), (0, -1, 0))))
+            skin.add(*on("leg" + side, ell(toe or fur, (s * 33 + j * 16, 11, 40 - abs(j) * 4), (9.5, 10, 10), k=3,
+                                           clip=((0, 0, 0), (0, -1, 0)))))
 
 
 def head(skin, fur, r=HR, z=0, e=2.35):
@@ -128,7 +127,7 @@ def eyes(toy, skin, x=43, y=224, r=(20, 23), iris=("3a1712", "a4562c"), rim="241
             low = step(.2, -1, sin(a)) * step(.42, .8, u)
             return lo + (hi - lo) * low
         bands = [(.50, INK), (.83, shade), (.90, rim), (1, SNOW)]
-        toy.domes.append(("eye", c, n, (*r, 8.5), bands, toy.mats["eye"]))
+        toy.domes.append((c, n, (*r, 8.5), bands))
 
         def at(u, v, lift=.2):
             z = 8.5 * max(0, 1 - np.hypot(u, v) ** 2.6) ** .5 + lift
@@ -216,13 +215,13 @@ def frills(skin, color, x=100):
 
 def tail(skin, color, spikes=None, tuft=None):
     path = [(0, 48, -38), (38, 28, -66), (80, 24, -66), (110, 42, -52), (118, 64, -46)]
-    skin.add(tube(color, path, [30, 24, 17, 11, 4 if not tuft else 9], k=12))
+    skin.add(*on("tail", tube(color, path, [30, 24, 17, 11, 4 if not tuft else 9], k=12)))
     if spikes:
         for (x, y, z), r in ((path[1], 13), (path[2], 11), (path[3], 8)):
-            skin.add(tube(spikes, [(x, y + r, z), (x + 5, y + r + 14, z), (x + 10, y + r + 25, z)], [r, r * .7, 1.5], k=3))
+            skin.add(*on("tail", tube(spikes, [(x, y + r, z), (x + 5, y + r + 14, z), (x + 10, y + r + 25, z)], [r, r * .7, 1.5], k=3)))
     if tuft:
         for dx, h in ((-13, 30), (2, 42), (15, 28)):
-            skin.add(tube(tuft, [(118, 62, -46), (118 + dx * .8, 62 + h * .6, -46), (118 + dx * 1.3, 62 + h, -46)], [11, 10, 1.5], k=5))
+            skin.add(*on("tail", tube(tuft, [(118, 62, -46), (118 + dx * .8, 62 + h * .6, -46), (118 + dx * 1.3, 62 + h, -46)], [11, 10, 1.5], k=5)))
 
 
 def whiskers(skin, color):
@@ -241,7 +240,7 @@ def calico(toy):
     ears(skin, patch, "ffa596", left=fur)
     skin.paint(lambda v: (1 - step(-2, 2, np.hypot(v[:, 0] - 84, v[:, 1] - 300) - 74)) * (v[:, 1] > 150), patch)
     path = [(0, 50, -42), (42, 34, -66), (84, 42, -60), (100, 74, -50), (92, 100, -46)]
-    skin.add(tube(fade(fur, patch, 66, 74), path, [16, 14, 13, 13, 13], k=8))
+    skin.add(*on("tail", tube(fade(fur, patch, 66, 74), path, [16, 14, 13, 13, 13], k=8)))
     muzzle, _ = skin.front(0, 186)
     skin.add(ell(fur, muzzle - (0, 0, 7), (34, 19, 14), k=10))
     eyes(toy, skin, y=222, r=(20, 20), iris=("4a1f12", "c77a35"))
@@ -339,11 +338,11 @@ def mint(toy):
     head(skin, fur)
     ears(skin, fur, jade)
     path = [(0, 50, -42), (42, 34, -66), (84, 40, -60), (102, 70, -50), (96, 96, -46)]
-    skin.add(tube(fade(fur, jade, 60, 70), path, [15, 13, 12, 12, 12], k=8), ell(jade, path[-1], (17, 17, 17), k=3))
+    skin.add(*on("tail", tube(fade(fur, jade, 60, 70), path, [15, 13, 12, 12, 12], k=8), ell(jade, path[-1], (17, 17, 17), k=3)))
     for s in (-1, 1):
         x, y, z = ARMS["out"][0][-1]
         for j in (-1, 0, 1):
-            skin.add(ell(jade, (s * (x + 11 + (1 - abs(j)) * 4), y - 7 + j * 10, z + 9), (8, 7.5, 8), k=3))
+            skin.add(*on("arm" + "LR"[s > 0], ell(jade, (s * (x + 11 + (1 - abs(j)) * 4), y - 7 + j * 10, z + 9), (8, 7.5, 8), k=3)))
         skin.paint(lambda v, s=s: oval(s * (x - 7), y + 1, 8.5, 8, .1)(v) * (v[:, 2] > z), jade)
     eyes(toy, skin, y=222, r=(21, 24), iris=("06302b", "2fa58e"), rim="0c4a41", star="ffffff", spark=False)
     pair(lambda s: skin.paint(oval(s * 38, 264, 8, 9, .08), "f2805f"))
@@ -410,13 +409,14 @@ def guardian(toy):
     skin.add(ell(fur, (0, 86, -30), (62, 54, 84)), ell(fur, (0, 104, 10), (54, 44, 46), k=20))
     for s in (-1, 1):
         for x, z in ((40, 32), (46, -84)):
-            skin.add(tube(fur, [(s * x, 84, z - 6), (s * (x + 1), 26, z)], [30, 27], k=10),
-                     ell(fur, (s * (x + 1), 16, z + 9), (30, 19, 34), k=7, clip=((0, 0, 0), (0, -1, 0))))
+            part = ("arm" if z > 0 else "leg") + "LR"[s > 0]
+            skin.add(*on(part, tube(fur, [(s * x, 84, z - 6), (s * (x + 1), 26, z)], [30, 27], k=10),
+                         ell(fur, (s * (x + 1), 16, z + 9), (30, 19, 34), k=7, clip=((0, 0, 0), (0, -1, 0)))))
             for j in (-1, 0, 1):
-                skin.add(ell(fur, (s * (x + 1) + j * 16, 11, z + 36 - abs(j) * 4), (9.5, 10, 10), k=3, clip=((0, 0, 0), (0, -1, 0))))
-    skin.add(tube(fur, [(20, 92, -100), (70, 96, -118), (108, 116, -100)], [13, 11, 10], k=8))
+                skin.add(*on(part, ell(fur, (s * (x + 1) + j * 16, 11, z + 36 - abs(j) * 4), (9.5, 10, 10), k=3, clip=((0, 0, 0), (0, -1, 0)))))
+    skin.add(*on("tail", tube(fur, [(20, 92, -100), (70, 96, -118), (108, 116, -100)], [13, 11, 10], k=8)))
     for dx, h in ((-14, 36), (2, 52), (16, 34)):
-        skin.add(tube(RED, [(108, 112, -100), (110 + dx, 112 + h * .6, -100), (112 + dx * 1.4, 112 + h, -100)], [13, 13, 2], k=5))
+        skin.add(*on("tail", tube(RED, [(108, 112, -100), (110 + dx, 112 + h * .6, -100), (112 + dx * 1.4, 112 + h, -100)], [13, 13, 2], k=5)))
     head(skin, fade("ffd59a", "ffe9c0", 140, 240), (96, 86, 90), 14)
     m = toy.piece("mane")
     for i in range(13):
@@ -477,7 +477,7 @@ def indigo(toy):
     skin = toy.piece("skin")
     y0 = 208
     skin.add(ell(tone, (0, y0, 0), (88, 80, 80), e=2.35), tube(tone, [(0, 146, 0), (0, 120, 0)], 20, k=5))
-    pair(lambda s: skin.add(ell(tone, (s * 88, 196, -2), (11, 15, 9), k=4), ell(tone, (s * 102, 70, 24), (13, 14, 12), k=2)))
+    pair(lambda s: skin.add(ell(tone, (s * 88, 196, -2), (11, 15, 9), k=4), *on("arm" + "LR"[s > 0], ell(tone, (s * 102, 70, 24), (13, 14, 12), k=2))))
     blush(skin, "ff8d7c", x=58, y=186, r=(14, 9))
     eyes(toy, skin, x=35, y=204, r=(17, 20), iris=("2b120e", "7a3d22"))
     n, _ = skin.front(0, 190)
@@ -525,8 +525,8 @@ def indigo(toy):
                 m = (step(lo - .008, lo + .008, t) * (1 - step(hi - .008, hi + .008, t)))[:, None]
                 c = c * (1 - m) + lin(col) * m
             return c
-        dress.add(tube(bands, [A, (A + B) / 2, B], [16, 21, 27], k=8))
-        dress.cut(ell(blue, B + (s * 13, -10, 5), (22, 22, 22), k=3))
+        dress.add(*on("arm" + "LR"[s > 0], tube(bands, [A, (A + B) / 2, B], [16, 21, 27], k=8)))
+        dress.cut(*on("arm" + "LR"[s > 0], ell(blue, B + (s * 13, -10, 5), (22, 22, 22), k=3)))
     # Pleated skirt: a two-sided lathe with painted embroidery bands.
     n = 1800
     y, r = spline([(0, 136, 0), (0, 118, 0), (0, 92, 0), (0, 64, 0), (0, 40, 0)], [40, 50, 68, 86, 96], 110)
@@ -561,16 +561,21 @@ def indigo(toy):
     trims.add(tube("d6394f", [(0, 94, 59), (0, 82, 64), (0, 68, 69)], [2.5, 4.5, 6], k=1))
     boots = toy.piece("boots", "gloss")
     for s in (-1, 1):
-        boots.add(tube("2c2f52", [(s * 27, 52, 0), (s * 27, 20, 4)], 18, k=6), ell("2c2f52", (s * 28, 14, 13), (21, 15, 29), k=6, clip=((0, 0, 0), (0, -1, 0))))
+        boots.add(*on("leg" + "LR"[s > 0], tube("2c2f52", [(s * 27, 52, 0), (s * 27, 20, 4)], 18, k=6),
+                      ell("2c2f52", (s * 28, 14, 13), (21, 15, 29), k=6, clip=((0, 0, 0), (0, -1, 0)))))
 
 
 CAST = {f.__name__: f for f in (calico, scholar, indigo, tangerine, mint, ruby, sun, guardian, lion)}
 
 
-def make(name, h):
+def make(name, h, tail=True):
+    import bpy
     root = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(root)
     toy = Toy(materials())
     CAST[name](toy)
+    if not tail:
+        for p in toy.pieces:
+            p.ops = [op for op in p.ops if op[0].part != "tail"]
     toy.build(h, root)
     return root

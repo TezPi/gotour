@@ -5,7 +5,6 @@ toward the viewer) and converted to Blender axes at 100 mm per unit.
 """
 import math
 
-import bpy
 import numpy as np
 from skimage.measure import marching_cubes
 
@@ -34,6 +33,14 @@ class Solid:
 
     def __init__(self, f, lo, hi, color, k):
         self.f, self.lo, self.hi, self.color, self.k = f, np.array(lo, float), np.array(hi, float), color, k
+        self.part = None
+
+
+def on(part, *solids):
+    """Name the joint these solids move with when the toy becomes a game piece."""
+    for s in solids:
+        s.part = part
+    return solids
 
 
 def ell(color, c, r, a=(0, 0, 0), k=6, e=2.0, clip=None):
@@ -247,6 +254,7 @@ class Piece:
 
 
 def to_mesh(name, v, t, rgb, material, parent=None):
+    import bpy  # The game build stops at plain arrays.
     m = bpy.data.meshes.new(name)
     co = np.stack([v[:, 0], -v[:, 2], v[:, 1]], -1).astype(np.float32) * .01
     m.vertices.add(len(co))
@@ -274,7 +282,7 @@ def frame(n):
     return np.stack([x, np.cross(z, x), z], 1)
 
 
-def dome(name, center, normal, r, bands, material, parent=None, shape=None):
+def dome(center, normal, r, bands):
     """A lacquered cap with ring-exact paint: bands = [(radius 0..1, color)]."""
     q = np.unique(np.concatenate([np.linspace(0, 1, 40)] + [[b - .006, b + .006] for b, _ in bands if b < 1]))
     q = q[(q >= 0) & (q <= 1)]
@@ -287,8 +295,6 @@ def dome(name, center, normal, r, bands, material, parent=None, shape=None):
         color = next(c for b, c in bands if u <= b + 1e-6)
         Col.append(np.array([color(u, x) for x in a]) if callable(color) else np.repeat(lin(color)[None], len(a), 0))
     V, Col = np.concatenate(V), np.concatenate(Col).astype(np.float32)
-    if shape:
-        V = shape(V)
     n = len(a)
     T = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(1, len(q) - 1) for i in range(n)]
     T = np.array(T)
@@ -299,7 +305,7 @@ def dome(name, center, normal, r, bands, material, parent=None, shape=None):
     back = np.zeros(len(V), int)
     back[used] = np.arange(len(used))
     P = np.array(center) + V[used] @ frame(normal).T
-    return to_mesh(name, P.astype(np.float32), back[T], Col[used], material, parent)
+    return P.astype(np.float32), back[T], Col[used]
 
 
 if __name__ == "__main__":
