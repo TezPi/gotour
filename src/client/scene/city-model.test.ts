@@ -1,8 +1,11 @@
 import * as THREE from "three";
+import { GTAOShader } from "three/examples/jsm/shaders/GTAOShader.js";
 import { describe, expect, it } from "vitest";
 import { getBoard } from "../../shared/board/index.js";
 import { cityPiece, driven, wrapRoad } from "./CityModel.js";
+import { PATCHES } from "./contact-shade.js";
 import { WIDE_SHADOW } from "./soft-shadow.js";
+import "./toy-shading.js";
 
 describe("city traffic", () => {
   it("drives one axis at a time, so nobody meets at a crossing", () => {
@@ -44,8 +47,17 @@ it("stands a model on every special tile", () => {
   }
 });
 
-it("gives the wide city shadow more taps than Three's own filter", () => {
-  expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain(
-    `shadowRadius > ${WIDE_SHADOW}.0 ? 20 : 5`,
-  );
+// These lean on the text of Three's shaders: an upgrade that renames a line
+// would drop the depth of the city maps without an error.
+it("measures sun, open air and eased edges for every lit material", () => {
+  for (const [stock] of PATCHES)
+    expect(GTAOShader.fragmentShader).toContain(stock);
+  const { shadowmap_pars_fragment: shadow } = THREE.ShaderChunk;
+  expect(shadow).toContain(`shadowRadius > ${WIDE_SHADOW}.0 ? 24 : 5`);
+  expect(shadow).toContain("return measured;");
+  const { fragmentShader } = THREE.ShaderLib.standard;
+  for (const chunk of ["normal_fragment_maps", "aomap_fragment"] as const) {
+    expect(fragmentShader).toContain(`#include <${chunk}>`);
+    expect(THREE.ShaderChunk[chunk]).toContain("#ifdef CONTACT");
+  }
 });

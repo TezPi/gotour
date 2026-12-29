@@ -251,6 +251,18 @@ each spot sees at three heights and stores it as one 256 px picture in the GLB;
 `cityPlastic` in `toy-shading.ts` dims the sky light by it. The picture costs one
 texture read and needs no extra pass.
 
+Small depth and the sun's shade are measured on screen. Before each frame
+`ContactShade` draws the normals and depth of everything opaque, then Three's
+`GTAOPass` finds how much open air each pixel sees. The same pass reads the shadow
+map with a sun as wide as the one in the art render (11 degrees), so a shadow is
+dark and sharp where a thing touches the ground and softens with height. A 5 x 5
+average removes the noise of both and eases every normal across an edge, as the
+bevel of the art render does. `toy-shading.ts` and `soft-shadow.ts` hand the result
+to all standard and shadow materials: open air only dims sky light, the sun's shade
+only the sun. Meshes that are transparent or draw with their own shader are left
+out, or they would measure as walls. Low graphics skips the pass; so does the
+first-person view, where one even blur of 24 samples stands in for the sun.
+
 Mesh materials are only names (`solid`, `matte`, `glass`, `glow`, `water`,
 `metal`, `trim`): `CityModel.tsx` supplies the real ones, so windows and lamps
 light up with the atmosphere. Repeated models are stored once and placed by

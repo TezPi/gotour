@@ -54,8 +54,9 @@ function layerMaterial(
     },
     glow: {
       roughness: 0.25,
-      emissive: "#ffcf6b",
-      emissiveIntensity: night ? 1.9 : sunset ? 1.1 : 0.3,
+      // By day a lamp glows in its own colour, as in the designs.
+      emissive: night || sunset ? "#ffcf6b" : "#ffffff",
+      emissiveIntensity: night ? 1.9 : sunset ? 1.1 : 0.7,
       toneMapped: atmosphere === "day",
     },
     water: { roughness: 0.18 },
@@ -72,7 +73,13 @@ function layerMaterial(
     matte.defines = { ...plastic.defines, PHYSICAL: "" };
     return matte;
   }
-  return new THREE.MeshStandardMaterial({ ...plastic, ...looks[layer] });
+  const material = new THREE.MeshStandardMaterial({
+    ...plastic,
+    ...looks[layer],
+  });
+  if (layer === "glow" && !night && !sunset)
+    material.defines = { ...plastic.defines, OWN_GLOW: "" };
+  return material;
 }
 
 /** One batched mesh per material layer over every placed model. */
@@ -104,7 +111,7 @@ function batchLayers(
     // The city runs past the screen: skip each model outside the view.
     batch.frustumCulled = batch.sortObjects = false;
     batch.receiveShadow = layer !== "glow";
-    batch.castShadow = layer !== "glass" && layer !== "glow";
+    batch.castShadow = true;
     const ids = new Map(
       shapes.map((shape) => [shape, batch.addGeometry(shape)]),
     );

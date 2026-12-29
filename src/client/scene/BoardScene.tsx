@@ -121,6 +121,7 @@ import { CityBoard } from "./CityModel.js";
 import { Coast } from "./Coast.js";
 import { restPose, steerJet, walkRoute } from "./choreography.js";
 import { cityCornerTexture, cityLotTexture } from "./city-textures.js";
+import { ContactShade, SHADOW_DEPTH } from "./contact-shade.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import {
   type CameraMode,
@@ -3504,6 +3505,7 @@ function SceneContent(props: SceneContentProps) {
         lowGraphics={props.lowGraphics}
         city={city}
       />
+      {city && !props.lowGraphics && <ContactShade />}
       <ambientLight intensity={lighting.ambient} />
       <hemisphereLight args={lighting.hemi} />
       <directionalLight
@@ -3517,7 +3519,8 @@ function SceneContent(props: SceneContentProps) {
         shadow-camera-top={13.5}
         shadow-camera-bottom={-13.5}
         shadow-normalBias={0.018}
-        shadow-bias={-0.00022}
+        shadow-camera-far={city ? 0.5 + SHADOW_DEPTH : 500}
+        shadow-bias={city ? -0.002 : -0.00022}
         shadow-radius={city ? 6 : 3}
       />
       <directionalLight

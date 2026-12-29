@@ -107,9 +107,9 @@ def au(g):
             for i in range(ns+1):
                 s = i/ns; r = Rg(s); m = B.lerp(r, .5)+Vector((-.10*h*s, .13*h*(.4+s), sg*(.40*w*(1-.45*s)))) ; rows.append([(1-t)**2*B+2*t*(1-t)*m+t*t*r for t in [k/nt for k in range(nt+1)]])
             for i in range(ns):  # tile lids alternate two glazes, raised like ribs
-                off = .004 if i % 2 else 0; V = [p+Vector((0, off, sg*off)) for q in (rows[i], rows[i+1]) for p in q]; k = nt+1
-                F = [[j, j+1, k+j+1, k+j] for j in range(nt)]; g.add(V, F if sg < 0 else [f[::-1] for f in F], W2 if i % 5 == 4 else W, True)
-                if GAME and i: e = Vector((0, .004, sg*.004)); g.add([p+q for q in (e*0, e) for p in rows[i]], F, "#efe7d8")  # a real-time view would look through the seam
+                off = 0 if GAME else .004 if i % 2 else 0; k = nt+1; F = [[j, j+1, k+j+1, k+j] for j in range(nt)]; end = rows[i+1]
+                if GAME: end = [p.lerp(q, .8) for p, q in zip(*rows[i:i+2])]; g.add(end+rows[i+1], F if sg < 0 else [f[::-1] for f in F], "#d3c4a6", True)  # a step this small would glitter: draw its line
+                V = [p+Vector((0, off, sg*off)) for q in (rows[i], end) for p in q]; g.add(V, F if sg < 0 else [f[::-1] for f in F], W2 if i % 5 == 4 else W, True)
             rims.append(rows[-1]); g.tube(rows[-1], .012, "#fffdf7", 6); g.tube([r[-1] for r in rows], .010, "#f4ecde", 6)
             low = [r[k] for r in rows[:1] for k in range(nt+1)]; g.tube(low, .008, "#e8dcc8", 5)
             g.box(x, sg*w/2, .07, .05, .05, y-.005, "#e4d3c0", .008)

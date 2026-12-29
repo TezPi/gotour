@@ -21,6 +21,7 @@ def sail(g, x, z, y, w, h, c, c2, n=6, bulge=.09, r=0):
                 for k in range(9): t = k/8; V.append((bulge*sin(pi*t)**.8*(.45+.55*sin(pi*a)), h*t, w*(a-.5)*(1-.08*sin(pi*t))))
             g.add(V, [[k, k+1, 10+k, 9+k] for k in range(8)], c if i % 2 == 0 else c2, True)
 def canopy(g, pts, c): g.add(pts, [list(range(len(pts)))], c)
+GAME = False  # game.py: gaps a pixel wide must not glitter
 class P:
     # ---------------- Thailand
     def th0(g):
@@ -306,7 +307,13 @@ class P:
         g.wins(.352, 0, .168, .32, .1, .3, 0, 3, 2, "#ffe0a0:glow", IV, 0, fill=.4, hf=.6, t=.007); [g.lathe(x, .25, [(.024, .062), (.03, .085), (.024, .108)], "#8a5a36:wood", 12) for x in (-.3, -.24, .25)]; g.put(lamp(), .0, .27, .06, .8)
     def no2(g):
         g.box(0, 0, .6, .84, .03, 0, "#f6faff:snow", .012); h = .74
-        for i in range(8):
+        if GAME:  # one skin with drawn seams: steps a pixel high would glitter
+            rib = lambda t: (-.32+t*.085, .27-.008*(7-min(t, 7)), .03+h*(1-.045*(7-min(t, 7))))
+            for i in range(8):
+                g.box(0, rib(i)[0]+.035, .024, .07, .008, rib(i)[2]-.004, "#23272e", 0)
+                for q in (-1, 1):
+                    for t0, t1, c in ((i, i+.84, "#f8fbfd"), (i+.84, i+1, "#9aa4b1")): (z0, w0, y0), (z1, w1, y1) = rib(t0), rib(t1); f = [(q*w0, .03, z0), (q*w1, .03, z1), (0, y1, z1), (0, y0, z0)]; g.add(f, [[0, 1, 2, 3]], c)
+        for i in range(0 if GAME else 8):
             z = -.32+i*.085; k = 1-.05*abs(i-3)-.0; H = h*(1-.045*(7-i)); w = .27-.008*(7-i)
             for q in (-1, 1): g.hexa([(q*w, .03, z), (q*w, .03, z+.07), (0, .03+H, z+.07), (0, .03+H, z), (q*(w-.03), .03, z), (q*(w-.03), .03, z+.07), (0, .0+H, z+.07), (0, .0+H, z)], "#f8fbfd"); g.add([(q*(w-.01), .03, z+.07), (q*(w-.01), .03, z+.085), (0, .02+H, z+.085), (0, .02+H, z+.07)], [[0, 1, 2, 3]], "#5b97c0:glass")
         z = .355; g.add([(-.25, .03, z), (.25, .03, z), (0, .03+h*.96, z)], [[0, 1, 2]], "#4f94c4:glass"); g.box(0, z+.004, .016, .016, .58, .03, IV, .002); g.box(0, z+.004, .24, .016, .016, .33, IV, .002); [g.rod((q*.06, .03, z+.003), (q*.06, .03+h*.72, z+.003), .004, IV, 4) for q in (-2, -1, 1, 2)][:0]; [g.rod((-(.25-.25*y/h), .03+y, z+.004), ((.25-.25*y/h), .03+y, z+.004), .004, IV, 4) for y in (.12, .24, .48)]; g.box(0, z+.02, .1, .03, .14, .03, "#8a5a36:wood")

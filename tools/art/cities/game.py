@@ -43,7 +43,7 @@ def ext(s, p, a, b, c, pl="xz", bev=None, cap=None, smooth=False):
     big = max(max(u[0] for u in p)-min(u[0] for u in p), max(u[1] for u in p)-min(u[1] for u in p))
     _ext(s, p, a, b, c, pl, 0 if big < .3 or abs(b-a) < .03 else bev, cap, smooth)
 def ball(s, x, z, r, y, c, sq=1, n=20):
-    q = r*zoom(s); k = 4 if q < .02 else 6 if q < .07 else 9
+    q = r*zoom(s); k = 9 if ":glow" in str(c) else 4 if q < .02 else 6 if q < .07 else 9  # a lamp is all outline
     s.lathe(x, z, [(max(r*sin(pi*i/k), .0005), y-r*sq*cos(pi*i/k)) for i in range(k+1)], c, n if q > .02 else 6, close=False)
 def dome(s, x, z, r, y, c, sq=1., fl=None, n=48):
     k = 5 if r < .12 else 8; s.lathe(x, z, [(max(r*cos(pi/2*i/k), .0005), y+r*sq*sin(pi/2*i/k)) for i in range(k+1)], c, n, fl, close=False)
@@ -59,13 +59,13 @@ def opening(s, face, k, u, v, w, h, c=kit.GLASS, frame=None, arch=0, t=.012, sil
         for a, b, c1, d in ((u-.006, v, u+.006, v+h*.97), (u-w/2, v+h*.5-.006, u+w/2, v+h*.5+.006)): af([q(a, b, .007), q(c1, b, .007), q(c1, d, .007), q(a, d, .007)], [[0, 1, 2, 3]], frame)
     if sill: s.box(u, k+dep*.8, w+t*3, dep*2.2, t*.9, v-t*.9, frame) if face == "z" else s.box(k+dep*.8, u, dep*2.2, w+t*3, t*.9, v-t*.9, frame)
 def slope(s, A, B, C, D, c, rib=.045, row=.055, amp=.009, sag=0., th=.022, trim=None):
-    """the same fat tiles with two facets per rib"""
-    rib, row, amp, th = max(rib*1.75, .05), max(row*3.2, .15), amp*1.7, max(th*1.35, .018); A, B, C, D = map(Vector, (A, B, C, D))
+    """the same round ribs in one sheet: smoothed, the rows of tiles never showed"""
+    rib, amp, th = max(rib*1.75, .05), amp*1.7, max(th*1.35, .018); A, B, C, D = map(Vector, (A, B, C, D))
     U = (B-A).normalized(); W = (B-A).length; mid = (D+C)/2-(A+B)/2; Up = mid-U*mid.dot(U); Ln = Up.length; N = U.cross(Up).normalized(); N = N if N.y > 0 else -N
-    lo1, hi1 = (D-A).dot(U), (C-A).dot(U); nr = max(2, round(W/rib)); nw = max(1 if not sag else 2, round(Ln/row)); k = nr*2+1; V = []; ts = [t for j in range(nw) for t in ((j/nw, amp*.9), ((j+1)/nw-.0001, 0))]
-    for t, st in ts: lo, hi = lo1*t, W+(hi1-W)*t; V += [A+Up*t+Vector((0, -sag*sin(pi*t)*Ln, 0))+U*min(max(W*i/(k-1), lo), hi)+N*(amp*(i % 2)+st) for i in range(k)]
-    s.add(V, [[j*k+i, j*k+i+1, (j+1)*k+i+1, (j+1)*k+i] for j in range(len(ts)-1) for i in range(k-1)], c, True)
-    s.add([A-N*th, B-N*th, B+N*amp, A+N*amp], [[0, 1, 2, 3]], trim or c); m = 3 if sag else 1
+    lo1, hi1 = (D-A).dot(U), (C-A).dot(U); k = max(2, round(W/rib))*4+1; m = 3 if sag else 1; V = []
+    for j in range(m+1): t = j/m; lo, hi = lo1*t, W+(hi1-W)*t; V += [A+Up*t+Vector((0, -sag*sin(pi*t)*Ln, 0))+U*min(max(W*i/(k-1), lo), hi)+N*amp*abs(sin(pi*i/4)) for i in range(k)]
+    s.add(V, [[j*k+i, j*k+i+1, (j+1)*k+i+1, (j+1)*k+i] for j in range(m) for i in range(k-1)], c, True)
+    s.add([A-N*th, B-N*th, B+N*amp, A+N*amp], [[0, 1, 2, 3]], trim or c)
     for a, b in ((A, D), (B, C)):
         Q = [q for i in range(m+1) for p in [a.lerp(b, i/m)+Vector((0, -sag*sin(pi*i/m)*Ln, 0))] for q in (p+N*(amp+.004), p-N*th)]; s.add(Q, [[2*q, 2*q+1, 2*q+3, 2*q+2] for q in range(m)], trim or c)
 def snow(s, *a, **k): _snow(s, *a, **{**k, "n": 12})
@@ -81,7 +81,7 @@ _clay = kit.clay; kit.clay = lambda g, B, c, n=34, m=22, *a, **k: _clay(g, B, c,
 _proto = kit.proto  # people are drawn small and seen large: count their segments at that size
 kit.proto = lambda key, f: _proto(key, (lambda g: (setattr(g, "zoom", 2.3), f(g))) if key[0] == "person" else f)
 import city, heroes1, heroes2, houses, parks, scene  # noqa: E402  (they copy the kit's names)
-city.GAME = scene.heroes2.GAME = True
+city.GAME = parks.GAME = scene.heroes2.GAME = True
 
 # ---------- triangles, normals and painted contact shade
 KINDS = {"grass": "matte", "leaf": "matte", "glass": "glass", "glow": "glow", "pool": "water", "gold": "metal", "metal": "metal"}
