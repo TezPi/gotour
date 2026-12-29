@@ -1,5 +1,5 @@
 from kit import *
-IV, CR = "#fffaf0", "#f7ecd4"
+IV, CR = "#fffaf0", "#f7ecd4"; GAME = False
 def sg(g):
     """Marina Bay Sands: three splayed towers, SkyPark with infinity pool, glass-vaulted podium"""
     base = [(-1.08, -.62), (1.08, -.62), (1.16, -.4), (1.16, .62), (1.02, .82), (-1.02, .82), (-1.16, .62), (-1.16, -.4)]
@@ -109,6 +109,7 @@ def au(g):
             for i in range(ns):  # tile lids alternate two glazes, raised like ribs
                 off = .004 if i % 2 else 0; V = [p+Vector((0, off, sg*off)) for q in (rows[i], rows[i+1]) for p in q]; k = nt+1
                 F = [[j, j+1, k+j+1, k+j] for j in range(nt)]; g.add(V, F if sg < 0 else [f[::-1] for f in F], W2 if i % 5 == 4 else W, True)
+                if GAME and i: e = Vector((0, .004, sg*.004)); g.add([p+q for q in (e*0, e) for p in rows[i]], F, "#efe7d8")  # a real-time view would look through the seam
             rims.append(rows[-1]); g.tube(rows[-1], .012, "#fffdf7", 6); g.tube([r[-1] for r in rows], .010, "#f4ecde", 6)
             low = [r[k] for r in rows[:1] for k in range(nt+1)]; g.tube(low, .008, "#e8dcc8", 5)
             g.box(x, sg*w/2, .07, .05, .05, y-.005, "#e4d3c0", .008)
@@ -116,7 +117,7 @@ def au(g):
         L, Rr = rims; bk = Vector((-.07, 0, 0)); m = 9
         for k in range(nt):
             a, b = L[k], Rr[k]; c, d = L[k+1], Rr[k+1]; bow = lambda t: Vector((.05*sin(pi*t), 0, 0))
-            V = [a.lerp(b, t/m)*1+bk+bow(t/m) for t in range(m+1)]+[c.lerp(d, t/m)+bk*.8+bow(t/m) for t in range(m+1)]; g.add(V, [[i, i+1, m+2+i, m+1+i][::-1] for i in range(m)], "#4f8fc0:glass", True)
+            V = [a.lerp(b, t/m)*1+bk+bow(t/m) for t in range(m+1)]+[c.lerp(d, t/m)+bk*.8+bow(t/m) for t in range(m+1)]; g.add(V, [[i, i+1, m+2+i, m+1+i] for i in range(m)], "#4f8fc0:glass", True)
         for t in range(1, m): g.tube([L[k].lerp(Rr[k], t/m)+bk*(1-.02*k)+Vector((.05*sin(pi*t/m)+.004, 0, 0)) for k in range(nt+1)], .004, "#c9a06a", 4)
         for k in (2, 4, 6, 8): g.tube([L[k].lerp(Rr[k], t/m)+bk*(1-.02*k)+Vector((.05*sin(pi*t/m)+.005, 0, 0)) for t in range(m+1)], .0035, "#c9a06a", 4)
     with g.at(0, -.36, r=4):

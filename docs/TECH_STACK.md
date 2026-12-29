@@ -92,6 +92,8 @@ criterion is required for this prototype.
    sprites with `audiosprite`.
 5. Fonts: one display face + one UI face, self-hosted `woff2`, subset. The display
    face is Paytone One (SIL OFL) in `public/assets/fonts`; the UI face is the system one.
+   The lot names of the modelled cities use Be Vietnam Pro ExtraBold (SIL OFL), fetched
+   only with a city map.
 
 ## Desktop first, other platforms later
 

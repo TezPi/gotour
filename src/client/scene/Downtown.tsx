@@ -8,14 +8,12 @@ import {
   DEFAULT_COUNTRY_MAP,
   getBoard,
   getCountryMap,
-  isCityMapId,
 } from "../../shared/board/index.js";
 import type { GameConfig, PublicState } from "../../shared/engine/index.js";
 import { boardRule, getProperty } from "../../shared/engine/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
-import { CitySights } from "./CityModel.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
 import { useHouseRows } from "./house-rows.js";
 import { useBuildings } from "./miniatures.js";
@@ -733,22 +731,16 @@ export function Downtown({
         atmosphere={atmosphere}
         countryMap={countryMap}
       />
-      {isCityMapId(countryMap) ? (
-        <CitySights map={countryMap} atmosphere={atmosphere} />
-      ) : (
-        <>
-          <CountryDioramaLandmarks
-            countryMap={countryMap}
-            atmosphere={atmosphere}
-            animated={animated}
-          />
-          <CountryCenterpiece
-            countryMap={countryMap}
-            atmosphere={atmosphere}
-            animated={animated}
-          />
-        </>
-      )}
+      <CountryDioramaLandmarks
+        countryMap={countryMap}
+        atmosphere={atmosphere}
+        animated={animated}
+      />
+      <CountryCenterpiece
+        countryMap={countryMap}
+        atmosphere={atmosphere}
+        animated={animated}
+      />
     </group>
   );
 }

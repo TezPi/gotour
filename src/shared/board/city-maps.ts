@@ -453,6 +453,7 @@ export const CITY_MAP_DATA: Readonly<Record<CityMapId, CityMapData>> = {
     lots: "Samsun|Rize|Trabzon|Fethiye|Kayseri|Konya|Göreme|Edirne|Çanakkale|Bursa|Denizli|Ölüdeniz|Pamukkale|Mersin|Marmaris|Adana|Kuşadası|Ephesus|İzmir|Bodrum|Ankara|Antalya|Galata|Istanbul",
     extras:
       "Erzurum|Kars|Van|Yalova|İznik|Eskişehir|Afyon|Gaziantep|Çeşme|Alaçatı|Bergama|Side|Kadıköy|Beşiktaş|Taksim",
+    vi: { 22: "Efes" },
     fr: { 22: "Éphèse" },
   },
 };

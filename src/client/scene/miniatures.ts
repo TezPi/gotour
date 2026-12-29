@@ -1,6 +1,6 @@
 import { buildGraph, type ObjectMap, useLoader } from "@react-three/fiber";
 import { use, useMemo } from "react";
-import { type Material, Mesh, type Object3D } from "three";
+import { type Material, Mesh, type Object3D, type Texture } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   type CityMapId,
@@ -60,21 +60,42 @@ export function useScenery() {
 type Nodes = ObjectMap["nodes"];
 const cities = new Map<CityMapId, Promise<Nodes>>();
 
+/** City lots are painted once in this face; a slow font never holds them back. */
+const nameFont = () =>
+  Promise.race([
+    document.fonts
+      .load("800 40px 'Be Vietnam Pro'", "Aạğ")
+      .catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 2_500)),
+  ]);
+
 /** The model file of a city map, or null for the maps drawn in code. */
+export function useCity(map: CityMapId): Nodes;
+export function useCity(map: CountryMapId): Nodes | null;
 export function useCity(map: CountryMapId): Nodes | null {
   if (!isCityMapId(map)) return null;
   let city = cities.get(map);
   if (!city) {
-    city = loadDecoder()
-      .then(({ MeshoptDecoder }) =>
+    city = Promise.all([
+      loadDecoder().then(({ MeshoptDecoder }) =>
         new GLTFLoader()
           .setMeshoptDecoder(MeshoptDecoder)
           .loadAsync(`/assets/cities/${map}.glb`),
-      )
-      .then(({ scene }) => buildGraph(scene).nodes);
+      ),
+      nameFont(),
+    ]).then(async ([{ scene, parser }]) => {
+      const { nodes } = buildGraph(scene);
+      nodes.city.userData.sky = await parser.getDependency("texture", 0);
+      return nodes;
+    });
     cities.set(map, city);
   }
   return use(city);
+}
+
+/** The picture of open sky that shades a city's streets (`cityPlastic`). */
+export function citySkyOf(nodes: Nodes): Texture {
+  return nodes.city.userData.sky;
 }
 
 /** One building of a city file, split like the shared miniatures. */

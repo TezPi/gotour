@@ -56,7 +56,7 @@ import {
 const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
-const DISPLAY_FONT =
+export const DISPLAY_FONT =
   "'Paytone One', 'Segoe UI Black', 'Arial Black', system-ui, sans-serif";
 const LABEL_FONT = "'Segoe UI', 'Trebuchet MS', system-ui, sans-serif";
 const WHEEL_COLORS = [
@@ -112,7 +112,7 @@ export function boardAmount(value: number, locale: Locale) {
 }
 
 /** Largest font size up to `size` that fits `text` within `maxWidth`. */
-function fitText(
+export function fitText(
   context: Context,
   text: string,
   x: number,
@@ -1100,29 +1100,6 @@ export function woodRimTexture(rimTint = "#5e3622") {
     sheen.addColorStop(1, "rgba(18, 8, 4, 0.22)");
     context.fillStyle = sheen;
     context.fillRect(0, 0, size, size);
-  });
-}
-
-/** The brick wall a modelled city sets the board on: three courses per side. */
-export function brickRimTexture(rimTint: string) {
-  const width = 2048;
-  const height = 96;
-  const next = noise(4243);
-  return canvasTexture(width, height, (context) => {
-    context.fillStyle = mix(rimTint, "#1d1412", 0.34);
-    context.fillRect(0, 0, width, height);
-    const brick = width / 56;
-    const course = height / 3;
-    for (let row = 0; row < 3; row++)
-      for (let i = -1; i < 57; i++) {
-        context.fillStyle = mix(rimTint, "#fff0dc", 0.04 + next() * 0.2);
-        context.fillRect(
-          (i + (row % 2) / 2) * brick + 1.5,
-          row * course + 2,
-          brick - 3,
-          course - 4,
-        );
-      }
   });
 }
 

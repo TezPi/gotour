@@ -3418,6 +3418,8 @@ const SATELLITES: readonly SatelliteSpec[] = [
 export function IslandSurround(props: {
   countryMap: CountryMapId;
   atmosphere: AtmosphereMode;
+  /** Players in the match, whose cash lies around a city board. */
+  players?: number;
   animated?: boolean;
   lowGraphics?: boolean;
 }) {
@@ -3426,6 +3428,7 @@ export function IslandSurround(props: {
       <CitySurround
         map={props.countryMap}
         atmosphere={props.atmosphere}
+        players={props.players}
         animated={props.animated}
       />
     );
