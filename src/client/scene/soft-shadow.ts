@@ -24,7 +24,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment =
       /(sampler2DShadow shadowMap,[^{]*\{\s*float shadow = 1\.0;)/,
       `$1
 			#ifdef CONTACT
-				float measured = texture2D( contactShade, gl_FragCoord.xy / contactGrid ).z;
-				if ( shadowRadius > ${WIDE_SHADOW}.0 && measured >= 0.0 ) return measured;
+				if ( shadowRadius > ${WIDE_SHADOW}.0 && contactGrid.x > 1.0 )
+					return texture2D( contactShade, gl_FragCoord.xy / contactGrid ).z;
 			#endif`,
     );

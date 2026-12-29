@@ -2,7 +2,7 @@ import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import * as THREE from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
-import { contactShade, NO_CONTACT } from "./toy-shading.js";
+import { contactShade } from "./toy-shading.js";
 
 /** Everything opaque lives here too while the shade is measured. */
 const SOLID = 1;
@@ -184,7 +184,8 @@ export function ContactShade() {
     };
     return () => {
       scene.onBeforeRender = scene.onAfterRender = () => {};
-      contactShade.map.value = NO_CONTACT;
+      contactShade.map.value = null;
+      contactShade.grid.value.set(1, 1);
       pass.dispose();
     };
   }, [gl, scene, camera, size.width, size.height]);

@@ -54,7 +54,7 @@ it("measures sun, open air and eased edges for every lit material", () => {
     expect(GTAOShader.fragmentShader).toContain(stock);
   const { shadowmap_pars_fragment: shadow } = THREE.ShaderChunk;
   expect(shadow).toContain(`shadowRadius > ${WIDE_SHADOW}.0 ? 24 : 5`);
-  expect(shadow).toContain("return measured;");
+  expect(shadow).toContain("contactGrid.x > 1.0");
   const { fragmentShader } = THREE.ShaderLib.standard;
   for (const chunk of ["normal_fragment_maps", "aomap_fragment"] as const) {
     expect(fragmentShader).toContain(`#include <${chunk}>`);

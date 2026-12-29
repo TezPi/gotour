@@ -16,19 +16,10 @@ const RIM = `
 if (!THREE.ShaderChunk[CHUNK].includes("toyRim"))
   THREE.ShaderChunk[CHUNK] += RIM;
 
-/** What a pixel reads until `ContactShade` measures a frame: no sun yet, all open. */
-export const NO_CONTACT = new THREE.DataTexture(
-  new Float32Array([0, 0, -1, 1]),
-  1,
-  1,
-  THREE.RGBAFormat,
-  THREE.FloatType,
-);
-NO_CONTACT.needsUpdate = true;
-
-/** Per pixel: xy its eased normal, z the sun it gets, w the open air it sees. */
+/** Per pixel: xy its eased normal, z the sun it gets, w the open air it sees.
+ * A grid of one says nothing is measured, and every material skips all of it. */
 export const contactShade = {
-  map: { value: NO_CONTACT as THREE.Texture },
+  map: { value: null as THREE.Texture | null },
   grid: { value: new THREE.Vector2(1, 1) },
 };
 
@@ -36,19 +27,23 @@ export const contactShade = {
 // and its hue deepens (the multi-bounce fit of Jimenez et al., 2016).
 const CONTACT = `
 #ifdef CONTACT
-	float contactOpen = contactSeen.w;
-	vec3 contactLit = max( vec3( contactOpen ), ( ( contactOpen * ( 2.0404 * diffuseColor.rgb - 0.3324 )
-		+ ( -4.7951 * diffuseColor.rgb + 0.6417 ) ) * contactOpen + ( 2.7552 * diffuseColor.rgb + 0.6903 ) ) * contactOpen );
-	reflectedLight.indirectDiffuse *= contactLit;
-	reflectedLight.indirectSpecular *= contactOpen;
+	if ( contactGrid.x > 1.0 ) {
+		float contactOpen = contactSeen.w;
+		reflectedLight.indirectDiffuse *= max( vec3( contactOpen ), ( ( contactOpen * ( 2.0404 * diffuseColor.rgb - 0.3324 )
+			+ ( -4.7951 * diffuseColor.rgb + 0.6417 ) ) * contactOpen + ( 2.7552 * diffuseColor.rgb + 0.6903 ) ) * contactOpen );
+		reflectedLight.indirectSpecular *= contactOpen;
+	}
 #endif
 `;
 // An outline pixel may read the thing behind it: a normal that far off is not its own.
 const EASED = `
 #ifdef CONTACT
-	vec4 contactSeen = texture2D( contactShade, gl_FragCoord.xy / contactGrid );
-	vec3 contactNormal = vec3( contactSeen.xy, sqrt( max( 0.0, 1.0 - dot( contactSeen.xy, contactSeen.xy ) ) ) );
-	normal = normalize( mix( normal, contactNormal, step( 0.0, contactSeen.z ) * smoothstep( 0.4, 0.6, dot( normal, contactNormal ) ) ) );
+	vec4 contactSeen = vec4( 1.0 );
+	if ( contactGrid.x > 1.0 ) {
+		contactSeen = texture2D( contactShade, gl_FragCoord.xy / contactGrid );
+		vec3 contactNormal = vec3( contactSeen.xy, sqrt( max( 0.0, 1.0 - dot( contactSeen.xy, contactSeen.xy ) ) ) );
+		normal = normalize( mix( normal, contactNormal, smoothstep( 0.4, 0.6, dot( normal, contactNormal ) ) ) );
+	}
 #endif
 `;
 if (!THREE.ShaderChunk.aomap_fragment.includes("contactOpen")) {
