@@ -116,7 +116,26 @@ function createSkyDomeTexture(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Horizon atmospheric glow & soft painted clouds around all 360 degrees
+  // Horizon atmospheric glow & soft painted clouds wrapped cleanly across x = 0 / width
+  const drawRadialWrapped = (
+    cx: number,
+    cy: number,
+    r0: number,
+    r1: number,
+    stops: readonly [number, string][],
+  ) => {
+    for (const offset of [-width, 0, width]) {
+      const gx = cx + offset;
+      if (gx + r1 < 0 || gx - r1 > width) continue;
+      const g = ctx.createRadialGradient(gx, cy, r0, gx, cy, r1);
+      for (const [pos, col] of stops) g.addColorStop(pos, col);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(gx, cy, r1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
   if (atmosphere === "night") {
     ctx.fillStyle = "rgba(255, 248, 224, 0.85)";
     for (let i = 0; i < 95; i++) {
@@ -127,37 +146,31 @@ function createSkyDomeTexture(
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    const moon = ctx.createRadialGradient(130, 62, 3, 130, 62, 38);
-    moon.addColorStop(0, "rgba(255, 250, 226, 0.96)");
-    moon.addColorStop(0.28, "rgba(180, 214, 255, 0.35)");
-    moon.addColorStop(1, "rgba(180, 214, 255, 0)");
-    ctx.fillStyle = moon;
-    ctx.beginPath();
-    ctx.arc(130, 62, 38, 0, Math.PI * 2);
-    ctx.fill();
+    drawRadialWrapped(130, 62, 3, 38, [
+      [0, "rgba(255, 250, 226, 0.96)"],
+      [0.28, "rgba(180, 214, 255, 0.35)"],
+      [1, "rgba(180, 214, 255, 0)"],
+    ]);
   } else {
     const sunY = atmosphere === "sunset" ? 118 : 72;
-    const sun = ctx.createRadialGradient(140, sunY, 5, 140, sunY, 58);
-    sun.addColorStop(
-      0,
-      atmosphere === "sunset"
-        ? "rgba(255, 242, 186, 0.96)"
-        : "rgba(255, 253, 232, 0.94)",
-    );
-    sun.addColorStop(
-      0.35,
-      atmosphere === "sunset"
-        ? "rgba(255, 178, 108, 0.38)"
-        : "rgba(255, 244, 200, 0.28)",
-    );
-    sun.addColorStop(1, "rgba(255, 244, 200, 0)");
-    ctx.fillStyle = sun;
-    ctx.beginPath();
-    ctx.arc(140, sunY, 58, 0, Math.PI * 2);
-    ctx.fill();
+    drawRadialWrapped(140, sunY, 5, 58, [
+      [
+        0,
+        atmosphere === "sunset"
+          ? "rgba(255, 242, 186, 0.96)"
+          : "rgba(255, 253, 232, 0.94)",
+      ],
+      [
+        0.35,
+        atmosphere === "sunset"
+          ? "rgba(255, 178, 108, 0.38)"
+          : "rgba(255, 244, 200, 0.28)",
+      ],
+      [1, "rgba(255, 244, 200, 0)"],
+    ]);
   }
 
-  // Soft banded horizon clouds all the way around
+  // Soft banded horizon clouds wrapped across the seam for a continuous 360 sky
   const cloudColor =
     atmosphere === "night"
       ? "rgba(96, 130, 188, 0.24)"
@@ -170,9 +183,12 @@ function createSkyDomeTexture(
     const cy = 94 + (i % 5) * 8;
     const rx = 24 + (i % 4) * 14;
     const ry = 5 + (i % 3) * 3;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    for (const offset of [-width, 0, width]) {
+      if (cx + offset + rx < 0 || cx + offset - rx > width) continue;
+      ctx.beginPath();
+      ctx.ellipse(cx + offset, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   const texture = new THREE.CanvasTexture(canvas);

@@ -37,6 +37,7 @@ const CareerChecklist = lazy(() => import("./CareerChecklist.js"));
 const PlaygroundCardChecklist = lazy(
   () => import("./PlaygroundCardChecklist.js"),
 );
+const PlaygroundRulesDialog = lazy(() => import("./PlaygroundRulesDialog.js"));
 
 function RulePreview({ rule, label }: { rule: RuleKey; label: string }) {
   const { t } = useLocale();
@@ -474,14 +475,21 @@ const EXTRA_RULE_LABELS: Readonly<
   ],
 };
 
-/** The expanded "Sân Chơi" rules this room plays with; all start off. */
+/** The expanded "Sân Chơi" rules this room plays with; opens a filterable popup. */
 function ExtraRulesSetting({
   config,
   onChange,
   disabled = false,
 }: RoomSettingsProps) {
   const { t } = useLocale();
+  const [popupOpen, setPopupOpen] = useState(false);
   const enabled = config.extraRules ?? [];
+  const selectableRules = EXTRA_RULES.filter(
+    (rule) => rule !== "playgroundEvents" && rule !== "careers",
+  );
+  const activeSelectable = selectableRules.filter((rule) =>
+    enabled.includes(rule),
+  );
   const selectedCards: readonly PlaygroundCardId[] = enabled.includes(
     "playgroundEvents",
   )
@@ -518,31 +526,87 @@ function ExtraRulesSetting({
       <legend>
         {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
       </legend>
-      <div className="room-settings-toggles">
-        {EXTRA_RULES.filter(
-          (rule) => rule !== "playgroundEvents" && rule !== "careers",
-        ).map((rule) => (
-          <div className="room-setting-toggle-row" key={rule}>
-            <label className="room-setting-toggle">
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={enabled.includes(rule)}
-                onChange={(event) =>
-                  onChange({
-                    ...config,
-                    extraRules: event.currentTarget.checked
-                      ? [...enabled, rule]
-                      : enabled.filter((entry) => entry !== rule),
-                  })
-                }
-              />
-              <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
-            </label>
-            <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
+      <div className="room-extra-launcher">
+        <div className="room-extra-launcher-head">
+          <div className="room-extra-launcher-copy">
+            <strong>
+              {t(
+                `${activeSelectable.length}/${selectableRules.length} règles actives`,
+                `${activeSelectable.length}/${selectableRules.length} rules enabled`,
+                `Đã chọn ${activeSelectable.length}/${selectableRules.length} luật Sân Chơi`,
+              )}
+            </strong>
+            <span className="room-extra-launcher-hint">
+              {t(
+                "Filtrez par catégorie ou mot-clé pour choisir vos règles.",
+                "Filter by category or keyword to pick rules.",
+                "Lọc theo nhóm hoặc từ khóa để chọn nhanh luật chơi.",
+              )}
+            </span>
           </div>
-        ))}
+          <button
+            type="button"
+            className="room-extra-open-btn"
+            data-open-playground-rules="true"
+            aria-haspopup="dialog"
+            aria-expanded={popupOpen}
+            onClick={() => setPopupOpen(true)}
+          >
+            <Icon name="sliders" size={16} />
+            <span>
+              {disabled
+                ? t("Voir les règles", "Browse rules", "Xem bộ lọc luật")
+                : t("Choisir les règles", "Select rules", "Chọn luật Sân Chơi")}
+            </span>
+          </button>
+        </div>
+
+        {activeSelectable.length > 0 && (
+          <div className="room-extra-chips">
+            {activeSelectable.map((rule) => (
+              <span className="room-extra-chip" key={rule}>
+                <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="room-extra-chip-remove"
+                    aria-label={t(
+                      `Retirer ${t(...EXTRA_RULE_LABELS[rule])}`,
+                      `Remove ${t(...EXTRA_RULE_LABELS[rule])}`,
+                      `Bỏ ${t(...EXTRA_RULE_LABELS[rule])}`,
+                    )}
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        extraRules: enabled.filter((entry) => entry !== rule),
+                      })
+                    }
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
+
+      {popupOpen && (
+        <Suspense fallback={null}>
+          <PlaygroundRulesDialog
+            enabled={enabled}
+            disabled={disabled}
+            onChange={(nextExtraRules) =>
+              onChange({
+                ...config,
+                extraRules: nextExtraRules,
+              })
+            }
+            onClose={() => setPopupOpen(false)}
+          />
+        </Suspense>
+      )}
+
       <Suspense fallback={null}>
         <PlaygroundCardChecklist
           selected={selectedCards}

@@ -28,6 +28,10 @@
   button or V shortcut) that follows a pawn at street eye level, turns smoothly
   around corners, lets players drag to look 360 degrees or scroll to adjust
   field of view, and switch between active characters.
+- Replaced the long flat Playground rules list in room settings with a compact
+  summary launcher and a filterable Playground Rules popup featuring category
+  tabs, diacritic-insensitive search, bulk toggle actions, and illustrated rule
+  card previews.
 
 ### Fixed
 
