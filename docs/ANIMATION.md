@@ -197,7 +197,7 @@ for a resort). Plots, facades, roofs, windows and trees are instanced.
   the board road and the dice, and checks plots, trees and roads never overlap.
 - **Cost:** about 56 more draw calls per frame including the shadow pass
   (295 against 239, measured with a WebGL hook in software rendering). Ambient
-  life keeps the match canvas rendering at 30 fps between game animations
+  life keeps the match canvas rendering between game animations
   instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
 
 ## Current dice feedback
@@ -262,6 +262,15 @@ to all standard and shadow materials: open air only dims sky light, the sun's sh
 only the sun. Meshes that are transparent or draw with their own shader are left
 out, or they would measure as walls. Low graphics skips the pass; so does the
 first-person view, where one even blur of 24 samples stands in for the sun.
+
+The measurement would be about half the cost of a frame, so a pixel keeps its answer.
+`moves.ts` compares every copy of every model with the last frame, and only the
+rectangles around what moved (and the shadow it throws) are measured again. A view
+change, a sun change or more than 64 moves measures the whole screen. A model that
+bends in its own shader would escape `moves.ts`: move or swap it instead. `pace.ts`
+watches the frame rate while ambient life plays: below 45 frames a second the
+measurement drops to half size, and if that is not enough ambient life takes every
+other frame. It never steps back up, so nothing flickers.
 
 Mesh materials are only names (`solid`, `matte`, `glass`, `glow`, `water`,
 `metal`, `trim`): `CityModel.tsx` supplies the real ones, so windows and lamps
@@ -457,7 +466,8 @@ Consistency matters more than any single animation: reuse these presets from
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
 - `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
-  ambient life adds a capped 30 fps `invalidate()` loop to the match board;
+  ambient life adds an `invalidate()` loop on `requestAnimationFrame` to the match
+  board (a timer of its own rate drifts against the display and stutters);
   Low graphics, reduced motion and lobby previews skip it and render only on demand.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
   shadows and pauses decorative town and selection motion. Game-event animations

@@ -2,6 +2,8 @@ import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import * as THREE from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { Moves } from "./moves.js";
+import { strain } from "./pace.js";
 import { contactShade } from "./toy-shading.js";
 
 /** Everything opaque lives here too while the shade is measured. */
@@ -42,9 +44,9 @@ float sunAt( vec3 place, vec2 noise ) {
 	#define SKY( spot, low ) texture( sunMap, vec3( at.xy + ( spot ) * ${SUN.spread / SUN.width}, at.z - ( low + 0.01 ) / ${SHADOW_DEPTH}.0 ) )
 	float found = 0.0;
 	float height = 0.0;
-	for ( int i = 0; i < 4; i ++ ) {
-		float low = 0.18 * pow( 4.0, fract( shift + float( i ) * 0.25 ) );
-		vec2 spot = DISK( 4.0 ) * low;
+	for ( int i = 0; i < 3; i ++ ) {
+		float low = 0.18 * pow( 4.0, fract( shift + float( i ) / 3.0 ) );
+		vec2 spot = DISK( 3.0 ) * low;
 		vec3 hit = vec3(
 			SKY( spot * 0.5, low ) - SKY( spot * 0.5, 0.0 ),
 			SKY( spot * 2.0, low * 4.0 ) - SKY( spot * 2.0, low ),
@@ -55,7 +57,7 @@ float sunAt( vec3 place, vec2 noise ) {
 	}
 	if ( found <= 0.0 ) return 1.0;
 	float sun = 0.0;
-	for ( int i = 0; i < 8; i ++ ) sun += SKY( DISK( 8.0 ) * height / found, 0.0 ) / 8.0;
+	for ( int i = 0; i < 6; i ++ ) sun += SKY( DISK( 6.0 ) * height / found, 0.0 ) / 6.0;
 	return sun;
 }`;
 
@@ -73,30 +75,30 @@ uniform highp sampler2D tDepth;
 uniform vec2 resolution;
 uniform float radius;
 uniform mat4 cameraProjectionMatrixInverse;
-vec3 placeAt( ivec2 p ) {
-	vec3 screen = vec3( ( vec2( p ) + 0.5 ) / resolution, texelFetch( tDepth, p, 0 ).x );
-	return ( cameraProjectionMatrixInverse * vec4( screen * 2.0 - 1.0, 1.0 ) ).xyz;
-}
-vec3 normalAt( ivec2 p ) { return texelFetch( tNormal, p, 0 ).xyz * 2.0 - 1.0; }
 void main() {
 	ivec2 last = ivec2( resolution ) - 1;
 	ivec2 p = ivec2( gl_FragCoord.xy );
-	vec3 here = placeAt( p );
-	vec3 normal = normalAt( p );
+	// The view is flat: one pixel aside and one step of depth are always as far.
+	mat4 back = cameraProjectionMatrixInverse;
+	vec3 unit = 2.0 * vec3( back[ 0 ].x / resolution.x, back[ 1 ].y / resolution.y, back[ 2 ].z );
+	float here = texelFetch( tDepth, p, 0 ).x;
+	vec3 normal = texelFetch( tNormal, p, 0 ).xyz * 2.0 - 1.0;
+	vec3 slope = normal * unit * 30.0;
 	vec3 light = vec3( 0.0 );
 	for ( int x = -2; x <= 2; x ++ ) for ( int y = -2; y <= 2; y ++ ) {
 		ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), last );
-		float near = max( 0.0, 1.0 - 30.0 * abs( dot( placeAt( q ) - here, normal ) ) );
-		light += near * vec3( texelFetch( tDiffuse, q, 0 ).yx, 1.0 );
+		vec3 to = vec3( x, y, texelFetch( tDepth, q, 0 ).x - here );
+		light += max( 0.0, 1.0 - abs( dot( to, slope ) ) ) * vec3( texelFetch( tDiffuse, q, 0 ).yx, 1.0 );
 	}
 	vec3 eased = normal;
-	for ( int i = 0; i < 12; i ++ ) {
+	// All on one plane: no edge near (close up, an edge reaches farther than we looked).
+	if ( radius > 2.5 || light.z < 24.9 ) for ( int i = 0; i < 12; i ++ ) {
 		float turn = float( i ) * 2.39996;
 		vec2 reach = vec2( cos( turn ), sin( turn ) ) * radius * sqrt( ( float( i ) + 0.5 ) / 12.0 );
 		vec2 spot = gl_FragCoord.xy + reach;
 		ivec2 q = clamp( ivec2( spot ), ivec2( 0 ), last );
-		if ( abs( placeAt( q ).z - here.z ) < 0.1 )
-			eased += texture( tNormal, spot / resolution ).xyz * 2.0 - 1.0;
+		if ( abs( texelFetch( tDepth, q, 0 ).x - here ) * abs( unit.z ) < 0.1 )
+			eased += textureLod( tNormal, spot / resolution, 0.0 ).xyz * 2.0 - 1.0;
 	}
 	gl_FragColor = vec4( normalize( eased ).xy, light.xy / max( light.z, 0.001 ) );
 }`;
@@ -107,32 +109,40 @@ const seeThrough = (material: THREE.Material) =>
   material.transparent || material instanceof THREE.ShaderMaterial;
 
 function markSolid({ material, layers }: THREE.Mesh) {
-  if (
-    Array.isArray(material) ? material.some(seeThrough) : seeThrough(material)
-  )
-    layers.disable(SOLID);
-  else layers.enable(SOLID);
+  const solid = !(Array.isArray(material)
+    ? material.some(seeThrough)
+    : seeThrough(material));
+  if (solid) layers.enable(SOLID);
+  else layers.disable(SOLID);
+  return solid;
 }
+
+/** More moves than this, and the whole screen is measured again. */
+const MANY = 64;
+/** A thing small enough to move darkens the air this far around it. */
+const REACH = 0.6;
+/** The street, the lowest place a shadow lands on. */
+const STREET = -0.24;
 
 /**
  * The depth of the city designs: a soft dark where things meet (under a car, below
  * a cornice, on each step of a pyramid) and eased edges that catch the light.
  * Before every frame it measures how much open air each pixel sees, and the lit
  * materials take that share off their sky light (`toy-shading.ts`), so sun,
- * antialiasing and tone mapping stay as they are.
+ * antialiasing and tone mapping stay as they are. A pixel keeps its answer until
+ * the view changes or something moves near it.
  */
 export function ContactShade() {
-  const { gl, scene, camera, size } = useThree();
+  const { gl, scene, camera } = useThree();
   useEffect(() => {
     if (!(camera instanceof THREE.OrthographicCamera)) return;
-    const scale = Math.min(1, MAX_WIDTH / size.width);
-    const pass = new GTAOPass(
-      scene,
-      camera,
-      Math.round(size.width * scale),
-      Math.round(size.height * scale),
-    );
-    pass.updateGtaoMaterial({ radius: 1, thickness: 0.9 });
+    const pass = new GTAOPass(scene, camera, 1, 1);
+    pass.updateGtaoMaterial({
+      radius: 1,
+      thickness: 0.9,
+      samples: 8,
+      scale: 1.5,
+    });
     pass.output = GTAOPass.OUTPUT.Off;
     const { gtaoMaterial, pdMaterial } = pass;
     for (const [stock, ours] of PATCHES)
@@ -153,41 +163,142 @@ export function ContactShade() {
     pdMaterial.fragmentShader = SOFTEN;
     pass.normalTexture.minFilter = THREE.LinearFilter;
     pass.normalTexture.magFilter = THREE.LinearFilter;
-    const grid = new THREE.Vector2();
-    let measuring = false;
+
+    const targets = [pass.gtaoRenderTarget, pass.pdRenderTarget];
+    for (const target of targets) target.scissorTest = true;
+    const moves = new Moves(MANY);
     const mark = (object: THREE.Object3D) => {
-      if (object instanceof THREE.Mesh) markSolid(object);
+      if (object instanceof THREE.Mesh && markSolid(object)) moves.see(object);
       if (!(object instanceof THREE.DirectionalLight)) return;
       object.layers.enable(SOLID);
       if (object.castShadow) sun = object;
     };
+
+    // The parts of the screen to measure again, in pixels of the measurement.
+    const areas = Array.from({ length: MANY }, () => new THREE.Box2());
+    const area = new THREE.Box2();
+    const at = new THREE.Vector3();
+    const rays = new THREE.Vector3();
+    const screen = new THREE.Vector2();
+    const grid = new THREE.Vector2();
+    const lastView = new THREE.Matrix4();
+    const lastEye = new THREE.Matrix4();
+    const lastRays = new THREE.Vector3();
+    const widen = (radius: number) => {
+      const { elements } = camera.projectionMatrix;
+      at.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(
+        camera.projectionMatrix,
+      );
+      const x = ((at.x + 1) / 2) * pass.width;
+      const y = ((at.y + 1) / 2) * pass.height;
+      const w = (radius * elements[0] * pass.width) / 2;
+      const h = (radius * elements[5] * pass.height) / 2;
+      area.min.set(Math.min(area.min.x, x - w), Math.min(area.min.y, y - h));
+      area.max.set(Math.max(area.max.x, x + w), Math.max(area.max.y, y + h));
+    };
+    /** Fills `areas` around everything that moved and the shadow it throws. */
+    const gather = () => {
+      let count = 0;
+      for (let i = 0; i < moves.count; i++) {
+        const { center, radius } = moves.places[i];
+        area.makeEmpty();
+        at.copy(center);
+        widen(radius + REACH);
+        const fall = Math.max(0, center.y - STREET) / rays.y;
+        at.copy(center).addScaledVector(rays, -fall);
+        widen(radius / rays.y + fall * SUN.spread + REACH);
+        area.min.floor().max(screen.set(0, 0));
+        area.max.ceil().min(screen.set(pass.width, pass.height));
+        if (area.isEmpty()) continue;
+        for (let j = count - 1; j >= 0; j--) {
+          if (!areas[j].intersectsBox(area)) continue;
+          area.union(areas[j]);
+          count -= 1;
+          areas[j].copy(areas[count]);
+        }
+        areas[count].copy(area);
+        count += 1;
+      }
+      return count;
+    };
+
+    // A graphics card that restarts forgets every answer.
+    const forget = () => lastView.elements.fill(0);
+    gl.domElement.addEventListener("webglcontextrestored", forget);
+    let measuring = false;
     scene.onBeforeRender = () => {
       if (measuring) return;
       measuring = true;
-      const { mask } = camera.layers;
+      gl.getSize(screen);
+      screen
+        .multiplyScalar(
+          Math.min(1, MAX_WIDTH / screen.x) * (strain.level ? 0.5 : 1),
+        )
+        .round();
+      const resized = pass.width !== screen.x || pass.height !== screen.y;
+      if (resized) pass.setSize(screen.x, screen.y);
+      moves.begin();
       scene.traverseVisible(mark);
-      pdMaterial.uniforms.radius.value =
-        (EDGE * camera.projectionMatrix.elements[0] * pass.width) / 2;
-      camera.layers.set(SOLID);
-      const target = gl.getRenderTarget();
-      // Draws the shadow map too, so the frame that follows need not.
-      pass.render(gl, pass.gtaoRenderTarget, pass.gtaoRenderTarget, 0, false);
-      gl.setRenderTarget(target);
+      moves.end();
+      if (sun)
+        rays
+          .setFromMatrixPosition(sun.matrixWorld)
+          .sub(at.setFromMatrixPosition(sun.target.matrixWorld))
+          .normalize();
+      const all =
+        resized ||
+        moves.count > MANY ||
+        !lastView.equals(camera.projectionMatrix) ||
+        !lastEye.equals(camera.matrixWorld) ||
+        !lastRays.equals(rays);
+      if (all) {
+        areas[0].min.set(0, 0);
+        areas[0].max.copy(screen);
+      }
+      const count = all ? 1 : gather();
+      if (count) {
+        lastView.copy(camera.projectionMatrix);
+        lastEye.copy(camera.matrixWorld);
+        lastRays.copy(rays);
+        pdMaterial.uniforms.radius.value =
+          (EDGE * camera.projectionMatrix.elements[0] * pass.width) / 2;
+        const { mask } = camera.layers;
+        camera.layers.set(SOLID);
+        const screenTarget = gl.getRenderTarget();
+        for (let i = 0; i < count; i++) {
+          const { min, max } = areas[i];
+          for (const target of targets) {
+            target.scissor.set(min.x, min.y, max.x - min.x, max.y - min.y);
+          }
+          // The first round draws the shapes, and the shadow map with them.
+          (pass as unknown as { _renderGBuffer: boolean })._renderGBuffer = !i;
+          pass.render(
+            gl,
+            pass.gtaoRenderTarget,
+            pass.gtaoRenderTarget,
+            0,
+            false,
+          );
+        }
+        gl.setRenderTarget(screenTarget);
+        camera.layers.mask = mask;
+        contactShade.map.value = pass.gtaoMap;
+        contactShade.grid.value.copy(gl.getDrawingBufferSize(grid));
+      }
+      // The frame that follows need not draw the shadow map again.
       gl.shadowMap.autoUpdate = false;
-      camera.layers.mask = mask;
-      contactShade.map.value = pass.gtaoMap;
-      contactShade.grid.value.copy(gl.getDrawingBufferSize(grid));
       measuring = false;
     };
     scene.onAfterRender = () => {
       if (!measuring) gl.shadowMap.autoUpdate = true;
     };
     return () => {
+      gl.domElement.removeEventListener("webglcontextrestored", forget);
       scene.onBeforeRender = scene.onAfterRender = () => {};
       contactShade.map.value = null;
       contactShade.grid.value.set(1, 1);
       pass.dispose();
     };
-  }, [gl, scene, camera, size.width, size.height]);
+  }, [gl, scene, camera]);
   return null;
 }
