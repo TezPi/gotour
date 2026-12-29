@@ -352,3 +352,37 @@ describe("board layout", () => {
     }
   });
 });
+
+describe("modelled cities", () => {
+  const seats: readonly Seat[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  it("keeps every pawn on the park road, clear of the others", () => {
+    for (const boardSize of [32, 40, 48])
+      for (let tile = 0; tile < boardSize; tile++) {
+        const spots = seats.map((seat) =>
+          pawnSpot(seat, tile, boardSize, true),
+        );
+        for (const [x, z] of spots) {
+          const out = Math.max(Math.abs(x), Math.abs(z));
+          expect(out).toBeLessThan(innerHalf(boardSize));
+          expect(out).toBeGreaterThan(innerHalf(boardSize) - ROAD_WIDTH);
+        }
+        for (const [i, [x, z]] of spots.entries())
+          for (const [u, v] of spots.slice(i + 1))
+            expect(Math.hypot(x - u, z - v)).toBeGreaterThan(0.12);
+      }
+  });
+
+  it("spreads the cash piles over the pavement, off the stairs", () => {
+    const anchors = seats.map((seat) => reserveAnchor(seat, true).position);
+    for (const [x, z] of anchors)
+      expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(BOARD_HALF);
+    for (const [i, [x, z]] of anchors.entries()) {
+      // Both stairs climb to the board 1.2 units off the middle of a front side.
+      expect(Math.hypot(x + 1.2, z - 5.4)).toBeGreaterThan(1.4);
+      expect(Math.hypot(x - 5.4, z + 1.2)).toBeGreaterThan(1.4);
+      for (const [u, v] of anchors.slice(i + 1))
+        expect(Math.hypot(x - u, z - v)).toBeGreaterThan(1.9);
+    }
+  });
+});

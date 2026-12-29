@@ -52,7 +52,8 @@ def wedge(R0, w, L=Lw):
     """one lawn quarter between two avenues"""
     b = (w+(2*R0*R0-w*w)**.5)/2; a0 = math.atan2(b, b-w); arc = [(cos(a)*R0, sin(a)*R0) for a in [a0+(pi-2*a0)*i/20 for i in range(21)]]; e = L-w
     return [(-e, L), (e, L)]+arc
-def props(g, k):
+def pieces(k):
+    """what stands on the special tiles, each drawn around its own middle"""
     t = TH[k]; ac = t["accent"]
     def wheel(q):
         q.box(0, 0, .3, .2, .05, 0, "#8a5a36:wood"); [q.rod((a, .05, 0), (a*.3, .36, -.02), .022, "#fffaf0", 10) for a in (-.12, .12)]; cs = ["#e0503f", "#ffcf3f", "#3fae6a", "#2f82d6", "#8d5bb0", "#ff8a3c", "#2fb8c9", "#f0569c"]
@@ -71,30 +72,38 @@ def props(g, k):
         if k == "no": q.put(house("no", "#8a5a3a", 0), -.22, 0, .02, 1.1); q.cyl(.2, .06, .15, .15, .09, .02, "#a5713f:wood", 24, fl=(24, .05)); q.cyl(.2, .06, .13, .13, .004, .105, "#7fd0e6:pool", 24); [q.ball(.2+.04*i, .04, .03+.01*i, .2+.05*i, "#f7fbfd", 1, 8) for i in range(3)]; q.put(pine(t["trees"][0], True, 0), .4, -.12, .02, .55)
         else:
             q.box(.2, .06, .34, .22, .02, .02, IV); q.box(.2, .06, .29, .17, .012, .032, "#22b7e6:pool", .004); q.box(-.24, 0, .3, .3, .03, .03, "#c99a6a:wood"); [q.cyl(-.24+a, b, .012, .012, .19, .05, "#a5713f:wood", 8) for a in (-.12, .12) for b in (-.12, .12)]; q.pyr(-.24, 0, .42, .42, .22, .23, "#d8b26a:wood" if k in ("th", "br", "ae", "au", "mx") else ac+":gloss", rib=.018, row=.045, amp=.006); q.ball(-.24, 0, .022, .455, GOLD, 1.2, 10); q.box(-.24, .02, .16, .1, .05, .06, IV); parasol(q, .06, .17, ac, IV, .8, .03); q.put(palm(t["trees"][0], 0), .4, -.12, .02, .85); [q.box(x, .17, .05, .1, .02, .045, c, .003) for x, c in ((.3, ac), (.38, "#ffcf5c"))]
-    P = lambda n, f: proto((n, k), f)
-    for i, f, n, s in ((12, wheel, "wheel", 1), (28, wheel, "wheel", 1), (20, chest, "chest", 1.05), (30, safe, "safe", 1.0)): x, z, _ = bandC(i); g.put(P(n, f), x, z, .0, s, 45 if n == "wheel" else 25)
-    for i in (4, 14, 18, 25):
-        x, z, sw = bandC(i)
-        with g.at(x, z, 0, swap=sw): g.inst.append((P("spa", spa), g.M @ (T(.17, 0, 0) @ Matrix.Scale(.82, 4) if k == "no" and x > 0 and sw else Matrix.Identity(4))))
-    c = BH-LDp/2
-    with g.at(-c, c):  # deserted island
+    def island(g):
         q = smooth(blob(0, -.02, .56, .5, 5, 10, .08), 60); r_ = [(x*1.14, z*1.16) for x, z in q]; g.ext(r_, 0, .012, "#39bcd8:pool" if k != "no" else "#3f8fb8:pool", bev=.004, smooth=True); g.ext(q, .0, .06, "#f7e3b0:rough" if k != "no" else SN, bev=.045, smooth=True)
         if k == "no": g.put(pine(t["trees"][0], True, 0), -.3, -.02, .06, 1.1); g.put(pine(t["trees"][1], True, 1), -.22, -.3, .06, .85); g.put(rock("#8b99ab", 1), .26, .1, .05, 1); [g.box(-.14+i*.0, .16+i*.05, .3, .05, .04, .06, "#8a5a36:wood", .01) for i in range(2)]
         else: g.put(palm(t["trees"][0], 0), -.32, .02, .05, 1.2, 30); g.put(palm(t["trees"][1], 1), -.3, -.26, .05, .95, 160); parasol(g, .24, .1, ac, IV, 1.15, .05); g.box(.12, .22, .11, .24, .01, .06, ac, .003); g.box(.12, .31, .11, .05, .02, .065, IV, .006); g.put(rock("#c9b48f", 1), .02, -.3, .04, .8); [g.tube([(-.2+cos(TAU*i/5)*.012, .064, .2+sin(TAU*i/5)*.012), (-.2+cos(TAU*i/5)*.045, .062, .2+sin(TAU*i/5)*.045)], .014, "#ff8a3c", 6, r1=.006) for i in range(5)]
-    with g.at(-c, -c):  # festival arena and trophy
+    def arena(g):
         g.cyl(0, 0, .56, .56, .05, 0, lit(ac, .15)+":stone", 56); g.lathe(0, 0, [(.52, .05), (.54, .24), (.5, .25), (.36, .1), (.36, .05)], IV, 56, (28, .02), close=False); [g.lathe(0, 0, [(r0+.035, y), (r0+.035, y+.03), (r0, y+.03), (r0, y)], cc, 56, close=False) for r0, y, cc in ((.36, .08, ac), (.4, .12, "#ffcf3f"), (.44, .16, ac))]; g.disc(0, 0, .37, .056, "#62bf55:grass"); g.cyl(0, 0, .2, .2, .06, .056, IV, 32); g.cyl(0, 0, .15, .15, .05, .116, "#ffcf3f", 32)
         g.lathe(0, 0, [(.1, .166), (.1, .2), (.05, .22), (.028, .3), (.045, .34), (.14, .42), (.17, .56), (.165, .62), (.145, .62), (.12, .46), (.002, .4)], GOLD, 40); [g.tube([(q*.155, .58, 0), (q*.25, .57, 0), (q*.25, .46, 0), (q*.12, .41, 0)], .015, GOLD, 8) for q in (-1, 1)]
         with g.at(0, 0, 0, r=45): g.ext([(cos(pi/2+pi*i/5)*(.06 if i % 2 == 0 else .026), .52+sin(pi/2+pi*i/5)*(.06 if i % 2 == 0 else .026)) for i in range(10)], .15, .175, IV, "xy", .003)
         for i in range(6): a = TAU*i/6+.5; g.flag(cos(a)*.52, sin(a)*.52, .24, .24, ["#e0503f", "#ffcf3f", "#2f82d6"][i % 3], None, .12)
-    with g.at(c, -c):  # airport
+    def airport(g):
         g.box(0, 0, 1.16, 1.16, .012, 0, "#8fcf6a:grass" if k not in ("no", "ae") else "#e9eef2" if k == "no" else "#efd9a8:rough", .004); g.M = g.M @ RY(45); g.box(0, 0, 1.36, .42, .012, .01, "#5f6873:rough", .004); [g.box(-.55+i*.157, 0, .08, .018, .003, .022, "#ffffff", 0) for i in range(8)]; [g.box(-.6, -.15+i*.06, .1, .028, .003, .022, "#ffffff", 0) for i in range(6)]; [g.ball(-.6+i*.17, q*.225, .012, .03, "#ffe08a:glow", 1, 8) for i in range(8) for q in (-1, 1)]
         with g.at(.04, 0, .15, 1.0, 180, tilt=RZ(7)):
             n = 20; S = [[(x, cos(b)*r+dy, sin(b)*r) for b in [TAU*j/n for j in range(n)]] for x, r, dy in ((-.42, .012, .045), (-.34, .04, .025), (-.2, .068, .004), (0, .075, 0), (.2, .073, 0), (.32, .055, -.008), (.385, .025, -.014), (.4, .004, -.016))]; g.loft([s[::-1] for s in S], "#ffffff:gloss", smooth) if 0 else g.loft([s for s in S], "#ffffff:gloss")
             for q in (-1, 1): g.hexa([(.12, -.03, q*.05), (-.06, -.03, q*.05), (-.17, .01, q*.42), (-.1, .01, q*.42), (.12, -.012, q*.05), (-.06, -.012, q*.05), (-.17, .02, q*.42), (-.1, .02, q*.42)], lit(ac, .1)+":gloss"); g.hexa([(-.3, .03, q*.02), (-.38, .03, q*.02), (-.42, .045, q*.16), (-.375, .045, q*.16), (-.3, .042, q*.02), (-.38, .042, q*.02), (-.42, .053, q*.16), (-.375, .053, q*.16)], lit(ac, .1)+":gloss"); g.rod((.08, -.05, q*.19), (-.03, -.05, q*.19), .028, "#dfe6ea", 14); g.rod((.082, -.05, q*.19), (.085, -.05, q*.19), .02, "#33475c", 12); [g.box(.2-i*.05, q*.0715, .022, .006, .022, .012, "#2f5f86", .002) for i in range(8)]
             g.ext([(-.26, .06), (-.42, .06), (-.46, .24), (-.39, .24)], -.008, .008, ac+":gloss", "xy", .003); g.box(.32, 0, .05, .07, .02, .022, GLASS, .004)
-    with g.at(c, c):  # start gate flags
+    def start(g):
         for x, z in ((-.56, -.56),): g.cyl(x, z, .014, .011, .5, 0, IV, 10); g.ball(x, z, .022, .51, GOLD, 1, 10); [g.box(x+.02+a*.045+.0225, z, .045, .006, .045, .32+b*.045, ["#1d3a46", "#ffffff"][(a+b) % 2], 0) for a in range(4) for b in range(4)]
-def town(k):
+    return dict(wheel=wheel, chest=chest, safe=safe, spa=spa, island=island, arena=arena, airport=airport, start=start)
+POSE = dict(wheel=(1, 45), chest=(1.05, 25), safe=(1, 25))
+spaM = lambda k, x, sw: T(.17, 0, 0) @ Matrix.Scale(.82, 4) if k == "no" and x > 0 and sw else Matrix.Identity(4)
+def props(g, k):
+    F = pieces(k); P = lambda n: proto((n, k), F[n])
+    for i, n in ((12, "wheel"), (28, "wheel"), (20, "chest"), (30, "safe")): x, z, _ = bandC(i); g.put(P(n), x, z, .0, *POSE[n])
+    for i in (4, 14, 18, 25):
+        x, z, sw = bandC(i)
+        with g.at(x, z, 0, swap=sw): g.inst.append((P("spa"), g.M @ spaM(k, x, sw)))
+    c = BH-LDp/2
+    for n, x, z in (("island", -c, c), ("arena", -c, -c), ("airport", c, -c), ("start", c, c)):
+        with g.at(x, z): F[n](g)
+m_ = (IN+Lw)/2
+MINI = [(["#e5533d", "#ffcf3f", "#2f9fd8", "#ffffff", "#3fae6a", "#8d5bb0", "#ff8a3c"][i % 7], x, z, r) for i, (x, z, r) in enumerate(((1.3, m_-.13, 0), (-2.1, m_+.13, 180), (m_-.13, -1.5, -90), (m_+.13, 1.9, 90), (-m_+.13, .9, 90), (-1.2, -m_-.13, 0), (2.3, -m_+.13, 180), (cos(.35)*1.37, sin(.35)*1.37, 70), (cos(2.4)*1.37, sin(2.4)*1.37, -48), (1.72, 1.86, -45)))]
+def town(k, live=False):
     t = TH[k]; g = G(); RD, KB, SW_ = "#77797a:rough", "#dfe6e6", "#b4c2c8:stone"; w = .3; R0, RP = 1.52, 1.22
     g.box(0, 0, 2*IN, 2*IN, .012, 0, RD, .004)
     for q in (-1, 1): g.box(0, q*(IN-.012), 2*IN, .03, .035, 0, KB, .006); g.box(q*(IN-.012), 0, .03, 2*IN, .035, 0, KB, .006)
@@ -126,8 +135,8 @@ def town(k):
     bn = proto("bench", lambda q: (q.box(0, 0, .2, .07, .014, .045, "#a5653a:wood"), q.box(0, -.035, .2, .014, .05, .065, "#a5653a:wood"), [q.box(a, 0, .014, .07, .05, 0, "#3a4450") for a in (-.08, .08)])); [g.put(bn, x, z, .062, 1.15, r) for x, z, r in ((.85, 2.62, 0), (-.95, 2.6, 0), (2.62, -.9, 90), (2.6, .95, 90))]
     st_ = lambda c1: proto(("stall", c1), lambda q: (q.box(0, 0, .2, .12, .09, .02, c1), q.box(0, 0, .22, .14, .014, .11, "#fff6e6"), [q.cyl(a, b, .006, .006, .14, .12, "#fff6e6", 8) for a in (-.09, .09) for b in (-.05, .05)], [q.lathe(-.1+.04*i+.02, 0, [(.0, .3)], c1) if 0 else q.ext([(-.095, .25), (.095, .25), (.06, .285), (0, .3), (-.06, .285)], -.12+.04*i, -.08+.04*i, c1 if i % 2 else "#fff6e6", "zy", .003) for i in range(6)], [q.ball(-.06+.04*i, .02, .017, .13, ["#e2574c", "#f0b33a", "#7cb342", "#e07a9c"][i], .9, 10) for i in range(4)], [q.rod((a, .025, -.065), (a, .025, .065), .025, "#39424d", 14) for a in (-.06, .06)]))
     [g.put(st_(c1), x, z, .05, 1.25, r) for c1, x, z, r in ((t["accent"], -.35, 2.9, 0), ("#e2574c", 2.9, .25, 90))]
-    m = (IN+Lw)/2; cs = ["#e5533d", "#ffcf3f", "#2f9fd8", "#ffffff", "#3fae6a", "#8d5bb0", "#ff8a3c"]
-    for i, (x, z, r) in enumerate(((1.3, m-.13, 0), (-2.1, m+.13, 180), (m-.13, -1.5, -90), (m+.13, 1.9, 90), (-m+.13, .9, 90), (-1.2, -m-.13, 0), (2.3, -m+.13, 180), (cos(.35)*1.37, sin(.35)*1.37, 70), (cos(2.4)*1.37, sin(2.4)*1.37, -48), (1.72, 1.86, -45))): car(g, x, z, .012, cs[i % 7], 1.0, r)
+    if live: return g  # the game moves the cars and builds the lots
+    for c, x, z, r in MINI: car(g, x, z, .012, c, 1.0, r)
     for i, r in TILE.items():
         x, z, sw = bandC(int(i)); c = t["region"][r]; i = int(i)
         with g.at(x, z, 0, swap=sw):

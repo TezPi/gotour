@@ -6,7 +6,14 @@ import {
   isCityMapId,
 } from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
-import { cityBuilding, mesh, useCity, useMiniatures } from "./miniatures.js";
+import {
+  cityBuilding,
+  citySkyOf,
+  mesh,
+  useCity,
+  useMiniatures,
+} from "./miniatures.js";
+import { cityPlastic } from "./toy-shading.js";
 
 const STYLES = 20;
 const FIRST: Record<ClassicMapId, number> = {
@@ -32,7 +39,12 @@ export function streetStyles(
   return board.map((tile) => (tile.kind === "city" ? next++ % count : -1));
 }
 
-export function windowLight(atmosphere: AtmosphereMode) {
+export function windowLight(
+  atmosphere: AtmosphereMode,
+  city: THREE.MeshStandardMaterialParameters | null,
+): THREE.MeshStandardMaterialParameters {
+  // By day the panes of a city house keep the colours of its design.
+  if (city && atmosphere === "day") return { ...city, roughness: 0.22 };
   const night = atmosphere === "night";
   const sunset = atmosphere === "sunset";
   return {
@@ -67,6 +79,7 @@ export function useHouseRows(
             glass: mesh(nodes, `${name}_glass`).geometry,
           };
         });
+    const plastic = city && cityPlastic(citySkyOf(city));
     const styles = streetStyles(board, map, homes.length);
     const group = new THREE.Group();
     function layer(
@@ -100,13 +113,15 @@ export function useHouseRows(
             vertexColors: true,
             roughness: 0.78,
             metalness: 0.05,
+            ...plastic,
           }),
           layer("trim", {
             vertexColors: true,
             roughness: 0.55,
             metalness: 0.14,
+            ...plastic,
           }),
-          layer("glass", windowLight(atmosphere)),
+          layer("glass", windowLight(atmosphere, plastic)),
         );
         return () => {
           group.clear();

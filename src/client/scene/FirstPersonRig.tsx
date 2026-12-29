@@ -5,6 +5,7 @@ import type { BoardSize, CountryMapId } from "../../shared/board/index.js";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import {
+  CITY_ROAD_TOP,
   isCorner,
   pawnSpot,
   ROAD_TOP,
@@ -230,6 +231,7 @@ export function FirstPersonRig({
   seat,
   state,
   boardSize,
+  city = false,
   pawns,
   lookRef,
   reducedMotion,
@@ -240,6 +242,8 @@ export function FirstPersonRig({
   seat: Seat;
   state: PublicState | null;
   boardSize: BoardSize;
+  /** A modelled city: its road lies on the board. */
+  city?: boolean;
   pawns: MutableRefObject<(THREE.Group | null)[]>;
   lookRef: MutableRefObject<FirstPersonLook>;
   reducedMotion: boolean;
@@ -341,8 +345,8 @@ export function FirstPersonRig({
       if (watched.visible) watched.visible = false;
       targetPos.copy(watched.position);
     } else {
-      const [px, pz] = pawnSpot(seat, playerTile, boardSize);
-      targetPos.set(px, ROAD_TOP + 0.004, pz);
+      const [px, pz] = pawnSpot(seat, playerTile, boardSize, city);
+      targetPos.set(px, (city ? CITY_ROAD_TOP : ROAD_TOP) + 0.004, pz);
     }
 
     const stateRef = tracker.current;

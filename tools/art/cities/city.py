@@ -81,7 +81,10 @@ def fountain(g, x, z, y, s=1, top=GOLD):
 def bus(c, c2):
     def f(q): q.ext([(-.34, .05), (.34, .05), (.35, .13), (.34, .32), (.32, .35), (-.32, .35), (-.34, .33)], -.11, .11, c+":gloss", "xy", .02); q.box(-.01, 0, .62, .226, .1, .2, "#3f5f78:glass", .01); [q.box(-.26+i*.105, 0, .016, .232, .1, .2, c, 0) for i in range(6)]; q.box(0, 0, .70, .225, .03, .15, c2, .004); q.box(.345, 0, .012, .18, .13, .17, "#3f5f78:glass", .004); [q.rod((a, .055, b-.02), (a, .055, b+.02), .055, "#39424d", 16) for a in (-.2, .2) for b in (-.1, .1)]; [q.ball(.35, w, .02, .1, "#fff3cf:glow", 1, 8) for w in (-.07, .07)]
     return proto(("bus", c), f)
-def taxi(): 
+CARS = ["#d9534a", "#4a7fc0", "#f4f1ea", "#4c9a78", "#8a63b0"]
+RIDES = []; YARDS = []
+def sedan(c): return proto(("car2", c), lambda q: car(q, 0, 0, 0, c))
+def taxi():
     def f(q): t = G(); car(q, 0, 0, 0, "#f2b230"); q.box(-.02, 0, .035, .05, .016, .127, "#fff6cf:glow", .004); [q.box(-.06+i*.024, z, .012, .003, .01, .056, "#2b3440", 0) for i in range(8) for z in (-.0565, .0565)]
     return proto("taxi", f)
 def station(g):
@@ -94,15 +97,15 @@ def marks(k):
     def river(g): g.box(0, 0, 1.5, 3.4, .02, .0, "#39a9d0:pool", 0); [g.box(q*.8, 0, .12, 3.4, .12, 0, "#e9e2d2:stone") for q in (-1, 1)]; g.M = g.M @ T(0, .22, 0); B.au0(g)
     return dict(th=(Bn("0", 1.12), P_(0, 2.3)), sg=(Bn("0", 1.05), P_(0, 2.0)), au=((station, 1.05), P_(1, 1.9)), ae=(Bn("0", .98), P_(0, 1.9)), gr=(Bn("1", 1.12), P_(2, 2.0)), br=(P_(1, 2.3), P_(3, 2.0)), no=(P_(1, 2.2), P_(2, 2.3)), mx=(Bn("0", 1.12), P_(1, 1.9)), tr=(moat("1", .98), P_(0, 2.1)), **{"in": (Bn("0", 1.0), Bn("1", 1.02))})[k]
 def plinth(g, t, h, Y):
-    """the board body; the game draws its own"""
+    """the board body: brick courses under an ivory cap"""
     rm, rl = t["rimLight"]+":gloss", lit(t["rimLight"], .22)+":gloss"; g.ext(rrect(-h, h, -h, h, .16), Y, -.07, rm, bev=.02); g.ext(rrect(-h-.03, h+.03, -h-.03, h+.03, .18), Y, Y+.07, dim(t["rimLight"], .12), bev=.015); g.ext(rrect(-h-.03, h+.03, -h-.03, h+.03, .18), -.08, 0, "#fffaf0", bev=.02)
     for i in range(26):
         o = -h+.3+i*(2*h-.6)/25; [(g.box(o+(j % 2)*.1, h+.002, .17, .012, .075, Y+.085+j*.088, [rl, rm][(i+j) % 2], .008), g.box(h+.002, o+(j % 2)*.1, .012, .17, .075, Y+.085+j*.088, [rl, rm][(i+j) % 2], .008)) for j in range(3)]
 def taken(x, z):
-    """ground the game needs for cash piles and kept cards"""
-    return any(abs(x-a) < c and abs(z-b) < d for a, b, c, d in [q for s in (1, -1) for q in ((0, s*6.25, 1.6, 1.0), (s*6.25, 0, 1.0, 1.6), (-s*2.35, s*6.25, 1.4, 1.0), (s*6.25, s*2.35, 1.0, 1.4))])
+    """the seat whose cash pile and kept cards stand here (`reserveAnchor` in board-layout.ts)"""
+    return next((i for i, (u, v) in enumerate(((1.45, 5.78), (-5.78, 1.45), (1.45, -5.78), (5.78, 1.45), (-4.3, 5.78), (-5.78, 4.3), (4.3, -5.78), (5.78, -4.3))) if abs(x-u) < (1.0 if i % 2 == 0 else .62) and abs(z-v) < (.62 if i % 2 == 0 else 1.0)), None)
 def city(k):
-    t = TH[k]; g = G(); R = random.Random(k+"7"); warm = {"ae": .55, "in": .35, "mx": .4, "au": .25, "gr": .35, "tr": .25, "th": .2}.get(k, .0); SW = mix("#a9bac1", t["plazaFill"], warm) if k != "no" else "#c3cfd6"; KB = lit(SW, .35); RD = "#75787a"; Y = GY; YR = GY-(.16 if GAME else .09); PW, PD = (.022, .1) if GAME else (.012, .16); E = 24 if GAME else 18
+    t = TH[k]; g = G(); R = random.Random(k+"7"); warm = {"ae": .55, "in": .35, "mx": .4, "au": .25, "gr": .35, "tr": .25, "th": .2}.get(k, .0); SW = mix("#a9bac1", t["plazaFill"], warm) if k != "no" else "#c3cfd6"; KB = lit(SW, .35); RD = "#75787a"; Y = GY; YR = GY-.09; PW, PD = .012, .16; E = 24 if GAME else 18
     g.box(0, 0, 2*E-2+GAME*12, 2*E-2+GAME*12, .02, YR-.02, RD+":nobev", 0)
     # blocks: paved, round-cornered, kerbed
     u0 = dict(L=(.8, 1.8), T=(1.0, 2.0), F=(-.6, .4), R=(-.4, .6)); BL = [("mid", -RA, RA, -RA, RA)]
@@ -162,28 +165,31 @@ def city(k):
     x1, z1 = S("R", 1.0, 1.05); x0, z0 = S("R", 2.55, 2.4); lawn(g, k, rrect(x1, x0, z1, z0, .25), Y); [g.put(plant(k, i), x1+a, z1+b, Y+.07, 2.1*pk(k, i), i*70) for i, (a, b) in enumerate(((.35, .35), (.95, .95), (.35, 1.15)))]; [g.put(shrub(k, i), x1+.25+i*.25, z1+.2, Y+.06, 1.8) for i in range(5)]; fence(g, (x1+.08, z1+.15), (x1+.08, z0-.15), Y+.07)
     x, z = S("R", 3.45, .85); subway(g, x, z, Y, True, "#a8483c" if k in ("sg", "gr", "no") else "#2f7f6c"); put("R", 1.55, .42, stall("#e2574c"), 2.4, 90); put("R", 2.35, .42, stall(t["accent"]), 2.4, 90); [put("R", u, v, slamp()) for u, v in ((.85, .5), (2.8, .5), (4.3, .7))]; tr_("R", 4.05, .4, 2, 1.9); put("R", 2.9, 1.7, bench(), .9, 90)
     # --- board block: planting pockets, steps, plinth
+    YARDS[:] = [G() for _ in range(8)]; yard = lambda x, z: g if taken(x, z) is None else YARDS[taken(x, z)]  # the game clears these where a player keeps cash
     for q in range(12):
         u = -5.2+q*.95
         for a, b in ((u, 5.74), (5.74, u), (u, -5.74), (-5.74, u)):
             if q % 3 == 1 and max(a, b) > 0 and abs(min(a, b)) < 5: continue
-            if GAME and taken(a, b): continue
-            tall = min(a, b) < -5.5; g.put(plant(k, q) if tall and q % 2 == 0 else shrub(k, q), a, b, Y+.005, (1.9*pk(k, q) if tall and q % 2 == 0 else 1.7), q*50); g.box(a, b, .4, .4, .025, Y, t["lawnBase"] if k != "no" else SN, .01)
+            tall = min(a, b) < -5.5; o = yard(a, b); o.put(plant(k, q) if tall and q % 2 == 0 else shrub(k, q), a, b, Y+.005, (1.9*pk(k, q) if tall and q % 2 == 0 else 1.7), q*50); o.box(a, b, .4, .4, .025, Y, t["lawnBase"] if k != "no" else SN, .01)
     h = 5.17
-    if not GAME: plinth(g, t, h, Y)
-    for a in () if GAME else (0, 1):
+    plinth(g, t, h, Y)
+    for a in (0, 1):
         with g.at(0, 0, Y, swap=bool(a)): g.steps(-1.2, h, .9, .5, .40, 0, lit(SW, .3), 5); [g.box(-1.2+q*.5, h+.24, .09, .52, .44, 0, lit(SW, .45)) for q in (-1, 1)]
     # --- traffic and people
+    ride = lambda m, c: (taxi(), 2.5) if m == "t" else (bus(t["accent"], "#fff6e6"), 1.45) if m == "b" else (sedan(c), 2.5); RIDES.clear()
     for x, z, r, m in ((-2.9, M-.3, 0, "t"), (-1.95, M-.3, 0, "t"), (.9, M+.32, 180, "b"), (3.4, M-.3, 0, "c"), (M+.32, 2.2, 90, "t"), (M-.3, -2.4, -90, "c"), (M+.32, -4.3, 90, "b"), (-M-.3, -1.4, -90, "c"), (-M+.32, 3.4, 90, "t"), (2.6, -M-.3, 0, "b"), (-1.3, -M+.32, 180, "c"), (4.6, -M+.32, 180, "t"), (-.1, 9.2, 90, "c"), (9.3, .1, 0, "c"), (-9.0, 1.3, 180, "t"), (1.5, -9.2, -90, "c")):
-        if GAME and max(abs(x), abs(z)) < RB: continue
-        cs = ["#d9534a", "#4a7fc0", "#f4f1ea", "#4c9a78", "#8a63b0"]; g.put(taxi() if m == "t" else bus(t["accent"], "#fff6e6") if m == "b" else proto(("car2", c := R.choice(cs)), lambda q: car(q, 0, 0, 0, c)), x, z, YR+.003, 2.5 if m != "b" else 1.45, r)
+        me, q = ride(m, R.choice(CARS) if m == "c" else None)
+        if GAME and max(abs(x), abs(z)) < RB: RIDES.append((me, q, x, YR+.003, z, r))  # the ring road drives in the game
+        else: g.put(me, x, z, YR+.003, q, r)
     for n, a, b in (("L", -4.8, .7), ("L", 2, 5), ("T", -4.6, .9), ("T", 2.2, 5), ("F", -4.6, -.8), ("F", .6, 4.6), ("F", .6, 4.4), ("R", -4.8, -.6), ("R", .8, 4.6), ("R", .8, 4.4)):
         for i in range(6): put(n, R.uniform(a, b), R.uniform(.14, .34) if (n, b) not in (("F", 4.4), ("R", 4.4)) else R.uniform(.45, 1.6), person(R.randrange(28)), R.uniform(2.1, 2.5), R.uniform(10, 80), .006)
     for i in range(16):
         u = R.uniform(-5, 5); p = (u, 6.02) if i % 2 else (6.02, u); who = person(R.randrange(28)); a = R.uniform(10, 80)
-        if not (GAME and taken(*p)): g.put(who, *p, Y+.006, 2.2, a)
+        yard(*p).put(who, *p, Y+.006, 2.2, a)
     for i in range(70):  # fallen leaves
         a, b = R.uniform(-5.4, 5.4), R.uniform(5.6, 6.1); x, z = R.choice([(a, b), (b, a), (a, RB+R.uniform(.1, 3)), (RB+R.uniform(.1, 3), a), (a, -RB-R.uniform(.1, 2)), (-RB-R.uniform(.1, 2), a)]); k != "no" and k != "ae" and g.put(proto(("leaf", i % 3), lambda q: q.ext([(-.03, 0), (0, .014), (.03, 0), (0, -.014)], 0, .006, ["#e8913a", "#e9b52b", "#d9673a"][i % 3], bev=0)), x, z, Y+.008, 1.3, i*47)
     if GAME: outskirts(g, k, Y)
+    else: [g.merge(o, Matrix.Identity(4)) or g.inst.extend(o.inst) for o in YARDS]
     return g
 def outskirts(g, k, Y):
     """quiet blocks past the design's frame, seen when the board turns or zooms out"""

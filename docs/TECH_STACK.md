@@ -37,7 +37,8 @@ versions at scaffold time and record them in `package.json`; this doc records th
 The playable prototype installs only the layers it uses. It keeps ordinary CSS
 and React state for this first HUD; Tailwind and Zustand remain planned rather
 than adding unused dependencies. Original scene geometry is generated in Three.js
-and does not require external glTF/drei/postprocessing assets yet. The prototype
+and does not require external glTF/drei/postprocessing assets yet. The city maps
+take their contact shade from `GTAOPass`, which ships inside `three`. The prototype
 connection uses a small reconnecting WebSocket client with no offline intent queue;
 the planned `partysocket` replacement must preserve that behavior. See
 [RANDOMNESS.md](RANDOMNESS.md) for the CSPRNG rationale and saved drand-room compatibility.
@@ -92,6 +93,8 @@ criterion is required for this prototype.
    sprites with `audiosprite`.
 5. Fonts: one display face + one UI face, self-hosted `woff2`, subset. The display
    face is Paytone One (SIL OFL) in `public/assets/fonts`; the UI face is the system one.
+   The lot names of the modelled cities use Be Vietnam Pro ExtraBold (SIL OFL), fetched
+   only with a city map.
 
 ## Desktop first, other platforms later
 
