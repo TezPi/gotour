@@ -2,8 +2,9 @@ import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import * as THREE from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
-import { Moves } from "./moves.js";
+import { joinArea, Moves } from "./moves.js";
 import { strain } from "./pace.js";
+import { keepStill, STILL, StillPicture } from "./still-picture.js";
 import { contactShade } from "./toy-shading.js";
 
 /** Everything opaque lives here too while the shade is measured. */
@@ -117,8 +118,9 @@ function markSolid({ material, layers }: THREE.Mesh) {
   return solid;
 }
 
-/** More moves than this, and the whole screen is measured again. */
-const MANY = 64;
+/** More moves than this, and the whole screen is worked out again. A street of
+ * traffic makes some 400: each car is a few parts, that leave one place for another. */
+const MANY = 1024;
 /** A thing small enough to move darkens the air this far around it. */
 const REACH = 0.6;
 /** The street, the lowest place a shadow lands on. */
@@ -129,8 +131,12 @@ const STREET = -0.24;
  * a cornice, on each step of a pyramid) and eased edges that catch the light.
  * Before every frame it measures how much open air each pixel sees, and the lit
  * materials take that share off their sky light (`toy-shading.ts`), so sun,
- * antialiasing and tone mapping stay as they are. A pixel keeps its answer until
- * the view changes or something moves near it.
+ * antialiasing and tone mapping stay as they are.
+ *
+ * A city hardly moves, so nothing of it is worked out twice. Shapes, shadows and the
+ * finished picture of all that stands still are kept; a frame draws what moves over
+ * them, and measures and draws the rest again only around it. A new view, light or
+ * model starts afresh.
  */
 export function ContactShade() {
   const { gl, scene, camera } = useThree();
@@ -144,7 +150,7 @@ export function ContactShade() {
       scale: 1.5,
     });
     pass.output = GTAOPass.OUTPUT.Off;
-    const { gtaoMaterial, pdMaterial } = pass;
+    const { gtaoMaterial, pdMaterial, normalMaterial } = pass;
     for (const [stock, ours] of PATCHES)
       gtaoMaterial.fragmentShader = gtaoMaterial.fragmentShader.replace(
         stock,
@@ -161,29 +167,71 @@ export function ContactShade() {
       sunView.value.multiplyMatrices(matrix, camera.matrixWorld);
     };
     pdMaterial.fragmentShader = SOFTEN;
-    pass.normalTexture.minFilter = THREE.LinearFilter;
-    pass.normalTexture.magFilter = THREE.LinearFilter;
+
+    // Normals and depth: of all there is, and of what stands still.
+    const shapes = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      depthTexture: new THREE.DepthTexture(1, 1),
+    });
+    const stillShapes = shapes.clone();
+    let stillSun: THREE.RenderTarget | undefined;
+    pass.setGBuffer(shapes.depthTexture ?? undefined, shapes.texture);
+    const picture = new StillPicture();
+    scene.add(picture.sheet);
 
     const targets = [pass.gtaoRenderTarget, pass.pdRenderTarget];
     for (const target of targets) target.scissorTest = true;
     const moves = new Moves(MANY);
+
+    // All that the still picture depends on, compared with the last frame's.
+    const look: unknown[] = [];
+    let noted = 0;
+    let fresh = true;
+    const note = (value: unknown) => {
+      if (look[noted] !== value) fresh = true;
+      look[noted++] = value;
+    };
+    const noteMatrix = ({ elements }: THREE.Matrix4) => {
+      for (let i = 0; i < 16; i++) note(elements[i]);
+    };
+    const stills: THREE.Mesh[] = [];
+    const at = new THREE.Vector3();
     const mark = (object: THREE.Object3D) => {
-      if (object instanceof THREE.Mesh && markSolid(object)) moves.see(object);
-      if (!(object instanceof THREE.DirectionalLight)) return;
-      object.layers.enable(SOLID);
-      if (object.castShadow) sun = object;
+      if (object instanceof THREE.Light) {
+        object.layers.enable(SOLID);
+        object.layers.enable(STILL);
+        note(object);
+        note(object.intensity);
+        note(object.color.getHex());
+        noteMatrix(object.matrixWorld);
+        if (object instanceof THREE.DirectionalLight && object.castShadow)
+          sun = object;
+      }
+      if (!(object instanceof THREE.Mesh)) return;
+      if (!object.userData.still) {
+        if (markSolid(object)) moves.see(object);
+        return;
+      }
+      stills.push(object);
+      keepStill(object);
+      const material = object.material as THREE.MeshBasicMaterial;
+      note(object);
+      noteMatrix(object.matrixWorld);
+      note(material);
+      note(material.color.getHex());
+      note(material.map);
+      note(material.map?.version);
+      if (!(object instanceof THREE.InstancedMesh)) return;
+      note(object.instanceMatrix.version);
+      note(object.instanceColor?.version);
     };
 
-    // The parts of the screen to measure again, in pixels of the measurement.
+    // The parts of the screen to work out again, in pixels of the measurement.
     const areas = Array.from({ length: MANY }, () => new THREE.Box2());
     const area = new THREE.Box2();
-    const at = new THREE.Vector3();
     const rays = new THREE.Vector3();
     const screen = new THREE.Vector2();
     const grid = new THREE.Vector2();
-    const lastView = new THREE.Matrix4();
-    const lastEye = new THREE.Matrix4();
-    const lastRays = new THREE.Vector3();
     const widen = (radius: number) => {
       const { elements } = camera.projectionMatrix;
       at.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(
@@ -210,20 +258,37 @@ export function ContactShade() {
         area.min.floor().max(screen.set(0, 0));
         area.max.ceil().min(screen.set(pass.width, pass.height));
         if (area.isEmpty()) continue;
-        for (let j = count - 1; j >= 0; j--) {
-          if (!areas[j].intersectsBox(area)) continue;
-          area.union(areas[j]);
-          count -= 1;
-          areas[j].copy(areas[count]);
-        }
-        areas[count].copy(area);
-        count += 1;
+        count = joinArea(areas, count, area);
       }
       return count;
     };
 
+    /** Draws normals and depth of one layer, and its shadows with them. */
+    const drawShapes = (layer: number, target: THREE.WebGLRenderTarget) => {
+      camera.layers.set(layer);
+      scene.overrideMaterial = normalMaterial;
+      gl.setRenderTarget(target);
+      gl.render(scene, camera);
+      scene.overrideMaterial = null;
+    };
+    const copy = (from: THREE.RenderTarget, to: THREE.RenderTarget) => {
+      gl.initRenderTarget(to as THREE.WebGLRenderTarget);
+      gl.copyTextureToTexture(from.texture, to.texture);
+      if (from.depthTexture && to.depthTexture)
+        gl.copyTextureToTexture(from.depthTexture, to.depthTexture);
+    };
+    /** Three empties the shadow map before it draws: fill in what stands still. */
+    const refill = () => {
+      const target = gl.getRenderTarget();
+      if (!stillSun || !target || target !== sun?.shadow.map) return;
+      copy(stillSun, target);
+      gl.setRenderTarget(target);
+    };
+
     // A graphics card that restarts forgets every answer.
-    const forget = () => lastView.elements.fill(0);
+    const forget = () => {
+      look.length = 0;
+    };
     gl.domElement.addEventListener("webglcontextrestored", forget);
     let measuring = false;
     scene.onBeforeRender = () => {
@@ -235,43 +300,66 @@ export function ContactShade() {
           Math.min(1, MAX_WIDTH / screen.x) * (strain.level ? 0.5 : 1),
         )
         .round();
-      const resized = pass.width !== screen.x || pass.height !== screen.y;
-      if (resized) pass.setSize(screen.x, screen.y);
+      gl.getDrawingBufferSize(grid);
+      fresh = false;
+      noted = 0;
+      noteMatrix(camera.projectionMatrix);
+      noteMatrix(camera.matrixWorld);
+      note(screen.x);
+      note(screen.y);
+      note(grid.x);
+      note(grid.y);
+      note(gl.toneMappingExposure);
+      note(scene.environment);
+      note(scene.environmentIntensity);
+      stills.length = 0;
       moves.begin();
       scene.traverseVisible(mark);
       moves.end();
+      note(noted);
       if (sun)
         rays
           .setFromMatrixPosition(sun.matrixWorld)
           .sub(at.setFromMatrixPosition(sun.target.matrixWorld))
           .normalize();
-      const all =
-        resized ||
-        moves.count > MANY ||
-        !lastView.equals(camera.projectionMatrix) ||
-        !lastEye.equals(camera.matrixWorld) ||
-        !lastRays.equals(rays);
+      const all = fresh || moves.count > MANY;
+      const { mask } = camera.layers;
+      const canvas = gl.getRenderTarget();
+      scene.matrixWorldAutoUpdate = false;
+      if (fresh) {
+        pass.setSize(screen.x, screen.y);
+        shapes.setSize(screen.x, screen.y);
+        stillShapes.setSize(screen.x, screen.y);
+        picture.setSize(grid.x, grid.y);
+        pdMaterial.uniforms.radius.value =
+          (EDGE * camera.projectionMatrix.elements[0] * pass.width) / 2;
+        drawShapes(STILL, stillShapes);
+        const map = sun?.shadow.map;
+        if (map) {
+          stillSun ??= map.clone();
+          copy(map, stillSun);
+        }
+      }
       if (all) {
         areas[0].min.set(0, 0);
-        areas[0].max.copy(screen);
+        areas[0].max.set(pass.width, pass.height);
       }
       const count = all ? 1 : gather();
       if (count) {
-        lastView.copy(camera.projectionMatrix);
-        lastEye.copy(camera.matrixWorld);
-        lastRays.copy(rays);
-        pdMaterial.uniforms.radius.value =
-          (EDGE * camera.projectionMatrix.elements[0] * pass.width) / 2;
-        const { mask } = camera.layers;
-        camera.layers.set(SOLID);
-        const screenTarget = gl.getRenderTarget();
+        copy(stillShapes, shapes);
+        const { autoClear, clear } = gl;
+        gl.autoClear = false;
+        gl.clear = refill;
+        drawShapes(SOLID, shapes);
+        gl.autoClear = autoClear;
+        gl.clear = clear;
+        gl.shadowMap.autoUpdate = false;
+        contactShade.map.value = pass.gtaoMap;
+        contactShade.grid.value.copy(grid);
         for (let i = 0; i < count; i++) {
           const { min, max } = areas[i];
-          for (const target of targets) {
-            target.scissor.set(min.x, min.y, max.x - min.x, max.y - min.y);
-          }
-          // The first round draws the shapes, and the shadow map with them.
-          (pass as unknown as { _renderGBuffer: boolean })._renderGBuffer = !i;
+          for (const { scissor } of targets)
+            scissor.set(min.x, min.y, max.x - min.x, max.y - min.y);
           pass.render(
             gl,
             pass.gtaoRenderTarget,
@@ -280,23 +368,38 @@ export function ContactShade() {
             false,
           );
         }
-        gl.setRenderTarget(screenTarget);
+        screen.set(grid.x / pass.width, grid.y / pass.height);
+        for (let i = 0; i < count; i++) {
+          const { min, max } = areas[i];
+          min.multiply(screen).floor();
+          max.multiply(screen).ceil().min(grid);
+        }
+        picture.draw(gl, scene, camera, areas, count);
+        gl.setRenderTarget(canvas);
         camera.layers.mask = mask;
-        contactShade.map.value = pass.gtaoMap;
-        contactShade.grid.value.copy(gl.getDrawingBufferSize(grid));
       }
+      scene.matrixWorldAutoUpdate = true;
       // The frame that follows need not draw the shadow map again.
       gl.shadowMap.autoUpdate = false;
       measuring = false;
     };
     scene.onAfterRender = () => {
-      if (!measuring) gl.shadowMap.autoUpdate = true;
+      if (measuring) return;
+      gl.shadowMap.autoUpdate = true;
+      // Clicks look for lots on the first layer.
+      for (const { layers } of stills) layers.enable(0);
     };
     return () => {
       gl.domElement.removeEventListener("webglcontextrestored", forget);
       scene.onBeforeRender = scene.onAfterRender = () => {};
+      scene.remove(picture.sheet);
       contactShade.map.value = null;
       contactShade.grid.value.set(1, 1);
+      for (const target of [shapes, stillShapes, stillSun]) {
+        target?.depthTexture?.dispose();
+        target?.dispose();
+      }
+      picture.dispose();
       pass.dispose();
     };
   }, [gl, scene, camera]);

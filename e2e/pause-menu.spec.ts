@@ -2451,6 +2451,8 @@ test("new zoom input interrupts an active center map transition", async ({
   expect(Number(duringReset[3])).toBeLessThan(Number(beforeReset[3]));
   await board.focus();
   await page.keyboard.press("+");
+  // The step glides to its size.
+  await page.clock.runFor(300);
   const interrupted = await boardView(page);
   expect(Number(interrupted[0])).toBeGreaterThan(Number(duringReset[0]));
   expect(Number(interrupted[3])).toBeGreaterThan(0);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { expect, it } from "vitest";
-import { Moves } from "./moves.js";
+import { joinArea, Moves } from "./moves.js";
 
 const shape = new THREE.SphereGeometry(1);
 const see = (moves: Moves, ...meshes: THREE.Mesh[]) => {
@@ -59,4 +59,27 @@ it("sees a batched house change its model and disappear", () => {
   expect(moves.count).toBe(1);
   see(moves, row);
   expect(moves.count).toBe(0);
+});
+
+it("joins areas that nearly cover each other, and only those", () => {
+  const box = (x: number, y: number, size = 10) =>
+    new THREE.Box2(
+      new THREE.Vector2(x, y),
+      new THREE.Vector2(x + size, y + size),
+    );
+  const areas = [box(0, 0), box(0, 0), box(0, 0)];
+  let count = joinArea(areas, 0, box(0, 0));
+  count = joinArea(areas, count, box(50, 0));
+  // Corners that touch would make one area twice the size.
+  count = joinArea(areas, count, box(9, 9));
+  expect(count).toBe(3);
+  // A car a little farther on, then one thing that covers all.
+  count = joinArea(areas, count, box(2, 0));
+  expect(count).toBe(3);
+  expect(areas[count - 1]).toEqual(
+    new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2(12, 10)),
+  );
+  count = joinArea(areas, count, box(-5, -5, 100));
+  expect(count).toBe(1);
+  expect(areas[0]).toEqual(box(-5, -5, 100));
 });

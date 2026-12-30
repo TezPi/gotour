@@ -263,14 +263,28 @@ only the sun. Meshes that are transparent or draw with their own shader are left
 out, or they would measure as walls. Low graphics skips the pass; so does the
 first-person view, where one even blur of 24 samples stands in for the sun.
 
-The measurement would be about half the cost of a frame, so a pixel keeps its answer.
-`moves.ts` compares every copy of every model with the last frame, and only the
-rectangles around what moved (and the shadow it throws) are measured again. A view
-change, a sun change or more than 64 moves measures the whole screen. A model that
-bends in its own shader would escape `moves.ts`: move or swap it instead. `pace.ts`
-watches the frame rate while ambient life plays: below 45 frames a second the
-measurement drops to half size, and if that is not enough ambient life takes every
-other frame. It never steps back up, so nothing flickers.
+**What stands still is drawn once.** A city is over half a million triangles and
+only its traffic and the pieces of the game move, so `ContactShade` keeps everything
+that `userData={STANDS_STILL}` marks (the city, the lots and their prints) as three
+pictures: normals and depth, the shadow map, and the finished colours with their
+depth (`still-picture.ts`: same shaders, 4x antialiasing and tone mapping as the
+canvas). `moves.ts` compares every copy of every other model with the last frame. A
+frame then takes these steps:
+
+1. Copy the kept shadow map and shapes, and draw the shapes of all else over them.
+2. In the rectangles around what moved, and the shadow it throws, measure the open
+   air again and redraw the picture, so a car still darkens the street below it.
+3. Put the picture and its depth on the canvas and draw all else into it.
+
+A new view, light, print, tint or atmosphere starts all three pictures afresh, at
+about the cost of a frame without them. So never mark a mesh that changes every
+frame, and give the marked ones no other input than `mark` in `contact-shade.tsx`
+compares. A model that bends in its own shader would escape `moves.ts`: move or swap
+it instead. Low graphics and the first-person view draw every mesh the plain way.
+
+`pace.ts` watches the frame rate while ambient life plays: below 45 frames a second
+the measurement drops to half size, and if that is not enough ambient life takes
+every other frame. It never steps back up, so nothing flickers.
 
 Mesh materials are only names (`solid`, `matte`, `glass`, `glow`, `water`,
 `metal`, `trim`): `CityModel.tsx` supplies the real ones, so windows and lamps
