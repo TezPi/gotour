@@ -394,7 +394,10 @@ test("a guest can read each bot level but cannot cycle it", async ({
       .getByRole("group", { name: "Default bot difficulty" })
       .getByRole("radio", { name: "Hard", exact: true })
       .check();
-    await hostRoom.command("settings", () => page.keyboard.press("Escape"));
+    // Not Escape: it first closes the help of the level under the pointer.
+    await hostRoom.command("settings", () =>
+      page.getByRole("button", { name: "Close settings", exact: true }).click(),
+    );
     await expect(guest.locator("#disabled-action-hint")).toContainText(
       "keeps cash for rent",
     );
