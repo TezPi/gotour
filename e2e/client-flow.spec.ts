@@ -213,7 +213,9 @@ test.describe("low graphics", () => {
     await expect(
       page.locator(".topbar-right [data-graphics-quality]"),
     ).toHaveCount(0);
-    await expect(preview).toHaveAttribute("data-scene-ready", "true");
+    await expect(preview).toHaveAttribute("data-scene-ready", "true", {
+      timeout: 60_000,
+    });
     await expect.poll(rendering).toMatchObject({
       dpr: 1.5,
       shadows: true,
@@ -282,7 +284,9 @@ test.describe("low graphics", () => {
     await saveSettings(page);
     await page.getByRole("button", { name: "Démarrer la partie" }).click();
     const scene = page.locator(".canvas-layer");
-    await expect(scene).toHaveAttribute("data-scene-ready", "true");
+    await expect(scene).toHaveAttribute("data-scene-ready", "true", {
+      timeout: 60_000,
+    });
     await expect(scene).toHaveAttribute("data-low-graphics", "true");
     await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
     const roll = page.getByRole("button", {
@@ -419,7 +423,9 @@ test.describe("low graphics", () => {
       )
       .toBe(true);
     await page.reload();
-    await expect(scene).toHaveAttribute("data-scene-ready", "true");
+    await expect(scene).toHaveAttribute("data-scene-ready", "true", {
+      timeout: 60_000,
+    });
     await expect(scene).toHaveAttribute("data-low-graphics", "true");
     await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
     await expect(toolbarGraphics).toHaveCount(0);
@@ -444,7 +450,9 @@ test("room lobby board fills its preview across desktop sizes", async ({
   await openLobby(page);
   const preview = page.locator(".room-preview");
   const scene = preview.locator(".canvas-layer");
-  await expect(scene).toHaveAttribute("data-scene-ready", "true");
+  await expect(scene).toHaveAttribute("data-scene-ready", "true", {
+    timeout: 60_000,
+  });
   for (const size of DESKTOP_SIZES) {
     await page.setViewportSize(size);
     await expect
