@@ -103,6 +103,8 @@ flowchart LR
 - **Playback:** game-event animations play at their normal rate. The Director's
   per-event `playbackRate` applies only to automatic catch-up, through each GSAP
   timeline and the card reading hold. DOM panel transitions use fixed durations.
+  A slow frame counts for its real length, up to 500 ms (`lagSmoothing`), so a
+  device below two frames a second does not fall minutes behind the server.
 - **Catch-up:** one server action arrives as one batch and always plays at the
   normal rate, however many events it holds. Only a view two or more batches
   behind the server plays at 2.5×; beyond 40 queued events, or when the tab was

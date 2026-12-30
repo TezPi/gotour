@@ -1336,9 +1336,9 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
             ).length > ownRolls
           );
         }, previousOwnRolls),
-      // Keep main's server-paced roll allowance; the next own decision is
-      // checked separately below when this roll hands the turn to the bots.
-      { timeout: 60_000 },
+      // The view is idle between two bot turns at the latest; the next own
+      // decision is checked separately below.
+      { timeout: OWN_TURN_TIMEOUT },
     )
     .toBe(true);
   // A legal roll may hand the turn to the bots. Let their server-paced turns

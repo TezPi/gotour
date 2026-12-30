@@ -318,6 +318,24 @@ async function completeProbe(page: Page, trigger: () => Promise<unknown>) {
   await (await response).finished();
 }
 
+/** How many measurements the page has started, answered or not. */
+async function countStartedProbes(page: Page) {
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    let probes = 0;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes("/connection-probe.txt")) {
+        probes += 1;
+        document.documentElement.dataset.startedProbes = String(probes);
+      }
+      return originalFetch(input, init);
+    };
+  });
+  return () =>
+    page.evaluate(() => Number(document.documentElement.dataset.startedProbes));
+}
+
 async function setBrowserOnline(page: Page, online: boolean) {
   await page.evaluate((value) => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value });
@@ -362,7 +380,8 @@ test("the match network button opens Debug directly without requesting a multipl
   await expect.poll(() => match.pingRequests()).toBe(match.metadataRequests());
   await expect(modal.locator(".room-debug-route")).toContainText("GameRoom");
   const previousTime = await page.locator(".match-clock").innerText();
-  await page.clock.runFor(1000);
+  // After a late tick, the next one can still show the same second.
+  await page.clock.runFor(2000);
   await expect(page.locator(".match-clock")).not.toHaveText(previousTime);
   await page.keyboard.press("Escape");
   const gear = modal.getByRole("button", { name: "Réglages", exact: true });
@@ -626,6 +645,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
 test("Cloudflare HTTP ping refreshes every five seconds throughout a visible online match", async ({
   page,
 }) => {
+  const startedProbes = await countStartedProbes(page);
   await page.addInitScript(() => {
     const originalFetch = window.fetch.bind(window);
     let aborts = 0;
@@ -657,6 +677,9 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   const badge = page.locator(".match-network");
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   await freezeClock(page);
+  // A measurement started just before the clock stopped still arrives.
+  const started = await startedProbes();
+  await expect.poll(() => requests).toBe(started);
   const initialRequests = requests;
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 1);
@@ -1052,6 +1075,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
 test("the tiny match badge refreshes its shared sample every five seconds outside Debug", async ({
   page,
 }) => {
+  const startedProbes = await countStartedProbes(page);
   let requests = 0;
   let response: ProbeResponse = FRANKFURT_PROBE;
   await page.route("**/connection-probe.txt**", (route) => {
@@ -1062,6 +1086,9 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
   const badge = page.locator(".match-network");
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   await freezeClock(page);
+  // A measurement started just before the clock stopped still arrives.
+  const started = await startedProbes();
+  await expect.poll(() => requests).toBe(started);
   const initialRequests = requests;
   response = ZURICH_PROBE;
   await completeProbe(page, () => page.clock.runFor(5000));
