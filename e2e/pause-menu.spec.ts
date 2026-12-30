@@ -1633,9 +1633,7 @@ test("board zoom uses wheel and keys, respects fields and dialogs, and persists 
   await page.keyboard.press("+");
   await expect(board).toHaveAttribute("data-board-zoom", "2");
   await page.reload();
-  await expect(board).toHaveAttribute("data-scene-ready", "true", {
-    timeout: 60_000,
-  });
+  await expect(board).toHaveAttribute("data-scene-ready", "true");
   await expect(board).toHaveAttribute("data-board-zoom", "2");
   await board.focus();
   await page.keyboard.press("0");
@@ -2256,9 +2254,7 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await expect(board).toHaveAttribute("data-board-pitch", "0");
   await expect(board).toHaveAttribute("data-board-pan-x", "0");
   await page.reload();
-  await expect(board).toHaveAttribute("data-scene-ready", "true", {
-    timeout: 60_000,
-  });
+  await expect(board).toHaveAttribute("data-scene-ready", "true");
   await zoomBoard(page, -100, 1);
   await openSettings(page);
   await expect(
@@ -2389,7 +2385,9 @@ test("center map eases the whole view home", async ({ page }) => {
                 data.boardPitch,
               ].map(Number),
             );
-            if (performance.now() - started >= 1100) resolve(frames);
+            // Until the view is home: a slow click can outlast the glide.
+            const home = frames.at(-1)?.join() === "1,0,0,0,0";
+            if (home || performance.now() - started >= 60_000) resolve(frames);
             else requestAnimationFrame(sample);
           };
           sample();

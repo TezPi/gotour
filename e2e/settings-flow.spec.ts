@@ -114,13 +114,13 @@ test("legacy preferences migrate intact and shared settings update another open 
   await otherTab.getByLabel("Language", { exact: true }).selectOption("fr");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByLabel("Langue", { exact: true })).toHaveValue("fr");
+  await otherTab.close();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.locator(".personal-settings-trigger").click();
   await expect(
     page.getByRole("radio", { name: "Élevé", exact: true }),
   ).toBeChecked();
-  await otherTab.close();
 });
 
 test("System follows operating-system motion changes while explicit answers survive reload", async ({
@@ -327,7 +327,5 @@ test("savings circle can be enabled from the original card before playing", asyn
   await expect(page.locator(".room-extra-chip")).toHaveText(["31. Tontine"]);
   await page.keyboard.press("Escape");
   await page.locator(".room-lobby .welcome-play").click();
-  await expect(page.locator(".economy-status")).toContainText("Tontine", {
-    timeout: 30_000,
-  });
+  await expect(page.locator(".economy-status")).toContainText("Tontine");
 });

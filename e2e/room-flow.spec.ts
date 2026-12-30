@@ -552,13 +552,11 @@ test("@live legacy drand publishes a future commitment, verifies a live beacon, 
     action: { type: "Roll" },
   });
   await expect
-    .poll(
-      () =>
-        actor.messages.some(
-          (message) =>
-            message.type === "randomness" && message.status === "resolved",
-        ),
-      { timeout: 25_000 },
+    .poll(() =>
+      actor.messages.some(
+        (message) =>
+          message.type === "randomness" && message.status === "resolved",
+      ),
     )
     .toBe(true);
   const resolved = actor.messages.find(
