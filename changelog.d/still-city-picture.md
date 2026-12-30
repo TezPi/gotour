@@ -10,3 +10,5 @@
 
 - On the city maps, the shadow of a house no longer stops short at the edge of
   the next lot.
+- A page left open while a new release comes out reloads itself once when it needs a
+  file of the old one, and returns to its room, instead of turning blank.

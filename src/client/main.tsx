@@ -29,6 +29,15 @@ function ClientApp() {
   );
 }
 
+// A release removes the files of the one before. A page opened earlier misses them,
+// so it starts over; not twice a minute, or a file that is gone for good would loop.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("gotour.restarted"));
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem("gotour.restarted", String(Date.now()));
+  window.location.reload();
+});
+
 createRoot(root).render(
   <StrictMode>
     <ClientApp />
