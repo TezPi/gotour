@@ -171,14 +171,13 @@ async function decisionRoom(
   await page.goto("/");
   await page.getByLabel(/Votre nom de joueur|Player name/).fill(names[0]);
   await page.getByRole("button", { name: /^(Jouer|Play)$/ }).click();
-  const popup = page.locator(".decision-popup[open]");
-  // The panel loads on demand and React reveals it from a timer, which a
+  // The panel and the card moments load on demand, and an event sent before a
+  // moment has mounted is never shown. React reveals them from a timer, which a
   // stopped clock never fires.
-  while (clockFrozen && !(await popup.isVisible())) {
-    await page.clock.runFor(100);
-    await page.waitForTimeout(50);
-  }
-  await expect(popup).toBeVisible();
+  await expect(page.locator(".player-card")).toHaveCount(names.length);
+  await page.waitForLoadState("networkidle");
+  if (clockFrozen) await page.clock.runFor(1000);
+  await expect(page.locator(".decision-popup[open]")).toBeVisible();
   return {
     intents,
     send(events: GameEvent[]) {
