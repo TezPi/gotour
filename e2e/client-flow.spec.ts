@@ -146,7 +146,29 @@ async function minimizeOwnDecision(page: Page, timeout = 60_000) {
 test.describe("low graphics", () => {
   test.use({ deviceScaleFactor: 1.5, reducedMotion: "no-preference" });
 
-  test("persists, changes render cost in place and supports a real roll and reconnect", async ({
+  /** A real match with the longest turns, on the player's first one. */
+  async function reachOwnTurn(page: Page) {
+    await page.getByLabel("Votre nom de joueur").fill("Graphics QA");
+    await openLobby(page);
+    await page.locator(".settings-trigger").click();
+    await page
+      .getByRole("group", { name: "Temps de décision" })
+      .getByRole("radio", { name: "60 s", exact: true })
+      .check();
+    await saveSettings(page);
+    await page.getByRole("button", { name: "Démarrer la partie" }).click();
+    const scene = page.locator(".canvas-layer");
+    await expect(scene).toHaveAttribute("data-scene-ready", "true");
+    await expect(scene).toHaveAttribute("data-low-graphics", "true");
+    const roll = page.getByRole("button", {
+      name: "Lancer les dés",
+      exact: true,
+    });
+    await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
+    return { scene, roll };
+  }
+
+  test("persists and changes render cost in place through a reconnect", async ({
     page,
   }) => {
     await fullGraphics(page);
@@ -268,24 +290,8 @@ test.describe("low graphics", () => {
     await page.keyboard.press("Escape");
     await expect(homeSettings).toBeFocused();
     await chooseLanguage(page, "fr");
-    await page.getByLabel("Votre nom de joueur").fill("Graphics QA");
-    await openLobby(page);
-    await page.locator(".settings-trigger").click();
-    await page
-      .getByRole("group", { name: "Temps de décision" })
-      .getByRole("radio", { name: "60 s", exact: true })
-      .check();
-    await saveSettings(page);
-    await page.getByRole("button", { name: "Démarrer la partie" }).click();
-    const scene = page.locator(".canvas-layer");
-    await expect(scene).toHaveAttribute("data-scene-ready", "true");
-    await expect(scene).toHaveAttribute("data-low-graphics", "true");
+    const { scene, roll } = await reachOwnTurn(page);
     await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
-    const roll = page.getByRole("button", {
-      name: "Lancer les dés",
-      exact: true,
-    });
-    await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
     const low = await rendering();
     expect(low).toMatchObject({ dpr: 1, shadows: false, shadowLights: 0 });
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
@@ -387,16 +393,42 @@ test.describe("low graphics", () => {
     await expect(
       page.getByRole("button", { name: "Menu pause", exact: true }),
     ).toBeFocused();
+    await page.reload();
+    await expect(scene).toHaveAttribute("data-scene-ready", "true");
+    await expect(scene).toHaveAttribute("data-low-graphics", "true");
+    await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
+    await expect(toolbarGraphics).toHaveCount(0);
+    await expect(page.locator(".match-connection")).toHaveAttribute(
+      "data-state",
+      "online",
+    );
+    await expect.poll(rendering).toMatchObject({
+      dpr: 1,
+      shadows: false,
+      shadowLights: 0,
+    });
+    expect(errors).toEqual([]);
+  });
+
+  // Its own match: changing graphics can outlast a turn without a GPU, and the
+  // dialogs of the players that follow cover the board.
+  test("a turned board keeps its view through a real roll and reconnects", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    const { scene, roll } = await reachOwnTurn(page);
     const center = await boardScreenPoint(page, { x: 0, y: 0.3, z: 0 });
     await page.mouse.move(center.x, center.y);
     await page.mouse.down();
     await page.mouse.move(center.x + 80, center.y + 20, { steps: 8 });
     await page.mouse.up();
-    const yaw = await scene.getAttribute("data-board-yaw");
-    expect(Number(yaw)).not.toBe(0);
+    await expect(scene).not.toHaveAttribute("data-board-yaw", "0");
     await page.screenshot({
       path: ".local/verification/board-view-real-roll-1440.png",
     });
+    const yaw = await scene.getAttribute("data-board-yaw");
     await roll.click();
     await expect(scene).toHaveAttribute("data-board-yaw", yaw ?? "");
     await expect
@@ -422,18 +454,10 @@ test.describe("low graphics", () => {
       .toBe(true);
     await page.reload();
     await expect(scene).toHaveAttribute("data-scene-ready", "true");
-    await expect(scene).toHaveAttribute("data-low-graphics", "true");
-    await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
-    await expect(toolbarGraphics).toHaveCount(0);
     await expect(page.locator(".match-connection")).toHaveAttribute(
       "data-state",
       "online",
     );
-    await expect.poll(rendering).toMatchObject({
-      dpr: 1,
-      shadows: false,
-      shadowLights: 0,
-    });
     expect(errors).toEqual([]);
   });
 });
