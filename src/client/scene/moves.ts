@@ -102,3 +102,27 @@ export class Moves {
     this.count += 1;
   }
 }
+
+const both = new THREE.Box2();
+const sizeOf = ({ min, max }: THREE.Box2) => (max.x - min.x) * (max.y - min.y);
+
+/**
+ * Adds an area to the first `count` and returns how many there are then. Two become
+ * one where that is no more to draw.
+ */
+export function joinArea(
+  areas: readonly THREE.Box2[],
+  count: number,
+  area: THREE.Box2,
+) {
+  let left = count;
+  for (let i = left - 1; i >= 0; i--) {
+    both.copy(area).union(areas[i]);
+    if (sizeOf(both) > sizeOf(area) + sizeOf(areas[i])) continue;
+    area.copy(both);
+    left -= 1;
+    areas[i].copy(areas[left]);
+  }
+  areas[left].copy(area);
+  return left + 1;
+}

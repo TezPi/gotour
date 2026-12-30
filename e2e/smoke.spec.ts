@@ -68,3 +68,18 @@ test.describe("Worker routing", () => {
     expect(room.status()).toBe(404);
   });
 });
+
+test("a page that misses a file of an older release starts over by itself", async ({
+  page,
+}) => {
+  let visits = 0;
+  page.on("framenavigated", () => {
+    visits += 1;
+  });
+  await page.route(/\/assets\/Playground-[^/]+\.js$/, (route) =>
+    visits > 1 ? route.continue() : route.fulfill({ status: 404, body: "" }),
+  );
+  await page.goto("/");
+  await expect.poll(() => visits).toBe(2);
+  await expect(page.locator(".welcome-play")).toBeVisible();
+});

@@ -153,6 +153,7 @@ import {
 } from "./monopoly-models.js";
 import { SkyBackdrop } from "./SkyBackdrop.js";
 import "./soft-shadow.js";
+import { STANDS_STILL } from "./still-picture.js";
 import { cityPlastic, SHADOW_TINT } from "./toy-shading.js";
 import { useBoardView } from "./use-board-view.js";
 
@@ -322,11 +323,13 @@ function CityBase({
     <mesh
       geometry={track}
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, LOT_TOP + 0.002, 0]}
+      // Any closer to the prints, and depth rounding cuts shadows short.
+      position={[0, LOT_TOP + 0.0035, 0]}
+      userData={STANDS_STILL}
       receiveShadow
       onAfterRender={onRendered}
     >
-      <shadowMaterial color="#2b2a33" opacity={0.42} depthWrite={false} />
+      <shadowMaterial color="#2b2a33" opacity={0.42} />
     </mesh>
   );
 }
@@ -667,6 +670,7 @@ function TileFace({
     <mesh
       position={[x, LOT_TOP + 0.0015, z]}
       rotation={[-Math.PI / 2, 0, faceRotation(index, boardSize)]}
+      userData={STANDS_STILL}
       receiveShadow
       onClick={(event) => {
         if (preview || !pickable) return;
@@ -756,6 +760,7 @@ function BoardTiles({
       <instancedMesh
         ref={mesh}
         args={[undefined, undefined, MAX_BOARD_SIZE]}
+        userData={STANDS_STILL}
         receiveShadow
         castShadow
         onClick={(event) => {
@@ -1426,7 +1431,7 @@ function PickHighlights({
       transform.scale.set(along - gap, depth - LOT_GAP, 1);
       transform.updateMatrix();
       outlines.setMatrixAt(index, transform.matrix);
-      transform.position.y = LOT_TOP + 0.003;
+      transform.position.y = LOT_TOP + 0.004;
       transform.updateMatrix();
       glow.setMatrixAt(index, transform.matrix);
     });

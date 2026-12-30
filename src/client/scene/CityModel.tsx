@@ -25,6 +25,7 @@ import {
   tileSide,
 } from "./board-layout.js";
 import { citySkyOf, useCity } from "./miniatures.js";
+import { STANDS_STILL } from "./still-picture.js";
 import { cityPlastic } from "./toy-shading.js";
 
 // The ten modelled cities. `tools/art/cities/game.py` writes one GLB per map from
@@ -87,6 +88,7 @@ function batchLayers(
   groups: readonly THREE.Object3D[],
   atmosphere: AtmosphereMode,
   sky: THREE.Texture,
+  still: boolean,
 ): THREE.BatchedMesh[] {
   const layers = new Map<string, Placed[]>();
   for (const group of groups) {
@@ -117,7 +119,7 @@ function batchLayers(
     );
     for (const { geometry, matrix } of placed)
       batch.setMatrixAt(batch.addInstance(ids.get(geometry) ?? 0), matrix);
-    batch.userData.placed = placed;
+    batch.userData = { placed, still };
     return batch;
   });
 }
@@ -139,9 +141,10 @@ function CityLayers({
   const root = useRef<THREE.Group>(null);
   const { invalidate } = useThree();
   const sky = citySkyOf(useCity(map));
+  const still = !drive;
   // Batches are made where they are released: a disposed one cannot be reused.
   useLayoutEffect(() => {
-    const batches = batchLayers(groups, atmosphere, sky);
+    const batches = batchLayers(groups, atmosphere, sky, still);
     root.current?.add(...batches);
     invalidate();
     return () => {
@@ -151,7 +154,7 @@ function CityLayers({
         (batch.material as THREE.Material).dispose();
       }
     };
-  }, [groups, atmosphere, sky, invalidate]);
+  }, [groups, atmosphere, sky, still, invalidate]);
   useFrame(({ clock }) => {
     if (!drive || !root.current) return;
     drive(clock.elapsedTime);
@@ -266,7 +269,11 @@ export function CitySurround({
         groups={yards}
         atmosphere={atmosphere}
       />
-      <mesh position={[0, GROUND, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh
+        position={[0, GROUND, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={STANDS_STILL}
+      >
         <planeGeometry args={[120, 120]} />
         <meshStandardMaterial color="#6d7072" roughness={0.95} />
       </mesh>
