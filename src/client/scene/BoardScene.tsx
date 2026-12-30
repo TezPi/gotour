@@ -157,6 +157,12 @@ import { STANDS_STILL } from "./still-picture.js";
 import { cityPlastic, SHADOW_TINT } from "./toy-shading.js";
 import { useBoardView } from "./use-board-view.js";
 
+/**
+ * The engine budgets animations in real time, so a slow frame counts for its
+ * own length, up to half a second. GSAP's default counts it as 33 ms: below two
+ * frames a second the board ran minutes late and the player's turn timed out.
+ */
+gsap.ticker.lagSmoothing(500, 500);
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
 type BoardProps = {

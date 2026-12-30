@@ -997,3 +997,38 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".chance-dialog")).toHaveCount(0);
 });
+
+test("a device drawing one frame a second still plays a turn at the server's pace", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const draw = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      document.documentElement.dataset.slow
+        ? window.setTimeout(() => draw(callback), 1000)
+        : draw(callback);
+  });
+  const room = await decisionRoom(page);
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+  );
+  await page.evaluate(() => {
+    document.documentElement.dataset.slow = "true";
+  });
+  room.send([
+    {
+      type: "DiceRolled",
+      seat: 1,
+      dice: [2, 4],
+      isDouble: false,
+      purpose: "move",
+    },
+    { type: "PlayerMoved", seat: 1, from: 0, position: 6, steps: 6, laps: 0 },
+    { type: "RentPaid", seat: 1, owner: 0, tile: 6, amount: 20_000 },
+  ]);
+  // The rent shows once the dice and the walk are over: about four seconds on
+  // the server's clock, and minutes when every slow frame counts as a fast one.
+  await expect(page.locator(".player-card").first()).toContainText("2 020 000");
+});
