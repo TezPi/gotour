@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { OWN_TURN_TIMEOUT } from "./turns.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -250,7 +251,7 @@ test("English local match switches language without rejoining or changing game s
   // Bots before this seat play their turns at a readable pace first.
   await expect(
     page.getByRole("button", { name: "Roll the dice", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
   for (const [tile, name] of [
     [13, "Hamburg"],
     [17, "Geneva"],

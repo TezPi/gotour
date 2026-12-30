@@ -12,7 +12,7 @@ export default defineConfig({
   // The 3D board is drawn by the CPU here: on a CI runner one frame can take a
   // second. A step that hangs still fails in two minutes (actionTimeout).
   timeout: 600_000,
-  expect: { timeout: 15_000 },
+  expect: { timeout: 60_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,

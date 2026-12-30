@@ -250,23 +250,29 @@ test("friends see the same starter, then keep the board order after a real roll 
         2,
       );
     }
+    // The dialog closes by itself, sooner than a slow runner looks at one page
+    // after the other: both are watched from before the start.
+    const announced = Promise.all(
+      [page, guest].map((participant) =>
+        participant
+          .locator(".start-order-dialog[open]")
+          .getAttribute("data-starter"),
+      ),
+    );
     await page
       .getByRole("button", { name: "Démarrer la partie", exact: true })
       .click();
-    await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
-    await expect(guest.locator(".start-order-dialog[open]")).toBeVisible();
+    const starters = await announced;
     const first = hostState.created();
     if (!first) throw new Error("Expected live starting state");
-    await expect(guest.locator(".start-order-dialog[open]")).toHaveAttribute(
-      "data-starter",
+    expect(starters).toEqual([
       String(first.activeSeat),
-    );
+      String(first.activeSeat),
+    ]);
     expect(guestState.created()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
-    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0, {
-      timeout: 10_000,
-    });
+    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0);
     await expect(guest.locator(".start-order-dialog[open]")).toHaveCount(0);
     const currentPlayer = first.activeSeat === host.seat ? page : guest;
     const waitingPlayer = currentPlayer === page ? guest : page;
