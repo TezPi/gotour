@@ -97,6 +97,16 @@ export function useRoom(credentials: RoomCredentials | null) {
   const socket = useRef<WebSocket | null>(null);
   const sequence = useRef(0);
   const pendingId = useRef<string | null>(null);
+  /** Room changes asked for while another awaits its answer, sent in turn. */
+  const held = useRef<ClientMessage[]>([]);
+  const lastOp = useRef("");
+  const latestSend = useRef(send);
+  latestSend.current = send;
+  const forgetCommands = useCallback(() => {
+    pendingId.current = null;
+    held.current = [];
+    setPendingOp(null);
+  }, []);
   const requestSync = useRef<(() => void) | null>(null);
   const requestTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -145,8 +155,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       updateConnection("offline");
       setError(null);
       setRandomness(null);
-      setPendingOp(null);
-      pendingId.current = null;
+      forgetCommands();
       return;
     }
     let disposed = false;
@@ -242,8 +251,7 @@ export function useRoom(credentials: RoomCredentials | null) {
                 : message.randomness,
             );
             director.reset(message.snapshot);
-            setPendingOp(null);
-            pendingId.current = null;
+            forgetCommands();
             if (requestTimer.current) clearTimeout(requestTimer.current);
             break;
           case "room-diagnostics":
@@ -275,9 +283,13 @@ export function useRoom(credentials: RoomCredentials | null) {
           case "ack":
           case "reject":
             if (message.id === pendingId.current) {
-              pendingId.current = null;
-              setPendingOp(null);
               if (requestTimer.current) clearTimeout(requestTimer.current);
+              // What followed a refused change counted on it.
+              const [next, ...later] =
+                message.type === "ack" ? held.current : [];
+              forgetCommands();
+              held.current = later;
+              if (next) latestSend.current(next);
             }
             if (message.type === "reject") {
               const reasons: Record<string, readonly [string, string]> = {
@@ -419,8 +431,7 @@ export function useRoom(credentials: RoomCredentials | null) {
         debugController.disconnect(ws);
         requestSync.current = null;
         if (requestTimer.current) clearTimeout(requestTimer.current);
-        setPendingOp(null);
-        pendingId.current = null;
+        forgetCommands();
         if (incompatible) {
           updateConnection("offline");
           return;
@@ -492,7 +503,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       dispose();
       if (disconnect.current === dispose) disconnect.current = null;
     };
-  }, [credentials, retry, debugController]);
+  }, [credentials, retry, debugController, forgetCommands]);
 
   async function leave(): Promise<boolean> {
     if (leavingRequest.current) return false;
@@ -523,8 +534,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       disconnect.current?.();
       setConnection("offline");
       debugController.setConnection("offline");
-      setPendingOp(null);
-      pendingId.current = null;
+      forgetCommands();
       setError(null);
       return true;
     } catch {
@@ -558,15 +568,21 @@ export function useRoom(credentials: RoomCredentials | null) {
     }
     // React may not have rendered the disabled button yet after the first click.
     // Never send a second command while its predecessor is awaiting confirmation.
-    if ("id" in message && pendingId.current) return;
+    // A different room change waits its turn; a double click changes nothing.
+    const op = message.type === "lobby" ? JSON.stringify(message.op) : "";
+    if ("id" in message && pendingId.current) {
+      if (op && op !== lastOp.current) held.current.push(message);
+      if (op) lastOp.current = op;
+      return;
+    }
+    if (!held.current.length) lastOp.current = op;
     setError(null);
     if ("id" in message) {
       pendingId.current = message.id;
       setPendingOp(message.type === "lobby" ? message.op.type : message.type);
       if (requestTimer.current) clearTimeout(requestTimer.current);
       requestTimer.current = setTimeout(() => {
-        pendingId.current = null;
-        setPendingOp(null);
+        forgetCommands();
         setError(
           translate(
             "Votre choix n’a pas été confirmé. La salle est actualisée ; vérifiez le plateau avant de rejouer.",
