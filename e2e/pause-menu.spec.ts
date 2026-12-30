@@ -2363,7 +2363,7 @@ test("center map eases the whole view home", async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem("polytour.lowGraphics", "true"),
   );
-  const match = await enterMatch(page, { realClock: true });
+  const match = await enterMatch(page);
   const board = page.locator(".canvas-layer");
   const reset = page.getByRole("button", {
     name: "Recentrer le plateau",
@@ -2378,70 +2378,35 @@ test("center map eases the whole view home", async ({ page }) => {
     await board.focus();
     for (let step = 0; step < 6; step++) await page.keyboard.press("+");
     await expect(board).toHaveAttribute("data-board-zoom", "1.6");
-    await dragBoard(
-      page,
-      await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      100,
-      60,
-    );
-    await dragBoard(
-      page,
-      await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      80,
-      35,
-      true,
-    );
+    const bounds = await board.boundingBox();
+    if (!bounds) throw new Error("Expected the mounted board");
+    const center = {
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2,
+    };
+    await dragBoard(page, center, 100, 60);
+    await dragBoard(page, center, 80, 35, true);
     const initial = (await boardView(page)).map(Number);
     expect(initial[3]).toBeGreaterThan(0);
     expect(initial[4]).toBeGreaterThan(0);
     expect(Math.abs(initial[1])).toBeGreaterThan(0);
     expect(Math.abs(initial[2])).toBeGreaterThan(0);
-    const recording = board.evaluate(
-      (element) =>
-        new Promise<number[][]>((resolve) => {
-          const frames: number[][] = [];
-          const started = performance.now();
-          const sample = () => {
-            const data = (element as HTMLElement).dataset;
-            frames.push(
-              [
-                data.boardZoom,
-                data.boardPanX,
-                data.boardPanY,
-                data.boardYaw,
-                data.boardPitch,
-              ].map(Number),
-            );
-            // Until the view is home: a slow click can outlast the glide.
-            const home = frames.at(-1)?.join() === "1,0,0,0,0";
-            if (home || performance.now() - started >= 60_000) resolve(frames);
-            else requestAnimationFrame(sample);
-          };
-          sample();
-        }),
-    );
+    // Control time: a slow runner can draw nothing between start and end.
+    await freezeClock(page);
     await reset.click();
-    const frames = await recording;
-    expect(
-      frames.some(
-        (view) =>
-          view[0] > 1 &&
-          view[0] < 1.6 &&
-          Math.abs(view[0] * 10 - Math.round(view[0] * 10)) > 0.001,
-      ),
-    ).toBe(true);
+    await page.clock.runFor(275);
+    const easing = (await boardView(page)).map(Number);
+    expect(easing[0]).toBeGreaterThan(1);
+    expect(easing[0]).toBeLessThan(1.6);
     for (let axis = 1; axis < 5; axis++) {
-      expect(
-        frames.some(
-          (view) =>
-            Math.abs(view[axis]) > 0 &&
-            Math.abs(view[axis]) < Math.abs(initial[axis]),
-        ),
-      ).toBe(true);
+      expect(Math.abs(easing[axis])).toBeGreaterThan(0);
+      expect(Math.abs(easing[axis])).toBeLessThan(Math.abs(initial[axis]));
     }
+    await page.clock.runFor(500);
     await expect
       .poll(async () => (await boardView(page)).map(Number))
       .toEqual([1, 0, 0, 0, 0]);
+    await page.clock.resume();
     await page.screenshot({
       path: `.local/verification/smooth-center-${viewport.width}.png`,
     });

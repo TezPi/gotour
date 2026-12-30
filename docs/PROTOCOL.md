@@ -264,6 +264,10 @@ debug socket has been removed; `/api/health` remains.
   enables actions and resets the retry budget. Failed attempts stop after five
   retries. Expired/refused sockets stop immediately; recovery requests coalesce
   until the snapshot arrives and pending command timers clear on disconnect.
+- The client awaits one `ack`/`reject` at a time. A different `lobby` command
+  asked for meanwhile waits and is sent after the `ack`; a repeated one is
+  dropped, and a `reject`, timeout or disconnect drops all that wait. Game
+  intents never wait: the state they answered may have moved on.
 
 The prototype client requests a fresh snapshot on reconnect rather than buffering
 offline actions. Chat, emotes, accounts, matchmaking and spectator messages in the

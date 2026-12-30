@@ -1,7 +1,13 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import {
+  Canvas,
+  type ThreeEvent,
+  useFrame,
+  useThree,
+} from "@react-three/fiber";
 import gsap from "gsap";
 import {
   type MutableRefObject,
+  memo,
   type RefObject,
   useCallback,
   useDeferredValue,
@@ -594,7 +600,8 @@ function BoardBase({
   );
 }
 
-function TileFace({
+/** Drawn again only when its own face changes: new handlers redraw the board. */
+const TileFace = memo(function TileFace({
   index,
   amount,
   owner,
@@ -702,7 +709,7 @@ function TileFace({
       />
     </mesh>
   );
-}
+});
 
 function BoardTiles({
   state,
@@ -760,6 +767,20 @@ function BoardTiles({
       mesh.current.instanceColor.needsUpdate = true;
   }, [state, selected, targets, transforms, color, neutral, board, size]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
+  const select = useCallback(
+    (event: ThreeEvent<MouseEvent>) => {
+      if (
+        preview ||
+        event.instanceId === undefined ||
+        (targets != null &&
+          (saleBlocked || !targets.includes(event.instanceId)))
+      )
+        return;
+      event.stopPropagation();
+      onSelect(event.instanceId);
+    },
+    [preview, targets, saleBlocked, onSelect],
+  );
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls. */}
@@ -769,17 +790,7 @@ function BoardTiles({
         userData={STANDS_STILL}
         receiveShadow
         castShadow
-        onClick={(event) => {
-          if (
-            preview ||
-            event.instanceId === undefined ||
-            (targets != null &&
-              (saleBlocked || !targets.includes(event.instanceId)))
-          )
-            return;
-          event.stopPropagation();
-          onSelect(event.instanceId);
-        }}
+        onClick={select}
       >
         <boxGeometry />
         <meshStandardMaterial roughness={0.85} />
@@ -3500,14 +3511,16 @@ function SceneContent(props: SceneContentProps) {
               rimIntensity: 0.6,
             };
 
-  const onRendered = () => {
+  // Stable: a new function here redraws the whole board on every React render,
+  // such as the connection measurement every five seconds.
+  const onRendered = useCallback(() => {
     if (rendered.current) return;
     rendered.current = true;
     gl.domElement.dataset.sceneReady = "true";
     gl.domElement
       .closest(".canvas-layer")
       ?.setAttribute("data-scene-ready", "true");
-  };
+  }, [gl]);
 
   return (
     <>
@@ -4089,8 +4102,17 @@ export default function BoardScene(props: BoardProps) {
     };
   }, [isFirstPerson, props.viewLocked]);
 
+  // The match renders more often than its board changes. One lasting handler
+  // keeps the lots, and so the picture, as they are.
+  const latestSelect = useRef(props.onSelect);
+  latestSelect.current = props.onSelect;
+  const onSelect = useCallback(
+    (tile: number) => latestSelect.current(tile),
+    [],
+  );
   const resolvedProps: SceneContentProps = {
     ...props,
+    onSelect,
     zoom,
     pan,
     rotation,

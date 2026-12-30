@@ -424,7 +424,11 @@ test("a drawn escape card explains its use and becomes available on the Island",
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem("polytour.locale", "en"));
-  const room = await decisionRoom(page);
+  // The card closes by itself after eight seconds: time waits for the test.
+  const clockTime = Date.now();
+  await page.clock.install({ time: clockTime - 60 * 60_000 });
+  await page.clock.pauseAt(clockTime);
+  const room = await decisionRoom(page, undefined, undefined, undefined, true);
   room.send([
     { type: "CardDrawn", seat: 0, card: "Escape", kept: true },
     { type: "SentToIsland", seat: 0, reason: "card" },
@@ -443,6 +447,7 @@ test("a drawn escape card explains its use and becomes available on the Island",
     "Keep it: leave the Island for free.",
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.clock.resume();
   const dialog = page.locator('.decision-popup[data-kind="island"][open]');
   await expect(dialog.getByRole("heading")).toHaveText("Leave the Island");
   const escapeButton = dialog

@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
 import type { PublicState } from "../../shared/engine/index.js";
-import { director, useDirector } from "../director/director.js";
+import {
+  director,
+  type SceneAnimator,
+  useDirector,
+} from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import "./StartOrderMoment.css";
@@ -53,7 +57,7 @@ export default function StartOrderMoment() {
       done?.();
     };
     finish.current = complete;
-    return director.registerPresenter({
+    const presenter: SceneAnimator = {
       animate(event, context) {
         if (
           event.type !== "GameCreated" ||
@@ -87,7 +91,21 @@ export default function StartOrderMoment() {
       },
       cancel: complete,
       snap: complete,
-    });
+    };
+    const unregister = director.registerPresenter(presenter);
+    // A match can start before this chunk is on the page. Until the first roll
+    // the opening is still news: play it late rather than never.
+    const { history, viewState, reducedMotion } = director.getSnapshot();
+    const missed = history.find((event) => event.type === "GameCreated");
+    if (missed && viewState?.status === "active" && !viewState.lastRoll)
+      void presenter.animate(missed, {
+        previous: null,
+        next: viewState,
+        upcoming: [],
+        playbackRate: 1,
+        reducedMotion,
+      });
+    return unregister;
   }, []);
 
   useEffect(() => {
