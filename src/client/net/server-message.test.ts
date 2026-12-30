@@ -322,7 +322,8 @@ describe("room debug server envelopes", () => {
           type: "events",
           fromSeq: 1,
           toSeq: 1,
-          events: [{ ...events[1], tile: 40 }],
+          // The largest board has 48 tiles.
+          events: [{ ...events[1], tile: 48 }],
         }),
       ),
     ).toThrow();

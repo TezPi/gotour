@@ -2575,6 +2575,7 @@ describe("Authoritative private rooms", () => {
         type: "CardDrawn",
         seat: host.seat,
         card: CHANCE_CARDS[5],
+        deckKind: "chance",
         kept: false,
       });
       expect(entropy).toHaveBeenCalledOnce();
@@ -3115,8 +3116,9 @@ describe("Authoritative private rooms", () => {
         throw new Error("GameCreated expected");
       original = created.state;
       expect(original.config.festivalDistribution).toBe("random");
-      // The old seed-0 setup shuffles all cities before taking its prefix.
-      expect(original.festivalTiles).toEqual([3, 21, 17]);
+      // Seed 0 shuffles the seats, the Chance pile, the Fortune pile and then all
+      // cities; the random rule takes the first three.
+      expect(original.festivalTiles).toEqual([22, 19, 1]);
     } finally {
       entropy.mockRestore();
     }
