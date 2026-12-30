@@ -143,30 +143,48 @@ async function minimizeOwnDecision(page: Page, timeout = 60_000) {
   }
 }
 
+/** A real match with the longest turns, on the player's first one. */
+async function reachOwnTurn(page: Page, name: string) {
+  await page.getByLabel("Votre nom de joueur").fill(name);
+  await openLobby(page);
+  await page.locator(".settings-trigger").click();
+  await page
+    .getByRole("group", { name: "Temps de décision" })
+    .getByRole("radio", { name: "60 s", exact: true })
+    .check();
+  await saveSettings(page);
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  const scene = page.locator(".canvas-layer");
+  await expect(scene).toHaveAttribute("data-scene-ready", "true");
+  await expect(scene).toHaveAttribute("data-low-graphics", "true");
+  const roll = page.getByRole("button", {
+    name: "Lancer les dés",
+    exact: true,
+  });
+  await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
+  return { scene, roll };
+}
+
+/**
+ * Authored snapshots share the tab with a live match. Once held, the match can
+ * no longer replace them, however long a slow machine takes to check them.
+ */
+async function holdableMatch(page: Page) {
+  let held = false;
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      if (!held || !String(message).includes('"type":"events"'))
+        ws.send(message);
+    });
+  });
+  return () => {
+    held = true;
+  };
+}
+
 test.describe("low graphics", () => {
   test.use({ deviceScaleFactor: 1.5, reducedMotion: "no-preference" });
-
-  /** A real match with the longest turns, on the player's first one. */
-  async function reachOwnTurn(page: Page) {
-    await page.getByLabel("Votre nom de joueur").fill("Graphics QA");
-    await openLobby(page);
-    await page.locator(".settings-trigger").click();
-    await page
-      .getByRole("group", { name: "Temps de décision" })
-      .getByRole("radio", { name: "60 s", exact: true })
-      .check();
-    await saveSettings(page);
-    await page.getByRole("button", { name: "Démarrer la partie" }).click();
-    const scene = page.locator(".canvas-layer");
-    await expect(scene).toHaveAttribute("data-scene-ready", "true");
-    await expect(scene).toHaveAttribute("data-low-graphics", "true");
-    const roll = page.getByRole("button", {
-      name: "Lancer les dés",
-      exact: true,
-    });
-    await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
-    return { scene, roll };
-  }
 
   test("persists and changes render cost in place through a reconnect", async ({
     page,
@@ -290,7 +308,7 @@ test.describe("low graphics", () => {
     await page.keyboard.press("Escape");
     await expect(homeSettings).toBeFocused();
     await chooseLanguage(page, "fr");
-    const { scene, roll } = await reachOwnTurn(page);
+    const { scene, roll } = await reachOwnTurn(page, "Graphics QA");
     await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
     const low = await rendering();
     expect(low).toMatchObject({ dpr: 1, shadows: false, shadowLights: 0 });
@@ -418,7 +436,7 @@ test.describe("low graphics", () => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    const { scene, roll } = await reachOwnTurn(page);
+    const { scene, roll } = await reachOwnTurn(page, "Graphics QA");
     const center = await boardScreenPoint(page, { x: 0, y: 0.3, z: 0 });
     await page.mouse.move(center.x, center.y);
     await page.mouse.down();
@@ -852,10 +870,10 @@ for (const locale of ["fr", "en"] as const) {
   });
 }
 
-test("four-seat UI, settings, legal roll, inspection and refresh", async ({
+test("four-seat UI, settings and decisions fit every desktop size", async ({
   page,
 }) => {
-  // Real bot rounds and the five desktop viewport checks share this budget.
+  const holdMatch = await holdableMatch(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -936,6 +954,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     exact: true,
   });
   await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
+  holdMatch();
   await page
     .getByRole("button", { name: "À propos des dés", exact: true })
     .click();
@@ -1046,8 +1065,8 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     });
   }
   // Synthetic presentation fixture: development levels and a five-choice buy
-  // decision. The Worker remains untouched; restore its snapshot before rolling.
-  const presentationBase = await page.evaluate(async () => {
+  // decision. The Worker remains untouched.
+  await page.evaluate(async () => {
     const modulePath =
       performance
         .getEntriesByType("resource")
@@ -1103,7 +1122,6 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
           .map((property) => property.tile),
       })),
     });
-    return snapshot;
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(
@@ -1293,17 +1311,16 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
       path: `.local/verification/desktop-result-${size.width}.png`,
     });
   }
-  await page.evaluate(async (snapshot) => {
-    const modulePath =
-      performance
-        .getEntriesByType("resource")
-        .find((entry) =>
-          entry.name.includes("/src/client/director/director.ts"),
-        )?.name ?? "/src/client/director/director.ts";
-    const { director } = await import(modulePath);
-    director.reset(snapshot);
-  }, presentationBase);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(errors).toEqual([]);
+});
+
+test("legal roll, inspection and refresh follow the accessibility settings", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  const { roll } = await reachOwnTurn(page, "Raimundo");
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();

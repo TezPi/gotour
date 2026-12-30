@@ -1,5 +1,6 @@
 <!-- internal -->
 ### Fixed
 
-- The browser check of turning the board and rolling starts a match of its own,
-  so a slow machine no longer reaches it after the player's turn has run out.
+- The browser checks of the graphics settings and of the four-player screen no
+  longer outlast the player's turn on a slow machine: their real rolls start in
+  a match of their own, and prepared screens are kept from live events.
