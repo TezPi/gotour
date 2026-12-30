@@ -9,6 +9,7 @@ import type { ServerMessage } from "../src/shared/protocol/index.js";
 import { APP_VERSION } from "../src/shared/version.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { fullGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 
 test.use({ reducedMotion: "reduce" });
@@ -153,6 +154,7 @@ test.describe("low graphics", () => {
   test("persists, changes render cost in place and supports a real roll and reconnect", async ({
     page,
   }) => {
+    await fullGraphics(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     async function openVideoSettings() {
@@ -499,7 +501,6 @@ test("room lobby board fills its preview across desktop sizes", async ({
 test("win conditions follow the settings draft and saved rules in both languages", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
   await page.goto("/");
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Rules check");
@@ -619,7 +620,6 @@ for (const locale of ["fr", "en"] as const) {
   test(`unlimited duration slider, saved rules and gameplay (${locale})`, async ({
     page,
   }) => {
-    test.setTimeout(240_000);
     const command = observeRoomCommands(page);
     let snapshot: PublicState | null = null;
     let rolls = 0;
@@ -831,7 +831,6 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   page,
 }) => {
   // Real bot rounds and the five desktop viewport checks share this budget.
-  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -1715,7 +1714,6 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   page,
 }) => {
   // Software rendering makes controlled clock advances slower than game time.
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.install();
@@ -2130,7 +2128,6 @@ test("the room leader seats a local player, admits a friend, hands over during p
   page,
   browser,
 }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const hostCommand = observeRoomCommands(page);
@@ -2370,60 +2367,75 @@ test("the room leader seats a local player, admits a friend, hands over during p
   expect(errors).toEqual([]);
 });
 
+// The 16 Chance cards, then the 16 Fortune cards; three titles are in both piles.
 const LUCK_CARD_TITLES = {
   fr: [
-    "Grand tour",
-    "Naufrage",
-    "Jet-set",
-    "Direction le championnat",
-    "Bonne fortune",
-    "Stationnement",
-    "Anniversaire",
-    "Contrôle fiscal",
-    "Ange gardien",
-    "Bon de réduction",
-    "Tremblement de terre",
-    "Échange de terrain",
-    "Détour",
-    "Coup de pouce",
-    "Bateau de secours",
-    "Solidarité",
-    "Carte d’évasion",
-    "Vent arrière",
-    "Coupure de courant",
-    "Vente forcée",
-    "Bouclier",
-    "Mécène",
-    "Supporters",
-    "Cadeau",
-    "Rejouez",
+    "Avancez jusqu’au Départ",
+    "Direction le quartier prestigieux",
+    "Direction l’avenue centrale",
+    "Direction la rue voisine",
+    "Service le plus proche",
+    "Gare la plus proche",
+    "Voyage à la première gare",
+    "Gare suivante",
+    "Sortie de prison gratuite",
+    "Reculez de 3 cases",
+    "Allez en prison",
+    "Réparations générales",
+    "Amende pour excès de vitesse",
+    "Dividende de la banque",
+    "Président du conseil",
+    "Prêt immobilier arrivé à terme",
+    "Avancez jusqu’au Départ",
+    "Erreur de la banque en votre faveur",
+    "Frais de médecin",
+    "Vente d’actions",
+    "Sortie de prison gratuite",
+    "Allez en prison",
+    "Fonds de vacances arrivé à terme",
+    "Remboursement d’impôts",
+    "C’est votre anniversaire",
+    "Assurance-vie arrivée à terme",
+    "Frais d’hôpital",
+    "Frais de scolarité",
+    "Honoraires de conseil",
+    "Réparation de voirie",
+    "Deuxième prix de beauté",
+    "Vous héritez",
   ],
   en: [
-    "Grand Tour",
-    "Stranded",
-    "Jet Set",
-    "Championship call",
-    "Windfall",
-    "Parking fine",
-    "Birthday",
-    "Tax audit",
-    "Guardian angel",
-    "Rent coupon",
-    "Earthquake",
-    "Land swap",
-    "Detour",
-    "Contractor",
-    "Rescue boat",
-    "Charity",
-    "Escape card",
-    "Tailwind",
-    "Power cut",
-    "Forced sale",
-    "Shield",
-    "Patron",
-    "Fan trip",
-    "Gift",
-    "Roll again",
+    "Advance to Start",
+    "Advance to Top Estate",
+    "Advance to Central Avenue",
+    "Advance to Early Avenue",
+    "Advance to Nearest Utility",
+    "Advance to Nearest Station",
+    "Trip to First Station",
+    "Advance to Next Station",
+    "Get Out of Jail Free",
+    "Go Back 3 Spaces",
+    "Go to Jail",
+    "General Property Repairs",
+    "Speeding Fine",
+    "Bank Pays Dividend",
+    "Chairman of the Board",
+    "Building Loan Matures",
+    "Advance to Start",
+    "Bank Error in Your Favor",
+    "Doctor's Fee",
+    "From Sale of Stock",
+    "Get Out of Jail Free",
+    "Go to Jail",
+    "Holiday Fund Matures",
+    "Income Tax Refund",
+    "It Is Your Birthday",
+    "Life Insurance Matures",
+    "Pay Hospital Fees",
+    "Pay School Fees",
+    "Receive Consultancy Fee",
+    "Street Repair Assessment",
+    "Second Prize in Beauty Contest",
+    "You Inherit 100 k",
   ],
 } as const;
 
@@ -2444,20 +2456,19 @@ for (const locale of ["fr", "en"] as const) {
     const catalogue = help.locator(".help-cards");
     await expect(
       catalogue.getByRole("heading", {
-        name: locale === "fr" ? "Cartes Surprise" : "Luck cards",
+        name:
+          locale === "fr" ? "Cartes Chance & Destin" : "Chance & Fortune cards",
         exact: true,
       }),
     ).toBeVisible();
-    await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    await expect(catalogue.locator(".luck-card-button")).toHaveCount(32);
     const detail = page.locator(".luck-card-dialog");
     const closeCard = detail.locator(".luck-card-close");
     const backToCards = detail.locator(".luck-card-back");
     const backLabel = locale === "fr" ? "Retour aux cartes" : "Back to cards";
-    for (const title of LUCK_CARD_TITLES[locale]) {
-      const card = catalogue
-        .locator(".luck-card-button")
-        .filter({ hasText: title });
-      await expect(card).toHaveCount(1);
+    for (const [index, title] of LUCK_CARD_TITLES[locale].entries()) {
+      const card = catalogue.locator(".luck-card-button").nth(index);
+      await expect(card.locator("strong")).toHaveText(title);
       await card.click();
       await expect(detail).toBeVisible();
       await expect(
@@ -2502,7 +2513,7 @@ for (const locale of ["fr", "en"] as const) {
     await helpTrigger.click();
     await expect(help).toBeVisible();
     await expect(detail).not.toBeVisible();
-    await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    await expect(catalogue.locator(".luck-card-button")).toHaveCount(32);
     const lastCard = catalogue.locator(".luck-card-button").last();
     await lastCard.click();
     await expect(
@@ -2548,6 +2559,8 @@ for (const startLandingBonus of [undefined, true]) {
           economyRule: "prototype",
           boardRule: "legacy",
           escapeCard: false,
+          // Rooms saved before the two piles draw from one deck of 25 cards.
+          cardDeck: undefined,
         },
         activeSeat: 0,
         pending: {

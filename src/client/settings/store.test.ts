@@ -256,10 +256,8 @@ describe("local settings", () => {
   it("preserves a page's title when unrelated preferences change", async () => {
     const store = await setup();
     await import("../i18n.js");
-    expect(store.document.title).toBe(
-      "Polytour - Online Multiplayer Board Game",
-    );
-    const pageTitle = "404 · You've taken a wrong turn · Polytour";
+    expect(store.document.title).toBe("GoTour - Online Multiplayer Board Game");
+    const pageTitle = "404 · You've taken a wrong turn · GoTour";
     store.document.title = pageTitle;
     store.updateSettings({
       graphics: "low",
@@ -280,7 +278,7 @@ describe("local settings", () => {
     expect(store.document.title).toBe(pageTitle);
     store.updateSettings({ locale: "fr" });
     expect(store.document.title).toBe(
-      "Polytour - Jeu de plateau multijoueur en ligne",
+      "GoTour - Jeu de plateau multijoueur en ligne",
     );
     expect(store.document.documentElement.lang).toBe("fr");
   });

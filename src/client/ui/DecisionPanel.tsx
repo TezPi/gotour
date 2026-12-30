@@ -846,6 +846,19 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
+/**
+ * Enter and Space on a focused button work that button. Without this, tabbing to
+ * Minimize or to a locked hotel and pressing Enter bought the city instead. The
+ * choice already made still confirms, and a toolbar button left focused by a
+ * mouse click does not take the shortcut away.
+ */
+function worksItself(control: Element | null): boolean {
+  if (!control) return false;
+  return control.closest(".decision-popup")
+    ? !control.matches('[aria-pressed="true"], [aria-selected="true"]')
+    : control.matches(":focus-visible");
+}
+
 function hasExternalDialogOpen(): boolean {
   return Boolean(
     document.querySelector(
@@ -1284,6 +1297,7 @@ export default function DecisionPanel({
               ...(decline ? [decline] : []),
             ];
 
+  const arrowedFrom = useRef<Element | null>(null);
   const kbRef = useRef<{ onKeyDown: (event: KeyboardEvent) => void }>({
     onKeyDown: () => {},
   });
@@ -1309,6 +1323,13 @@ export default function DecisionPanel({
     const isConfirm = key === "Enter" || key === " ";
     if (!isPrev && !isNext && !isConfirm) return;
     if (isConfirm && event.repeat) return;
+    const control =
+      event.target instanceof Element
+        ? event.target.closest("button, a[href], summary, [role='button']")
+        : null;
+    // Arrows move the choice away from the focused button, so Enter confirms it.
+    if (!isConfirm) arrowedFrom.current = control;
+    else if (control !== arrowedFrom.current && worksItself(control)) return;
 
     // 1. Dismissed modal resume bar: Enter/Space reopens it.
     if (

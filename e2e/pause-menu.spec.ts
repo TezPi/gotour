@@ -32,6 +32,7 @@ import {
 } from "../src/shared/protocol/room-diagnostics.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { fullGraphics } from "./graphics.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -471,6 +472,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     probeRequests += 1;
     return route.fulfill(FRANKFURT_PROBE);
   });
+  await fullGraphics(page);
   const match = await enterMatch(page);
   const roomCredentials = await page.evaluate(() =>
     sessionStorage.getItem("polytour-room-v1"),
@@ -1082,7 +1084,7 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
   await expect.poll(() => requests).toBe(beforeClosing + 1);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   const beforeScreenshots = requests;
-  for (const viewport of [...DESKTOP_SIZES, { width: 390, height: 844 }]) {
+  for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.clock.runFor(250);
     const rect = await badge.boundingBox();
@@ -1125,6 +1127,9 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
       path: `.local/verification/match-network-${viewport.width}.png`,
     });
   }
+  // The portrait layout has no spare corner: the ping stays in the Debug tab.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(badge).toBeHidden();
   expect(requests - beforeScreenshots).toBeLessThanOrEqual(1);
   expect(match.metadataRequests()).toBe(0);
   expect(match.pingRequests()).toBe(0);

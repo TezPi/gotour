@@ -92,7 +92,8 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
   const matchToggle = page
     .locator(".game-tools")
     .getByRole("button", { name: "Streamer mode", exact: true });
-  await expect(page.locator(".game-tools button").first()).toHaveAccessibleName(
+  // Right after the lighting button.
+  await expect(page.locator(".game-tools button").nth(1)).toHaveAccessibleName(
     "Streamer mode",
   );
   await expect(matchToggle).toHaveAttribute("aria-pressed", "true");

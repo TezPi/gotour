@@ -89,7 +89,6 @@ for (const locale of ["fr", "en"] as const) {
   test(`bot difficulty is visible, saved and frozen in a real ${locale} game`, async ({
     page,
   }) => {
-    test.setTimeout(180_000);
     const room = observeRoom(page);
     const words =
       locale === "fr"

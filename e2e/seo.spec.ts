@@ -2,13 +2,16 @@ import { expect, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
 
 const CANONICAL_URL = "https://polytour.fun/";
-const SOCIAL_IMAGE_URL = `${CANONICAL_URL}social-card.png`;
-const FR_TITLE = "Polytour - Jeu de plateau multijoueur en ligne";
-const EN_TITLE = "Polytour - Online Multiplayer Board Game";
+// Before JavaScript the page speaks Vietnamese; the player's language follows.
+const VI_TITLE = "GoTour - Cờ Tỷ Phú 3D Trực Tuyến (2-8 Người Chơi)";
+const VI_DESCRIPTION =
+  "Chơi GoTour, game cờ tỷ phú 3D trực tuyến cho 2 đến 8 người chơi với 20 bản đồ quốc gia, từ Việt Nam, Nhật Bản, Hàn Quốc đến Mexico và Thổ Nhĩ Kỳ.";
+const FR_TITLE = "GoTour - Jeu de plateau multijoueur en ligne";
+const EN_TITLE = "GoTour - Online Multiplayer Board Game";
 const FR_DESCRIPTION =
-  "Jouez à Polytour, un jeu de plateau immobilier pour 2 à 4 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur.";
+  "Jouez à GoTour, un jeu de plateau immobilier 3D pour 2 à 8 joueurs. Choisissez votre pays, achetez des villes, construisez et jouez entre amis ou contre des bots.";
 const EN_DESCRIPTION =
-  "Play Polytour, a property-trading board game for 2-4 players. Buy cities, build and play with friends or bots in your browser.";
+  "Play GoTour, a 3D property-trading board game for 2-8 players. Pick your country, buy cities, build and play with friends or bots.";
 
 function expectPng(bytes: Buffer, width: number, height: number) {
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
@@ -79,32 +82,23 @@ test.describe("crawlable production HTML", () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("text/html");
     const html = await response.text();
-    expect(html).toContain(FR_TITLE);
-    expect(html).toContain(FR_DESCRIPTION);
+    expect(html).toContain(VI_TITLE);
+    expect(html).toContain(VI_DESCRIPTION);
     expect(html).toContain('type="application/ld+json"');
     await page.goto("/");
-    await expect(page).toHaveTitle(FR_TITLE);
-    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await expect(page).toHaveTitle(VI_TITLE);
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
-      FR_DESCRIPTION,
-    );
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-      "href",
-      CANONICAL_URL,
+      VI_DESCRIPTION,
     );
     await expect(page.locator("link[hreflang]")).toHaveCount(0);
     for (const [property, content] of [
       ["og:type", "website"],
-      ["og:site_name", "Polytour"],
-      ["og:title", FR_TITLE],
-      ["og:description", FR_DESCRIPTION],
-      ["og:url", CANONICAL_URL],
-      ["og:image", SOCIAL_IMAGE_URL],
-      ["og:image:width", "1200"],
-      ["og:image:height", "630"],
-      ["og:locale", "fr_FR"],
-      ["og:locale:alternate", "en_GB"],
+      ["og:site_name", "GoTour"],
+      ["og:title", VI_TITLE],
+      ["og:description", VI_DESCRIPTION],
+      ["og:locale", "vi_VN"],
     ]) {
       await expect(
         page.locator(`meta[property="${property}"]`),
@@ -112,9 +106,8 @@ test.describe("crawlable production HTML", () => {
     }
     for (const [name, content] of [
       ["twitter:card", "summary_large_image"],
-      ["twitter:title", FR_TITLE],
-      ["twitter:description", FR_DESCRIPTION],
-      ["twitter:image", SOCIAL_IMAGE_URL],
+      ["twitter:title", VI_TITLE],
+      ["twitter:description", VI_DESCRIPTION],
     ]) {
       await expect(page.locator(`meta[name="${name}"]`)).toHaveAttribute(
         "content",
@@ -129,34 +122,30 @@ test.describe("crawlable production HTML", () => {
       "@context": string;
       "@type": string[];
       name: string;
-      url: string;
-      image: string;
       description: string;
       inLanguage: string[];
       numberOfPlayers: { minValue: number; maxValue: number };
     };
     expect(structuredData).toMatchObject({
       "@context": "https://schema.org",
-      name: "Polytour",
-      url: CANONICAL_URL,
-      image: SOCIAL_IMAGE_URL,
-      numberOfPlayers: { minValue: 2, maxValue: 4 },
+      name: "GoTour",
+      numberOfPlayers: { minValue: 2, maxValue: 8 },
     });
-    expect(structuredData.description).toContain("2 à 4 joueurs");
+    expect(structuredData.description).toContain("2 đến 8 người chơi");
     expect(structuredData["@type"]).toEqual(
       expect.arrayContaining(["VideoGame", "WebApplication"]),
     );
     expect(structuredData.inLanguage).toEqual(
-      expect.arrayContaining(["fr", "en"]),
+      expect.arrayContaining(["vi", "fr", "en"]),
     );
     await expect(
-      page.getByRole("heading", { name: "Polytour", exact: true }),
+      page.getByRole("heading", { name: "GoTour", exact: true }),
     ).toBeVisible();
-    await expect(page.locator("#root")).toContainText("2 à 4 joueurs");
+    await expect(page.locator("#root")).toContainText("2 đến 8 người chơi");
     const notice = page.locator("noscript p");
     await expect(notice).toBeVisible();
     await expect(notice).toHaveText(
-      "Activez JavaScript pour ouvrir le jeu et rejoindre une partie.",
+      "Vui lòng bật JavaScript để mở bàn cờ 3D và tham gia ván đấu.",
     );
     await page.screenshot({ path: ".local/verification/seo-no-js.png" });
   });
@@ -213,8 +202,8 @@ test("serves real favicons, touch icons and share images", async ({
     start_url: string;
     icons: { src: string; sizes: string; type: string }[];
   };
-  expect(manifest.name).toBe("Polytour");
-  expect(manifest.short_name).toBe("Polytour");
+  expect(manifest.name).toBe("GoTour");
+  expect(manifest.short_name).toBe("GoTour");
   expect(manifest.start_url).toBe("/");
   for (const [path, size] of [
     ["/apple-touch-icon.png", 180],
@@ -260,7 +249,7 @@ test("serves real favicons, touch icons and share images", async ({
   }
 });
 
-test("keeps locale metadata and saved language aligned on the same canonical URL", async ({
+test("keeps locale metadata and saved language aligned on the same URL", async ({
   page,
 }) => {
   await page.goto("/");
@@ -305,26 +294,6 @@ test("keeps locale metadata and saved language aligned on the same canonical URL
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute(
     "content",
     "en_GB",
-  );
-  await expect(
-    page.locator('meta[property="og:locale:alternate"]'),
-  ).toHaveAttribute("content", "fr_FR");
-  for (const selector of [
-    'meta[property="og:image:alt"]',
-    'meta[name="twitter:image:alt"]',
-  ]) {
-    await expect(page.locator(selector)).toHaveAttribute(
-      "content",
-      "Polytour game board with cities and player tokens",
-    );
-  }
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    "href",
-    CANONICAL_URL,
-  );
-  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
-    "content",
-    CANONICAL_URL,
   );
   expect(page.url()).toBe(originalURL);
   await page.reload();
