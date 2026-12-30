@@ -336,6 +336,11 @@ test.describe("low graphics", () => {
     const standard = await rendering();
     // Solo settings now pause the match, including its ambient scene motion.
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
+    // Connection measurements repaint their badge, never the still board.
+    const { drawn: still } = await rendering();
+    for (let probe = 0; probe < 2; probe++)
+      await page.waitForResponse("**/connection-probe.txt**");
+    expect((await rendering(true)).drawn).toBe(still);
     expect(standard.width).toBe(Math.floor(low.width * 1.5));
     expect(standard.height).toBe(Math.floor(low.height * 1.5));
     expect(standard.frustum).toEqual(low.frustum);
@@ -1544,6 +1549,11 @@ test("desktop room controls fit, create and join preserve the host settings", as
     .getByRole("group", { name: "Durée de partie" })
     .getByRole("radio", { name: "20 min", exact: true })
     .check();
+  // Three pages are checked during the first turn: leave it the longest time.
+  await page
+    .getByRole("group", { name: "Temps de décision" })
+    .getByRole("radio", { name: "60 s", exact: true })
+    .check();
   await hostCommand("settings", () => saveSettings(page));
   await expect(page.locator(".lobby-seats")).toBeVisible();
   const code = await page.locator(".room-code-block strong").innerText();
@@ -1670,7 +1680,12 @@ test("desktop room controls fit, create and join preserve the host settings", as
     expect([0, 1, 2]).toContain(activeSeat);
     const players = [page, second, third];
     const names = ["Alice", "Bo", "Cam"];
-    for (const [seat, participant] of players.entries()) {
+    // The active player's choice expires, so it comes first.
+    for (const seat of [
+      activeSeat,
+      ...[0, 1, 2].filter((s) => s !== activeSeat),
+    ]) {
+      const participant = players[seat];
       await expect(participant.locator(".player-card.active")).toHaveAttribute(
         "data-seat",
         String(activeSeat),
