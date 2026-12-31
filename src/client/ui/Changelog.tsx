@@ -140,8 +140,8 @@ export default function Changelog() {
                 </h2>
                 <p id={`${id}-note`}>
                   {t(
-                    "Le journal des versions de Polytour",
-                    "Polytour release history",
+                    "Le journal des versions de GoTour",
+                    "GoTour release history",
                   )}
                 </p>
               </div>

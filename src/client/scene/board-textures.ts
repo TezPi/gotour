@@ -56,7 +56,7 @@ import {
 const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
-const DISPLAY_FONT =
+export const DISPLAY_FONT =
   "'Paytone One', 'Segoe UI Black', 'Arial Black', system-ui, sans-serif";
 const LABEL_FONT = "'Segoe UI', 'Trebuchet MS', system-ui, sans-serif";
 const WHEEL_COLORS = [
@@ -112,7 +112,7 @@ export function boardAmount(value: number, locale: Locale) {
 }
 
 /** Largest font size up to `size` that fits `text` within `maxWidth`. */
-function fitText(
+export function fitText(
   context: Context,
   text: string,
   x: number,

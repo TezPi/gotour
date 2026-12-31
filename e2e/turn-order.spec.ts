@@ -209,6 +209,40 @@ for (const size of SIZES) {
   }
 }
 
+test("a match started before the reveal has loaded still shows who starts", async ({
+  page,
+  request,
+}) => {
+  const observed = observeState(page);
+  const response = await request.post("/api/rooms", {
+    data: { name: "Alice", bots: 1, config: { decisionSeconds: 60 } },
+  });
+  const credentials: RoomCredentials = await response.json();
+  await page.addInitScript((session) => {
+    sessionStorage.setItem("polytour-room-v1", JSON.stringify(session));
+    localStorage.setItem("polytour.locale", "fr");
+  }, credentials);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/StartOrderMoment[^/]*\.(tsx|js)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Démarrer la partie", exact: true })
+    .click();
+  await expect(page.locator(".player-card")).toHaveCount(2);
+  release();
+  await expect(page.locator(".start-order-dialog[open]")).toHaveAttribute(
+    "data-starter",
+    String(observed.created()?.activeSeat),
+  );
+  await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0);
+});
+
 test("friends see the same starter, then keep the board order after a real roll and reconnect", async ({
   page,
   browser,
@@ -250,23 +284,29 @@ test("friends see the same starter, then keep the board order after a real roll 
         2,
       );
     }
+    // The dialog closes by itself, sooner than a slow runner looks at one page
+    // after the other: both are watched from before the start.
+    const announced = Promise.all(
+      [page, guest].map((participant) =>
+        participant
+          .locator(".start-order-dialog[open]")
+          .getAttribute("data-starter"),
+      ),
+    );
     await page
       .getByRole("button", { name: "Démarrer la partie", exact: true })
       .click();
-    await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
-    await expect(guest.locator(".start-order-dialog[open]")).toBeVisible();
+    const starters = await announced;
     const first = hostState.created();
     if (!first) throw new Error("Expected live starting state");
-    await expect(guest.locator(".start-order-dialog[open]")).toHaveAttribute(
-      "data-starter",
+    expect(starters).toEqual([
       String(first.activeSeat),
-    );
+      String(first.activeSeat),
+    ]);
     expect(guestState.created()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
-    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0, {
-      timeout: 10_000,
-    });
+    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0);
     await expect(guest.locator(".start-order-dialog[open]")).toHaveCount(0);
     const currentPlayer = first.activeSeat === host.seat ? page : guest;
     const waitingPlayer = currentPlayer === page ? guest : page;

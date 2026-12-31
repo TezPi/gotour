@@ -16,7 +16,7 @@ import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
 import { useHouseRows } from "./house-rows.js";
-import { useScenery } from "./miniatures.js";
+import { useBuildings } from "./miniatures.js";
 import { CountryCenterpiece } from "./monopoly-models.js";
 import {
   avenuePoint,
@@ -93,7 +93,7 @@ function TownBuildings({
   const size = boardSizeOf(boardConfig);
   const countryMap = boardConfig?.countryMap ?? DEFAULT_COUNTRY_MAP;
   const theme = getCountryMap(countryMap);
-  const scenery = useScenery();
+  const scenery = useBuildings(countryMap);
   const plots = townPlots({ boardRule: rule, boardSize: size });
   const board = getBoard({ boardRule: rule, boardSize: size });
   const houses = useHouseRows(atmosphere, board, countryMap);

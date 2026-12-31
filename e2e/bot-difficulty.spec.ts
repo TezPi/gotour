@@ -89,7 +89,6 @@ for (const locale of ["fr", "en"] as const) {
   test(`bot difficulty is visible, saved and frozen in a real ${locale} game`, async ({
     page,
   }) => {
-    test.setTimeout(180_000);
     const room = observeRoom(page);
     const words =
       locale === "fr"
@@ -352,7 +351,7 @@ test("a guest can read each bot level but cannot cycle it", async ({
     await guest.getByRole("button", { name: "Join", exact: true }).click();
     await expect(
       guest.locator(".lobby-connection .connection-dot"),
-    ).toHaveAttribute("data-state", "online", { timeout: 30_000 });
+    ).toHaveAttribute("data-state", "online");
     await expect(guest.locator(".seat-bot-difficulty")).toHaveCount(2);
     for (const button of await guest.locator(".seat-bot-difficulty").all()) {
       await expect(button).toBeDisabled();
@@ -395,7 +394,10 @@ test("a guest can read each bot level but cannot cycle it", async ({
       .getByRole("group", { name: "Default bot difficulty" })
       .getByRole("radio", { name: "Hard", exact: true })
       .check();
-    await hostRoom.command("settings", () => page.keyboard.press("Escape"));
+    // Not Escape: it first closes the help of the level under the pointer.
+    await hostRoom.command("settings", () =>
+      page.getByRole("button", { name: "Close settings", exact: true }).click(),
+    );
     await expect(guest.locator("#disabled-action-hint")).toContainText(
       "keeps cash for rent",
     );

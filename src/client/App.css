@@ -3202,6 +3202,84 @@ button.seat-open:is(:disabled, [aria-disabled="true"]) {
 .welcome-copy .join-form .button {
   min-height: 40px;
 }
+/* Laptop screens (1280x720 to 1536x864): the whole form fits without scrolling. */
+@media (min-width: 1051px) and (max-height: 895px) {
+  .lobby-shell .topbar {
+    height: 64px;
+  }
+  .welcome-grid {
+    min-height: calc(100svh - 92px);
+    padding-block: 0 8px;
+  }
+  .welcome-world {
+    height: calc(100svh - 104px);
+    max-height: 700px;
+  }
+  .welcome-board-preview {
+    margin-bottom: 24px;
+  }
+  .welcome-quick-settings {
+    padding-block: 12px;
+  }
+  .welcome-setup-title {
+    margin-bottom: 8px;
+  }
+  .welcome-copy {
+    padding-block: 12px;
+  }
+  /* The pickers below say the same with their own counts. */
+  .welcome-copy .travel-stamp {
+    display: none;
+  }
+  .welcome-copy .welcome-intro {
+    margin: 2px 0 8px;
+  }
+  .welcome-copy .welcome-form > input {
+    padding-block: 7px;
+    margin-bottom: 7px;
+  }
+  .welcome-copy :is(.country-picker, .player-count-picker, .board-size-picker) {
+    margin-bottom: 7px;
+  }
+  .welcome-copy
+    :is(.country-picker, .player-count-picker, .board-size-picker)
+    legend {
+    margin-bottom: 5px;
+  }
+  /* Leaves room for the event badge on the first card. */
+  .welcome-copy .country-picker legend {
+    margin-bottom: 9px;
+  }
+  .welcome-copy .country-card {
+    min-height: 25px;
+  }
+  .welcome-copy .country-picker-grid {
+    gap: 3px 4px;
+  }
+  .welcome-copy .player-count-pill {
+    height: 30px;
+  }
+  .welcome-copy .board-size-pill {
+    min-height: 36px;
+    padding-block: 2px;
+  }
+  .welcome-copy .join-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+  .welcome-copy .join-form > label {
+    margin-bottom: 0;
+    max-width: 84px;
+    line-height: 1.2;
+  }
+  .lobby-shell .lobby-footer {
+    padding-bottom: 8px;
+  }
+}
 
 /* Room Lobby: Country + Player Count quick switcher & compact 5-8 seat cards */
 .room-lobby[data-many="true"] {

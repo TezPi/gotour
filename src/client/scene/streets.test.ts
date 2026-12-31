@@ -22,6 +22,12 @@ describe("streets and figures", () => {
       }
     }
   });
+  it("alternates the few house designs a modelled city brings", () => {
+    const board = getBoard({ boardRule: "country", boardSize: 32 });
+    const cities = streetStyles(board, "gr", 2).filter((id) => id !== -1);
+    expect(cities.slice(0, 4)).toEqual([0, 1, 0, 1]);
+    expect(new Set(streetStyles(board, "th", 1))).toEqual(new Set([-1, 0]));
+  });
   it("keeps the whole monument pedestal inside the traffic circle", () => {
     const { offset, width, depth, radius } = CENTERPIECE;
     for (let i = 0; i < 360; i++) {

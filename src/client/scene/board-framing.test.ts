@@ -66,6 +66,23 @@ describe("player board framing", () => {
     frameBoard(camera, 1440, 900, false, 1.346);
     expect(camera.zoom).toBe(1.346);
   });
+  it("frames a modelled city in the true isometry of its design", () => {
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera(), true);
+    const straight = new THREE.Quaternion();
+    frameBoard(camera, 1920, 1080, false, 1, undefined, 1, straight, true);
+    camera.updateMatrixWorld();
+    const at = (x: number, z: number) => {
+      const point = new THREE.Vector3(x, LOT_TOP, z).project(camera);
+      return [(point.x + 1) * 960, (1 - point.y) * 540];
+    };
+    // Measured on the design files at 1920x1080: 102.9 px per unit.
+    const [left, top] = at(0, 0);
+    const [x, y] = at(1, 0);
+    expect(left).toBeCloseTo(960, 0);
+    expect(Math.abs(top - 548)).toBeLessThan(1);
+    expect(x - left).toBeCloseTo(102.9 * Math.SQRT1_2, 0);
+    expect((x - left) / (y - top)).toBeCloseTo(Math.sqrt(3), 3);
+  });
   it("turns gently and bounds pitch without accumulating full turns", () => {
     const gentle = rotateBoardOrientation(DEFAULT_BOARD_ORIENTATION, 120, 60);
     expect(gentle.yaw).toBeGreaterThan(0);

@@ -399,7 +399,7 @@ const VI_DICT: Readonly<Record<string, string>> = {
   Changed: "Thay đổi",
   Fixed: "Sửa lỗi",
   "What's new": "Có gì mới",
-  "Polytour release history": "Lịch sử phiên bản Polytour",
+  "GoTour release history": "Lịch sử phiên bản GoTour",
   "Close changelog": "Đóng nhật ký cập nhật",
   "Release history": "Lịch sử phiên bản",
   "Release notes are shown in their original English.":

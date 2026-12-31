@@ -1,7 +1,12 @@
-import { useLoader } from "@react-three/fiber";
+import { buildGraph, type ObjectMap, useLoader } from "@react-three/fiber";
 import { use, useMemo } from "react";
-import { Mesh } from "three";
+import { type Material, Mesh, type Object3D, type Texture } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  type CityMapId,
+  type CountryMapId,
+  isCityMapId,
+} from "../../shared/board/index.js";
 
 // gltfjsx node layout, adapted for R3F's shared loader and instanced scenery.
 // The cache owns geometry. Instances only own transforms and materials.
@@ -50,4 +55,68 @@ export function useScenery() {
       parasol: mesh(nodes, "parasol_canvas").geometry,
     };
   }, [nodes]);
+}
+
+type Nodes = ObjectMap["nodes"];
+const cities = new Map<CityMapId, Promise<Nodes>>();
+
+/** City lots are painted once in this face; a slow font never holds them back. */
+const nameFont = () =>
+  Promise.race([
+    document.fonts
+      .load("800 40px 'Be Vietnam Pro'", "Aạğ")
+      .catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 2_500)),
+  ]);
+
+/** The model file of a city map, or null for the maps drawn in code. */
+export function useCity(map: CityMapId): Nodes;
+export function useCity(map: CountryMapId): Nodes | null;
+export function useCity(map: CountryMapId): Nodes | null {
+  if (!isCityMapId(map)) return null;
+  let city = cities.get(map);
+  if (!city) {
+    city = Promise.all([
+      loadDecoder().then(({ MeshoptDecoder }) =>
+        new GLTFLoader()
+          .setMeshoptDecoder(MeshoptDecoder)
+          .loadAsync(`/assets/cities/${map}.glb`),
+      ),
+      nameFont(),
+    ]).then(async ([{ scene, parser }]) => {
+      const { nodes } = buildGraph(scene);
+      nodes.city.userData.sky = await parser.getDependency("texture", 0);
+      return nodes;
+    });
+    cities.set(map, city);
+  }
+  return use(city);
+}
+
+/** The picture of open sky that shades a city's streets (`cityPlastic`). */
+export function citySkyOf(nodes: Nodes): Texture {
+  return nodes.city.userData.sky;
+}
+
+/** One building of a city file, split like the shared miniatures. */
+export function cityBuilding(node: Object3D) {
+  const layer = (name: string) => {
+    const part = node.children.find(
+      (child) =>
+        child instanceof Mesh && (child.material as Material).name === name,
+    );
+    if (!(part instanceof Mesh)) throw new Error(`Missing layer: ${name}`);
+    return part.geometry;
+  };
+  return { body: layer("solid"), trim: layer("trim"), glass: layer("glass") };
+}
+
+/** The shared scenery, with the hotel a city map brings along. */
+export function useBuildings(map: CountryMapId) {
+  const scenery = useScenery();
+  const city = useCity(map);
+  return useMemo(
+    () => (city ? { ...scenery, hotel: cityBuilding(city.hotel0) } : scenery),
+    [scenery, city],
+  );
 }

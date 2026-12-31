@@ -1,5 +1,5 @@
 import { AnimatePresence, animate, motion } from "motion/react";
-import type { CSSProperties, ErrorInfo, ReactNode } from "react";
+import type { ComponentType, CSSProperties, ErrorInfo, ReactNode } from "react";
 import {
   Component,
   lazy,
@@ -124,14 +124,32 @@ const BoardScene = lazy(async () => {
 });
 const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
 const Playground = lazy(() => import("./ui/Playground.js"));
+/**
+ * `lazy` that a match fetches ahead. React waits up to 300 ms before it swaps
+ * a fallback for a chunk; one that is already here renders in the same frame.
+ */
+function preloadable<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  type Module = Awaited<ReturnType<typeof load>>;
+  let ready: PromiseLike<Module> | undefined;
+  const preload = async () => {
+    const module = await load();
+    // biome-ignore lint/suspicious/noThenProperty: React reads a settled chunk from a synchronous thenable.
+    ready = { then: (use) => use?.(module) as never };
+    return module;
+  };
+  return Object.assign(
+    lazy(() => (ready as Promise<Module>) ?? preload()),
+    { preload },
+  );
+}
 // Match-only card, dialog and decision UI stays out of the lobby download.
-const CardMoment = lazy(() => import("./ui/CardMoment.js"));
-const CityCard = lazy(() => import("./ui/CityCard.js"));
-const DecisionPanel = lazy(() => import("./ui/DecisionPanel.js"));
+const CardMoment = preloadable(() => import("./ui/CardMoment.js"));
+const CityCard = preloadable(() => import("./ui/CityCard.js"));
+const DecisionPanel = preloadable(() => import("./ui/DecisionPanel.js"));
 const DiceExplanation = lazy(() => import("./ui/DiceExplanation.js"));
 const HeldCardHand = lazy(() => import("./ui/HeldCardHand.js"));
 const LuckCardHelp = lazy(() => import("./ui/LuckCardHelp.js"));
-const PauseMenu = lazy(() => import("./ui/PauseMenu.js"));
+const PauseMenu = preloadable(() => import("./ui/PauseMenu.js"));
 const StartOrderMoment = lazy(() => import("./ui/StartOrderMoment.js"));
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 class SceneBoundary extends Component<
@@ -1019,9 +1037,9 @@ function Help({
       </div>
       <p>
         {t(
-          "Une partie de 2 à 8 joueurs sur 6 cartes de pays, avec des amis ou des bots.",
-          "Two to eight players across 6 country maps, with friends or bots.",
-          "Chơi từ 2 đến 8 người trên 6 bản đồ quốc gia cùng bạn bè hoặc máy.",
+          "Une partie de 2 à 8 joueurs sur 21 cartes, avec des amis ou des bots.",
+          "Two to eight players across 21 maps, with friends or bots.",
+          "Chơi từ 2 đến 8 người trên 21 bản đồ cùng bạn bè hoặc máy.",
         )}
       </p>
       <button
@@ -1256,6 +1274,11 @@ function MatchView({
     graphics,
   } = useSettings();
   const lowGraphics = graphics === "low";
+  useEffect(() => {
+    // A failed fetch is retried, and reported, when the part is opened.
+    for (const part of [CardMoment, CityCard, DecisionPanel, PauseMenu])
+      part.preload().catch(() => undefined);
+  }, []);
   const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
   const { serverState, busy, history, reducedMotion } = useDirector();
   const [pauseOpen, setPauseOpen] = useState(game.pause?.kind === "paused");
@@ -2769,9 +2792,9 @@ function App() {
               <span className="travel-stamp">
                 <Icon name="people" size={17} />
                 {t(
-                  "2-8 places · 10 pays · 24-39 lieux",
-                  "2-8 seats · 10 countries · 24-39 places",
-                  "2-8 người chơi · 10 quốc gia · 24-39 địa danh",
+                  "2-8 places · 20 pays · 24-39 lieux",
+                  "2-8 seats · 20 countries · 24-39 places",
+                  "2-8 người chơi · 20 quốc gia · 24-39 địa danh",
                 )}
               </span>
               <h1>{t("Nouvelle partie", "New game", "Ván đấu mới")}</h1>
@@ -2802,7 +2825,6 @@ function App() {
                   }}
                 />
                 <CountryPicker
-                  compact
                   value={config.countryMap}
                   onChange={(countryMap) =>
                     setConfig((current) => ({ ...current, countryMap }))
@@ -2977,7 +2999,6 @@ function App() {
             </div>
             <div className="lobby-quick-picks">
               <CountryPicker
-                compact
                 value={config.countryMap}
                 disabled={!leader || roomOffline || room.pending}
                 onChange={(countryMap) => {

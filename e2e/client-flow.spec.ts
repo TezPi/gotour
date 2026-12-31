@@ -9,7 +9,9 @@ import type { ServerMessage } from "../src/shared/protocol/index.js";
 import { APP_VERSION } from "../src/shared/version.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { fullGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
+import { OWN_TURN_TIMEOUT } from "./turns.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -84,16 +86,10 @@ function observeRoomCommands(screen: Page) {
       }
     });
   });
-  return async (
-    operation: string,
-    perform: () => Promise<void>,
-    timeout = 5000,
-  ) => {
+  return async (operation: string, perform: () => Promise<void>) => {
     const completed = replies.get(operation)?.length ?? 0;
     await perform();
-    await expect
-      .poll(() => replies.get(operation)?.[completed], { timeout })
-      .toBe("ack");
+    await expect.poll(() => replies.get(operation)?.[completed]).toBe("ack");
   };
 }
 
@@ -105,7 +101,7 @@ async function saveSettings(page: Page) {
     .click();
 }
 
-async function minimizeOwnDecision(page: Page, timeout = 30_000) {
+async function minimizeOwnDecision(page: Page, timeout = 60_000) {
   // Director completion and React's native dialog opening are separate steps.
   // Wait for the current decision to be represented before opening a board tool.
   await expect
@@ -147,12 +143,53 @@ async function minimizeOwnDecision(page: Page, timeout = 30_000) {
   }
 }
 
+/** A real match with the longest turns, on the player's first one. */
+async function reachOwnTurn(page: Page, name: string) {
+  await page.getByLabel("Votre nom de joueur").fill(name);
+  await openLobby(page);
+  await page.locator(".settings-trigger").click();
+  await page
+    .getByRole("group", { name: "Temps de décision" })
+    .getByRole("radio", { name: "60 s", exact: true })
+    .check();
+  await saveSettings(page);
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  const scene = page.locator(".canvas-layer");
+  await expect(scene).toHaveAttribute("data-scene-ready", "true");
+  await expect(scene).toHaveAttribute("data-low-graphics", "true");
+  const roll = page.getByRole("button", {
+    name: "Lancer les dés",
+    exact: true,
+  });
+  await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
+  return { scene, roll };
+}
+
+/**
+ * Authored snapshots share the tab with a live match. Once held, the match can
+ * no longer replace them, however long a slow machine takes to check them.
+ */
+async function holdableMatch(page: Page) {
+  let held = false;
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      if (!held || !String(message).includes('"type":"events"'))
+        ws.send(message);
+    });
+  });
+  return () => {
+    held = true;
+  };
+}
+
 test.describe("low graphics", () => {
   test.use({ deviceScaleFactor: 1.5, reducedMotion: "no-preference" });
 
-  test("persists, changes render cost in place and supports a real roll and reconnect", async ({
+  test("persists and changes render cost in place through a reconnect", async ({
     page,
   }) => {
+    await fullGraphics(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     async function openVideoSettings() {
@@ -195,6 +232,7 @@ test.describe("low graphics", () => {
           shadows: scene.gl.shadowMap.enabled,
           shadowLights,
           idleFrames,
+          drawn: scene.gl.info.render.frame,
           width: canvas.width,
           height: canvas.height,
           frustum: [camera.left, camera.right, camera.top, camera.bottom],
@@ -270,24 +308,8 @@ test.describe("low graphics", () => {
     await page.keyboard.press("Escape");
     await expect(homeSettings).toBeFocused();
     await chooseLanguage(page, "fr");
-    await page.getByLabel("Votre nom de joueur").fill("Graphics QA");
-    await openLobby(page);
-    await page.locator(".settings-trigger").click();
-    await page
-      .getByRole("group", { name: "Temps de décision" })
-      .getByRole("radio", { name: "60 s", exact: true })
-      .check();
-    await saveSettings(page);
-    await page.getByRole("button", { name: "Démarrer la partie" }).click();
-    const scene = page.locator(".canvas-layer");
-    await expect(scene).toHaveAttribute("data-scene-ready", "true");
-    await expect(scene).toHaveAttribute("data-low-graphics", "true");
+    const { scene, roll } = await reachOwnTurn(page, "Graphics QA");
     await expect(scene).toHaveAttribute("data-board-zoom", "1.2");
-    const roll = page.getByRole("button", {
-      name: "Lancer les dés",
-      exact: true,
-    });
-    await expect(roll).toBeEnabled({ timeout: 60_000 });
     const low = await rendering();
     expect(low).toMatchObject({ dpr: 1, shadows: false, shadowLights: 0 });
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
@@ -338,6 +360,11 @@ test.describe("low graphics", () => {
     const standard = await rendering();
     // Solo settings now pause the match, including its ambient scene motion.
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
+    // Connection measurements repaint their badge, never the still board.
+    const { drawn: still } = await rendering();
+    for (let probe = 0; probe < 2; probe++)
+      await page.waitForResponse("**/connection-probe.txt**");
+    expect((await rendering(true)).drawn).toBe(still);
     expect(standard.width).toBe(Math.floor(low.width * 1.5));
     expect(standard.height).toBe(Math.floor(low.height * 1.5));
     expect(standard.frustum).toEqual(low.frustum);
@@ -350,15 +377,18 @@ test.describe("low graphics", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".pause-dialog")).toHaveCount(0);
     await expect(roll).toBeEnabled();
+    // The scene moves again. One full frame can take seconds without a GPU, so
+    // this waits for frames instead of sampling a short window.
+    const { drawn } = await rendering();
     await expect
-      .poll(async () => (await rendering(true)).idleFrames)
-      .toBeGreaterThan(0);
+      .poll(async () => (await rendering()).drawn, { timeout: 120_000 })
+      .toBeGreaterThan(drawn + 1);
     await openVideoSettings();
     await highGraphics.press("ArrowRight");
     await expect(lowGraphics).toBeChecked();
     await expect(highGraphics).not.toBeChecked();
     await expect(toolbarGraphics).toHaveCount(0);
-    await expect.poll(rendering).toEqual(low);
+    await expect.poll(rendering).toEqual({ ...low, drawn: expect.any(Number) });
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
     expect(
       await page.evaluate((previous) => {
@@ -381,41 +411,6 @@ test.describe("low graphics", () => {
     await expect(
       page.getByRole("button", { name: "Menu pause", exact: true }),
     ).toBeFocused();
-    const center = await boardScreenPoint(page, { x: 0, y: 0.3, z: 0 });
-    await page.mouse.move(center.x, center.y);
-    await page.mouse.down();
-    await page.mouse.move(center.x + 80, center.y + 20, { steps: 8 });
-    await page.mouse.up();
-    const yaw = await scene.getAttribute("data-board-yaw");
-    expect(Number(yaw)).not.toBe(0);
-    await page.screenshot({
-      path: ".local/verification/board-view-real-roll-1440.png",
-    });
-    await roll.click();
-    await expect(scene).toHaveAttribute("data-board-yaw", yaw ?? "");
-    await expect
-      .poll(
-        () =>
-          page.evaluate(async () => {
-            const modulePath = performance
-              .getEntriesByType("resource")
-              .find((entry) =>
-                entry.name.includes("/src/client/director/director.ts"),
-              )?.name;
-            if (!modulePath) throw new Error("Expected the loaded Director");
-            const { director } = await import(modulePath);
-            const snapshot = director.getSnapshot();
-            return (
-              !snapshot.busy &&
-              snapshot.history.some(
-                (event: GameEvent) =>
-                  event.type === "DiceRolled" && event.seat === 0,
-              )
-            );
-          }),
-        { timeout: 30_000 },
-      )
-      .toBe(true);
     await page.reload();
     await expect(scene).toHaveAttribute("data-scene-ready", "true");
     await expect(scene).toHaveAttribute("data-low-graphics", "true");
@@ -430,6 +425,57 @@ test.describe("low graphics", () => {
       shadows: false,
       shadowLights: 0,
     });
+    expect(errors).toEqual([]);
+  });
+
+  // Its own match: changing graphics can outlast a turn without a GPU, and the
+  // dialogs of the players that follow cover the board.
+  test("a turned board keeps its view through a real roll and reconnects", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    const { scene, roll } = await reachOwnTurn(page, "Graphics QA");
+    const center = await boardScreenPoint(page, { x: 0, y: 0.3, z: 0 });
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    await page.mouse.move(center.x + 80, center.y + 20, { steps: 8 });
+    await page.mouse.up();
+    await expect(scene).not.toHaveAttribute("data-board-yaw", "0");
+    await page.screenshot({
+      path: ".local/verification/board-view-real-roll-1440.png",
+    });
+    const yaw = await scene.getAttribute("data-board-yaw");
+    await roll.click();
+    await expect(scene).toHaveAttribute("data-board-yaw", yaw ?? "");
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const modulePath = performance
+            .getEntriesByType("resource")
+            .find((entry) =>
+              entry.name.includes("/src/client/director/director.ts"),
+            )?.name;
+          if (!modulePath) throw new Error("Expected the loaded Director");
+          const { director } = await import(modulePath);
+          const snapshot = director.getSnapshot();
+          return (
+            !snapshot.busy &&
+            snapshot.history.some(
+              (event: GameEvent) =>
+                event.type === "DiceRolled" && event.seat === 0,
+            )
+          );
+        }),
+      )
+      .toBe(true);
+    await page.reload();
+    await expect(scene).toHaveAttribute("data-scene-ready", "true");
+    await expect(page.locator(".match-connection")).toHaveAttribute(
+      "data-state",
+      "online",
+    );
     expect(errors).toEqual([]);
   });
 });
@@ -499,7 +545,6 @@ test("room lobby board fills its preview across desktop sizes", async ({
 test("win conditions follow the settings draft and saved rules in both languages", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
   await page.goto("/");
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Rules check");
@@ -619,7 +664,6 @@ for (const locale of ["fr", "en"] as const) {
   test(`unlimited duration slider, saved rules and gameplay (${locale})`, async ({
     page,
   }) => {
-    test.setTimeout(240_000);
     const command = observeRoomCommands(page);
     let snapshot: PublicState | null = null;
     let rolls = 0;
@@ -794,7 +838,7 @@ for (const locale of ["fr", "en"] as const) {
       name: locale === "fr" ? "Lancer les dés" : "Roll the dice",
       exact: true,
     });
-    await expect(roll).toBeVisible({ timeout: 120_000 });
+    await expect(roll).toBeVisible({ timeout: OWN_TURN_TIMEOUT });
     const before = rolls;
     await roll.click();
     await expect.poll(() => rolls).toBeGreaterThan(before);
@@ -804,7 +848,6 @@ for (const locale of ["fr", "en"] as const) {
     await expect(page.locator(".match-connection")).toHaveAttribute(
       "data-state",
       "online",
-      { timeout: 30_000 },
     );
     await expect(clock).toHaveText("∞");
     await expect
@@ -827,11 +870,10 @@ for (const locale of ["fr", "en"] as const) {
   });
 }
 
-test("four-seat UI, settings, legal roll, inspection and refresh", async ({
+test("four-seat UI, settings and decisions fit every desktop size", async ({
   page,
 }) => {
-  // Real bot rounds and the five desktop viewport checks share this budget.
-  test.setTimeout(240_000);
+  const holdMatch = await holdableMatch(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -911,7 +953,8 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     name: "Lancer les dés",
     exact: true,
   });
-  await expect(roll).toBeEnabled({ timeout: 60_000 });
+  await expect(roll).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
+  holdMatch();
   await page
     .getByRole("button", { name: "À propos des dés", exact: true })
     .click();
@@ -1022,8 +1065,8 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     });
   }
   // Synthetic presentation fixture: development levels and a five-choice buy
-  // decision. The Worker remains untouched; restore its snapshot before rolling.
-  const presentationBase = await page.evaluate(async () => {
+  // decision. The Worker remains untouched.
+  await page.evaluate(async () => {
     const modulePath =
       performance
         .getEntriesByType("resource")
@@ -1079,7 +1122,6 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
           .map((property) => property.tile),
       })),
     });
-    return snapshot;
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(
@@ -1269,17 +1311,16 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
       path: `.local/verification/desktop-result-${size.width}.png`,
     });
   }
-  await page.evaluate(async (snapshot) => {
-    const modulePath =
-      performance
-        .getEntriesByType("resource")
-        .find((entry) =>
-          entry.name.includes("/src/client/director/director.ts"),
-        )?.name ?? "/src/client/director/director.ts";
-    const { director } = await import(modulePath);
-    director.reset(snapshot);
-  }, presentationBase);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(errors).toEqual([]);
+});
+
+test("legal roll, inspection and refresh follow the accessibility settings", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  const { roll } = await reachOwnTurn(page, "Raimundo");
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
@@ -1341,20 +1382,18 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
             ).length > ownRolls
           );
         }, previousOwnRolls),
-      // Keep main's server-paced roll allowance; the next own decision is
-      // checked separately below when this roll hands the turn to the bots.
-      { timeout: 60_000 },
+      // The view is idle between two bot turns at the latest; the next own
+      // decision is checked separately below.
+      { timeout: OWN_TURN_TIMEOUT },
     )
     .toBe(true);
   // A legal roll may hand the turn to the bots. Let their server-paced turns
   // finish before checking tools during the next stable human decision.
-  await minimizeOwnDecision(page, 120_000);
+  await minimizeOwnDecision(page, OWN_TURN_TIMEOUT);
   await page
     .getByRole("button", { name: "Carnet de voyage", exact: true })
     .click();
-  await expect(page.locator(".journal")).toContainText("Raimundo lance", {
-    timeout: 20_000,
-  });
+  await expect(page.locator(".journal")).toContainText("Raimundo lance");
   await page
     .getByRole("button", { name: "À propos des dés", exact: true })
     .click();
@@ -1434,7 +1473,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(
     page.getByRole("button", { name: "Menu pause", exact: true }),
   ).toBeVisible();
-  await minimizeOwnDecision(page, 120_000);
+  await minimizeOwnDecision(page, OWN_TURN_TIMEOUT);
   await page.getByRole("button", { name: "Comment jouer" }).click();
   await expectDiceHelp(page.locator(".help-dialog"));
   await expect(page.locator(".dice-explanation-link")).toHaveCount(1);
@@ -1451,7 +1490,7 @@ test("returning to a visible tab synchronously recovers an unfinished presentati
   await playWithBots(page);
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
   await expect(page.locator(".canvas-layer")).toHaveAttribute(
     "data-scene-ready",
     "true",
@@ -1519,7 +1558,7 @@ test("returning to a visible tab synchronously recovers an unfinished presentati
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
 });
 
 test("desktop room controls fit, create and join preserve the host settings", async ({
@@ -1550,6 +1589,11 @@ test("desktop room controls fit, create and join preserve the host settings", as
   await page
     .getByRole("group", { name: "Durée de partie" })
     .getByRole("radio", { name: "20 min", exact: true })
+    .check();
+  // Three pages are checked during the first turn: leave it the longest time.
+  await page
+    .getByRole("group", { name: "Temps de décision" })
+    .getByRole("radio", { name: "60 s", exact: true })
     .check();
   await hostCommand("settings", () => saveSettings(page));
   await expect(page.locator(".lobby-seats")).toBeVisible();
@@ -1677,7 +1721,12 @@ test("desktop room controls fit, create and join preserve the host settings", as
     expect([0, 1, 2]).toContain(activeSeat);
     const players = [page, second, third];
     const names = ["Alice", "Bo", "Cam"];
-    for (const [seat, participant] of players.entries()) {
+    // The active player's choice expires, so it comes first.
+    for (const seat of [
+      activeSeat,
+      ...[0, 1, 2].filter((s) => s !== activeSeat),
+    ]) {
+      const participant = players[seat];
       await expect(participant.locator(".player-card.active")).toHaveAttribute(
         "data-seat",
         String(activeSeat),
@@ -1715,7 +1764,6 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   page,
 }) => {
   // Software rendering makes controlled clock advances slower than game time.
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.install();
@@ -1745,7 +1793,7 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   );
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
   await page
     .getByRole("button", { name: "Lancer les dés", exact: true })
     .focus();
@@ -1905,7 +1953,7 @@ test("travel, rent protections and exchanges show the complete legal choice", as
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
   const original = await page.evaluate(async () => {
     const modulePath =
       performance
@@ -2130,7 +2178,6 @@ test("the room leader seats a local player, admits a friend, hands over during p
   page,
   browser,
 }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const hostCommand = observeRoomCommands(page);
@@ -2344,8 +2391,8 @@ test("the room leader seats a local player, admits a friend, hands over during p
       name: "Terminer et revenir au salon",
     });
     await expect(end).toBeFocused();
-    await hostCommand("return-to-lobby", () => end.click(), 15_000);
-    await expect(seats).toContainText("Bea", { timeout: 15_000 });
+    await hostCommand("return-to-lobby", () => end.click());
+    await expect(seats).toContainText("Bea");
     await expect(friend.locator(".lobby-seats")).toContainText("Alice");
     await expect(page.getByLabel(/Verrouiller la salle/)).toBeChecked();
     await expect(
@@ -2370,60 +2417,75 @@ test("the room leader seats a local player, admits a friend, hands over during p
   expect(errors).toEqual([]);
 });
 
+// The 16 Chance cards, then the 16 Fortune cards; three titles are in both piles.
 const LUCK_CARD_TITLES = {
   fr: [
-    "Grand tour",
-    "Naufrage",
-    "Jet-set",
-    "Direction le championnat",
-    "Bonne fortune",
-    "Stationnement",
-    "Anniversaire",
-    "Contrôle fiscal",
-    "Ange gardien",
-    "Bon de réduction",
-    "Tremblement de terre",
-    "Échange de terrain",
-    "Détour",
-    "Coup de pouce",
-    "Bateau de secours",
-    "Solidarité",
-    "Carte d’évasion",
-    "Vent arrière",
-    "Coupure de courant",
-    "Vente forcée",
-    "Bouclier",
-    "Mécène",
-    "Supporters",
-    "Cadeau",
-    "Rejouez",
+    "Avancez jusqu’au Départ",
+    "Direction le quartier prestigieux",
+    "Direction l’avenue centrale",
+    "Direction la rue voisine",
+    "Service le plus proche",
+    "Gare la plus proche",
+    "Voyage à la première gare",
+    "Gare suivante",
+    "Sortie de prison gratuite",
+    "Reculez de 3 cases",
+    "Allez en prison",
+    "Réparations générales",
+    "Amende pour excès de vitesse",
+    "Dividende de la banque",
+    "Président du conseil",
+    "Prêt immobilier arrivé à terme",
+    "Avancez jusqu’au Départ",
+    "Erreur de la banque en votre faveur",
+    "Frais de médecin",
+    "Vente d’actions",
+    "Sortie de prison gratuite",
+    "Allez en prison",
+    "Fonds de vacances arrivé à terme",
+    "Remboursement d’impôts",
+    "C’est votre anniversaire",
+    "Assurance-vie arrivée à terme",
+    "Frais d’hôpital",
+    "Frais de scolarité",
+    "Honoraires de conseil",
+    "Réparation de voirie",
+    "Deuxième prix de beauté",
+    "Vous héritez",
   ],
   en: [
-    "Grand Tour",
-    "Stranded",
-    "Jet Set",
-    "Championship call",
-    "Windfall",
-    "Parking fine",
-    "Birthday",
-    "Tax audit",
-    "Guardian angel",
-    "Rent coupon",
-    "Earthquake",
-    "Land swap",
-    "Detour",
-    "Contractor",
-    "Rescue boat",
-    "Charity",
-    "Escape card",
-    "Tailwind",
-    "Power cut",
-    "Forced sale",
-    "Shield",
-    "Patron",
-    "Fan trip",
-    "Gift",
-    "Roll again",
+    "Advance to Start",
+    "Advance to Top Estate",
+    "Advance to Central Avenue",
+    "Advance to Early Avenue",
+    "Advance to Nearest Utility",
+    "Advance to Nearest Station",
+    "Trip to First Station",
+    "Advance to Next Station",
+    "Get Out of Jail Free",
+    "Go Back 3 Spaces",
+    "Go to Jail",
+    "General Property Repairs",
+    "Speeding Fine",
+    "Bank Pays Dividend",
+    "Chairman of the Board",
+    "Building Loan Matures",
+    "Advance to Start",
+    "Bank Error in Your Favor",
+    "Doctor's Fee",
+    "From Sale of Stock",
+    "Get Out of Jail Free",
+    "Go to Jail",
+    "Holiday Fund Matures",
+    "Income Tax Refund",
+    "It Is Your Birthday",
+    "Life Insurance Matures",
+    "Pay Hospital Fees",
+    "Pay School Fees",
+    "Receive Consultancy Fee",
+    "Street Repair Assessment",
+    "Second Prize in Beauty Contest",
+    "You Inherit 100 k",
   ],
 } as const;
 
@@ -2444,20 +2506,19 @@ for (const locale of ["fr", "en"] as const) {
     const catalogue = help.locator(".help-cards");
     await expect(
       catalogue.getByRole("heading", {
-        name: locale === "fr" ? "Cartes Surprise" : "Luck cards",
+        name:
+          locale === "fr" ? "Cartes Chance & Destin" : "Chance & Fortune cards",
         exact: true,
       }),
     ).toBeVisible();
-    await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    await expect(catalogue.locator(".luck-card-button")).toHaveCount(32);
     const detail = page.locator(".luck-card-dialog");
     const closeCard = detail.locator(".luck-card-close");
     const backToCards = detail.locator(".luck-card-back");
     const backLabel = locale === "fr" ? "Retour aux cartes" : "Back to cards";
-    for (const title of LUCK_CARD_TITLES[locale]) {
-      const card = catalogue
-        .locator(".luck-card-button")
-        .filter({ hasText: title });
-      await expect(card).toHaveCount(1);
+    for (const [index, title] of LUCK_CARD_TITLES[locale].entries()) {
+      const card = catalogue.locator(".luck-card-button").nth(index);
+      await expect(card.locator("strong")).toHaveText(title);
       await card.click();
       await expect(detail).toBeVisible();
       await expect(
@@ -2502,7 +2563,7 @@ for (const locale of ["fr", "en"] as const) {
     await helpTrigger.click();
     await expect(help).toBeVisible();
     await expect(detail).not.toBeVisible();
-    await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    await expect(catalogue.locator(".luck-card-button")).toHaveCount(32);
     const lastCard = catalogue.locator(".luck-card-button").last();
     await lastCard.click();
     await expect(
@@ -2526,7 +2587,7 @@ for (const startLandingBonus of [undefined, true]) {
     await playWithBots(page);
     await expect(
       page.getByRole("button", { name: "Lancer les dés", exact: true }),
-    ).toBeEnabled({ timeout: 60_000 });
+    ).toBeEnabled({ timeout: OWN_TURN_TIMEOUT });
     // A legacy presentation fixture differs deliberately from welcome settings.
     // It does not modify the authoritative room or send a game action.
     await page.evaluate(async (startLandingBonus) => {
@@ -2548,6 +2609,8 @@ for (const startLandingBonus of [undefined, true]) {
           economyRule: "prototype",
           boardRule: "legacy",
           escapeCard: false,
+          // Rooms saved before the two piles draw from one deck of 25 cards.
+          cardDeck: undefined,
         },
         activeSeat: 0,
         pending: {

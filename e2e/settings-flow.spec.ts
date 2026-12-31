@@ -114,13 +114,13 @@ test("legacy preferences migrate intact and shared settings update another open 
   await otherTab.getByLabel("Language", { exact: true }).selectOption("fr");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByLabel("Langue", { exact: true })).toHaveValue("fr");
+  await otherTab.close();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.locator(".personal-settings-trigger").click();
   await expect(
     page.getByRole("radio", { name: "Élevé", exact: true }),
   ).toBeChecked();
-  await otherTab.close();
 });
 
 test("System follows operating-system motion changes while explicit answers survive reload", async ({
@@ -237,11 +237,19 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await expect.poll(() => probes).toBeGreaterThan(0);
 });
 
-test("Playground opens every original card and can recover from a failed image request", async ({
+// The original prints that newer illustrated cards replace in the rule book.
+const REDRAWN_PRINTS: Record<number, string> = {
+  5: "/assets/playground-cards/foreclosureAuction.jpg",
+  14: "/assets/playground-cards/eminentDomain.jpg",
+  17: "/assets/playground-cards/takeover.jpg",
+  30: "/assets/careers/contractor.jpg",
+};
+
+test("Playground opens every numbered card and can recover from a failed image request", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/assets/playground/5.png", (route) => route.abort(), {
+  await page.route("**/assets/playground/6.png", (route) => route.abort(), {
     times: 1,
   });
   await page.goto("/");
@@ -252,22 +260,21 @@ test("Playground opens every original card and can recover from a failed image r
   await opener.click();
   const book = page.locator(".playground-dialog");
   for (let n = 1; n <= 31; n++) {
-    if (n === 5) {
+    if (n === 6) {
       await expect(book.locator(".rule-card")).toBeVisible();
       await expect(book.locator(".playground-description p")).toBeVisible();
       await book.locator(".rule-print-fallback button").click();
     }
-    const image = book.locator(
-      `.rule-print img[src="/assets/playground/${n}.png"]`,
-    );
+    const src = REDRAWN_PRINTS[n] ?? `/assets/playground/${n}.png`;
+    const image = book.locator(`.rule-print img[src="${src}"]`);
     await expect(image).toHaveJSProperty("naturalWidth", 864);
     await expect(image).toHaveJSProperty("naturalHeight", 1152);
     await expect(book.locator(".rule-print")).toBeEnabled();
-    if (n === 5) {
+    if (n === 6) {
       await book.locator(".rule-print").click();
       await expect(page.locator(".print-viewer img")).toHaveAttribute(
         "src",
-        "/assets/playground/5.png",
+        "/assets/playground/6.png",
       );
       await page.keyboard.press("Escape");
       await expect(book.locator(".rule-print")).toBeFocused();
@@ -279,7 +286,12 @@ test("Playground opens every original card and can recover from a failed image r
   await expect(book.locator(".playground-description")).toContainText(
     "Jouable",
   );
-  await book.getByRole("button", { name: "Suivante", exact: true }).click();
+  // Eight newer rules follow, then the book starts over.
+  await expect(book.locator(".playground-header")).toContainText("40 règles");
+  for (let n = 32; n <= 40; n++)
+    await book.getByRole("button", { name: "Suivante", exact: true }).click();
+  // Exactly one: the previous card has left the stack.
+  await expect(book.locator(".rule-print img")).toHaveCount(1);
   await expect(book.locator(".rule-print img")).toHaveAttribute(
     "src",
     "/assets/playground/1.png",
@@ -305,19 +317,15 @@ test("savings circle can be enabled from the original card before playing", asyn
   await expect(
     book.locator('.rule-print img[src="/assets/playground/31.png"]'),
   ).toHaveJSProperty("naturalWidth", 864);
-  const toggle = book.getByRole("checkbox", { name: /Activer la tontine/ });
+  const toggle = book.getByRole("checkbox", { name: /Activer « Tontine »/ });
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await page.keyboard.press("Escape");
   await page.locator("#player-name").fill("Hui");
   await page.locator(".welcome-play").click();
   await page.locator(".settings-trigger").click();
-  await expect(
-    page.getByRole("checkbox", { name: "31. Tontine" }),
-  ).toBeChecked();
+  await expect(page.locator(".room-extra-chip")).toHaveText(["31. Tontine"]);
   await page.keyboard.press("Escape");
   await page.locator(".room-lobby .welcome-play").click();
-  await expect(page.locator(".economy-status")).toContainText("Tontine", {
-    timeout: 30_000,
-  });
+  await expect(page.locator(".economy-status")).toContainText("Tontine");
 });

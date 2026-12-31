@@ -2,7 +2,7 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. Four
-coordinated environment layers frame all 10 country maps: a multi-tier sliced
+coordinated environment layers frame the ten island maps: a multi-tier sliced
 **Harbor Island Diorama** with raised corner hills, lowered cliff balconies and
 islets, all standing in a sea with shore foam and toy boats; a **Board
 Environment** with recessed inner courtyard retaining walls, flagstone player
@@ -103,6 +103,8 @@ flowchart LR
 - **Playback:** game-event animations play at their normal rate. The Director's
   per-event `playbackRate` applies only to automatic catch-up, through each GSAP
   timeline and the card reading hold. DOM panel transitions use fixed durations.
+  A slow frame counts for its real length, up to 500 ms (`lagSmoothing`), so a
+  device below two frames a second does not fall minutes behind the server.
 - **Catch-up:** one server action arrives as one batch and always plays at the
   normal rate, however many events it holds. Only a view two or more batches
   behind the server plays at 2.5×; beyond 40 queued events, or when the tab was
@@ -197,7 +199,7 @@ for a resort). Plots, facades, roofs, windows and trees are instanced.
   the board road and the dice, and checks plots, trees and roads never overlap.
 - **Cost:** about 56 more draw calls per frame including the shadow pass
   (295 against 239, measured with a WebGL hook in software rendering). Ambient
-  life keeps the match canvas rendering at 30 fps between game animations
+  life keeps the match canvas rendering between game animations
   instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
 
 ## Current dice feedback
@@ -219,6 +221,96 @@ about a second and the Director catches up. A pawn that walks onto the airport i
 greeted by a second jet that swoops low and rocks its wings; that flyover runs
 alongside play and never holds the event queue. Reduced motion and
 state recovery snap straight to the result.
+
+## Modelled cities
+
+Thailand, Singapore, India, Australia, the Emirates, Greece, Brazil, Norway,
+Mexico and Turkey stand in a modelled city instead of the sea. Each has one GLB
+in `public/assets/cities`, fetched only when a room uses that map; the lobby
+keeps the previous map on screen until the file is ready. Its root nodes are:
+
+| Node | Content |
+| --- | --- |
+| `city` | Streets, blocks, parks and people around the board, with the brick body and stairs it stands on |
+| `yard0` - `yard7` | People and shrubs on the pavement, shown until that seat keeps cash there |
+| `ride0` - `ride11` | Ring-road vehicles, parked where the design has them |
+| `town` | The park inside the board: its great sight, four smaller ones, roads, people and trees |
+| `mini0` - `mini9` | The park's small cars; one makes room when a pawn stands beside it |
+| `wheel`, `chest`, `safe`, `spa0`, `spa1`, `spa3` | Pieces on the Chance, Fortune, tax and beach lots; a beach has one view per board side |
+| `start`, `island`, `arena`, `airport` | The four corners |
+| `home0`, `home1`, `hotel0` | The country's buildings with `solid`, `glass` and owner-tinted `trim` layers |
+
+**The design files are the reference.** At 1920x1080 the overview matches a
+scene of the "10 city maps" section pixel for pixel in scale and position:
+`frameBoard` fits the board's own silhouette, and `city-textures.ts` prints the
+lots and corners from the measurements of the "Board / 32" component. `citySky`
+and the day key light copy the sky and sun in `kit.py`. Compare both pictures at
+that size after changing any of these. Play adds what a still cannot show: empty
+lots until someone builds, houses in the owner's colour, pawns, cash and dice.
+
+Tall blocks shade the street around them. `game.py` measures how much open sky
+each spot sees at three heights and stores it as one 256 px picture in the GLB;
+`cityPlastic` in `toy-shading.ts` dims the sky light by it. The picture costs one
+texture read and needs no extra pass.
+
+Small depth and the sun's shade are measured on screen. Before each frame
+`ContactShade` draws the normals and depth of everything opaque, then Three's
+`GTAOPass` finds how much open air each pixel sees. The same pass reads the shadow
+map with a sun as wide as the one in the art render (11 degrees), so a shadow is
+dark and sharp where a thing touches the ground and softens with height. A 5 x 5
+average removes the noise of both and eases every normal across an edge, as the
+bevel of the art render does. `toy-shading.ts` and `soft-shadow.ts` hand the result
+to all standard and shadow materials: open air only dims sky light, the sun's shade
+only the sun. Meshes that are transparent or draw with their own shader are left
+out, or they would measure as walls. Low graphics skips the pass; so does the
+first-person view, where one even blur of 24 samples stands in for the sun.
+
+**What stands still is drawn once.** A city is over half a million triangles and
+only its traffic and the pieces of the game move, so `ContactShade` keeps everything
+that `userData={STANDS_STILL}` marks (the city, the lots and their prints) as three
+pictures: normals and depth, the shadow map, and the finished colours with their
+depth (`still-picture.ts`: same shaders, 4x antialiasing and tone mapping as the
+canvas). `moves.ts` compares every copy of every other model with the last frame. A
+frame then takes these steps:
+
+1. Copy the kept shadow map and shapes, and draw the shapes of all else over them.
+2. In the rectangles around what moved, and the shadow it throws, measure the open
+   air again and redraw the picture, so a car still darkens the street below it.
+3. Put the picture and its depth on the canvas and draw all else into it.
+
+A new view, light, print, tint or atmosphere starts all three pictures afresh, at
+about the cost of a frame without them. So never mark a mesh that changes every
+frame, and give the marked ones no other input than `mark` in `contact-shade.tsx`
+compares. A model that bends in its own shader would escape `moves.ts`: move or swap
+it instead. Low graphics and the first-person view draw every mesh the plain way.
+
+`pace.ts` watches the frame rate while ambient life plays: below 45 frames a second
+the measurement drops to half size, and if that is not enough ambient life takes
+every other frame. It never steps back up, so nothing flickers.
+
+Mesh materials are only names (`solid`, `matte`, `glass`, `glow`, `water`,
+`metal`, `trim`): `CityModel.tsx` supplies the real ones, so windows and lamps
+light up with the atmosphere. Repeated models are stored once and placed by
+reference. The scene batches them per material and skips the ones outside the
+view.
+
+Traffic drives straight along its own road, one axis at a time, and stops where
+the design parked it, so cars never meet at a crossing. Reduced motion and low
+graphics leave it parked. Dice are smaller here, land on the front avenue and
+leave with the turn.
+
+Palettes and place names start in `tools/art/cities/themes.json`;
+`src/shared/board/city-maps.ts` is the copy the game rules use. `game.py` builds
+a city from the same authoring files as the design renders, with fewer segments
+and light contact shade painted into the vertices. The renders draw both sides of
+every face, so it also turns inside-out faces round. It needs `bpy`, numpy and
+meshoptimizer:
+
+```bash
+python tools/art/cities/game.py th public/assets/cities/th.glb
+```
+
+`scene.py` renders the design pictures with Cycles from the same models.
 
 ## Blender miniatures
 
@@ -390,7 +482,8 @@ Consistency matters more than any single animation: reuse these presets from
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
 - `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
-  ambient life adds a capped 30 fps `invalidate()` loop to the match board;
+  ambient life adds an `invalidate()` loop on `requestAnimationFrame` to the match
+  board (a timer of its own rate drifts against the display and stutters);
   Low graphics, reduced motion and lobby previews skip it and render only on demand.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
   shadows and pauses decorative town and selection motion. Game-event animations

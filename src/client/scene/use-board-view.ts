@@ -88,6 +88,26 @@ export function useBoardView({
     resetTween.current?.kill();
     resetTween.current = null;
   }, []);
+  const glideZoom = useCallback(
+    (zoom: number) => {
+      stopReset();
+      if (latest.current.reducedMotion) {
+        latest.current.onViewZoom(zoom);
+        return;
+      }
+      const view = { zoom: latest.current.zoom };
+      resetTween.current = gsap.to(view, {
+        zoom,
+        duration: 0.24,
+        ease: "power2.out",
+        onUpdate: () => latest.current.onViewZoom(view.zoom),
+        onComplete: () => {
+          resetTween.current = null;
+        },
+      });
+    },
+    [stopReset],
+  );
   const resetView = useCallback(() => {
     stopReset();
     previousZoom.current = BOARD_ZOOM.default;
@@ -129,10 +149,9 @@ export function useBoardView({
       resetView();
     } else if (previousZoom.current !== requestedZoom) {
       previousZoom.current = requestedZoom;
-      stopReset();
-      onViewZoom(requestedZoom);
+      glideZoom(requestedZoom);
     }
-  }, [resetKey, requestedZoom, onViewZoom, resetView, stopReset]);
+  }, [resetKey, requestedZoom, resetView, glideZoom]);
   useEffect(() => stopReset, [stopReset]);
   useEffect(() => {
     if (reducedMotion && resetTween.current) resetView();
@@ -173,6 +192,15 @@ export function useBoardView({
       latest.current.onViewZoom(next);
       latest.current.onZoom?.(next);
       latest.current.zoom = next;
+    };
+    // Steps add up from where the glide is heading, not from where it is.
+    const stepZoom = (direction: number) => {
+      const next = clampBoardZoom(
+        previousZoom.current + direction * BOARD_ZOOM.step,
+      );
+      previousZoom.current = next;
+      glideZoom(next);
+      latest.current.onZoom?.(next);
     };
     const distance = () => {
       const [a, b] = [...pointers.values()];
@@ -296,9 +324,7 @@ export function useBoardView({
         return;
       event.preventDefault();
       if (latest.current.locked) return;
-      changeZoom(
-        latest.current.zoom - Math.sign(event.deltaY) * BOARD_ZOOM.step,
-      );
+      stepZoom(-Math.sign(event.deltaY));
     };
     const keydown = (event: KeyboardEvent) => {
       controlHeld = event.ctrlKey;
@@ -317,10 +343,8 @@ export function useBoardView({
         return;
       const focus = document.activeElement;
       if (focus !== element && !(hovered && focus === document.body)) return;
-      if (event.key === "+" || event.key === "=")
-        changeZoom(latest.current.zoom + BOARD_ZOOM.step);
-      else if (event.key === "-")
-        changeZoom(latest.current.zoom - BOARD_ZOOM.step);
+      if (event.key === "+" || event.key === "=") stepZoom(1);
+      else if (event.key === "-") stepZoom(-1);
       else if (event.key === "0") {
         resetView();
       } else return;
@@ -361,6 +385,6 @@ export function useBoardView({
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
     };
-  }, [layer, resetView, stopReset]);
+  }, [layer, resetView, glideZoom, stopReset]);
   return effectivePan;
 }
