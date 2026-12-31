@@ -46,6 +46,10 @@
   Saigon City Hall, Nguyen Hue Walking Street, Opera House, Independence
   Palace, Ba Son Bridge and Ben Thanh Metro entrances).
 
+- Added five playable Legendary 3D characters (Judgeman, Kyojuro Rengoku,
+  Inosuke Hashibira, Kasumi Miwa and Yuji Itadori) with dedicated studio
+  portraits, turntable previews, and live board pawns.
+
 ### Fixed
 
 - Rebuilt the opening turn-order wheel animation on the GPU compositor with a

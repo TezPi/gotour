@@ -43,7 +43,7 @@ export const SeatSchema = z.union([
   z.literal(7),
 ]);
 /** Cosmetic only: never read by the engine, so it may change during a match. */
-export const SKIN_COUNT = 59;
+export const SKIN_COUNT = 64;
 export const GENDERS = ["male", "female"] as const;
 export const AppearanceSchema = z
   .object({
