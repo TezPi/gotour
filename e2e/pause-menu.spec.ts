@@ -32,6 +32,7 @@ import {
 } from "../src/shared/protocol/room-diagnostics.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { fullGraphics } from "./graphics.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -317,6 +318,24 @@ async function completeProbe(page: Page, trigger: () => Promise<unknown>) {
   await (await response).finished();
 }
 
+/** How many measurements the page has started, answered or not. */
+async function countStartedProbes(page: Page) {
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    let probes = 0;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes("/connection-probe.txt")) {
+        probes += 1;
+        document.documentElement.dataset.startedProbes = String(probes);
+      }
+      return originalFetch(input, init);
+    };
+  });
+  return () =>
+    page.evaluate(() => Number(document.documentElement.dataset.startedProbes));
+}
+
 async function setBrowserOnline(page: Page, online: boolean) {
   await page.evaluate((value) => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value });
@@ -361,7 +380,8 @@ test("the match network button opens Debug directly without requesting a multipl
   await expect.poll(() => match.pingRequests()).toBe(match.metadataRequests());
   await expect(modal.locator(".room-debug-route")).toContainText("GameRoom");
   const previousTime = await page.locator(".match-clock").innerText();
-  await page.clock.runFor(1000);
+  // After a late tick, the next one can still show the same second.
+  await page.clock.runFor(2000);
   await expect(page.locator(".match-clock")).not.toHaveText(previousTime);
   await page.keyboard.press("Escape");
   const gear = modal.getByRole("button", { name: "Réglages", exact: true });
@@ -471,6 +491,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     probeRequests += 1;
     return route.fulfill(FRANKFURT_PROBE);
   });
+  await fullGraphics(page);
   const match = await enterMatch(page);
   const roomCredentials = await page.evaluate(() =>
     sessionStorage.getItem("polytour-room-v1"),
@@ -624,6 +645,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
 test("Cloudflare HTTP ping refreshes every five seconds throughout a visible online match", async ({
   page,
 }) => {
+  const startedProbes = await countStartedProbes(page);
   await page.addInitScript(() => {
     const originalFetch = window.fetch.bind(window);
     let aborts = 0;
@@ -655,6 +677,9 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   const badge = page.locator(".match-network");
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   await freezeClock(page);
+  // A measurement started just before the clock stopped still arrives.
+  const started = await startedProbes();
+  await expect.poll(() => requests).toBe(started);
   const initialRequests = requests;
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 1);
@@ -1050,6 +1075,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
 test("the tiny match badge refreshes its shared sample every five seconds outside Debug", async ({
   page,
 }) => {
+  const startedProbes = await countStartedProbes(page);
   let requests = 0;
   let response: ProbeResponse = FRANKFURT_PROBE;
   await page.route("**/connection-probe.txt**", (route) => {
@@ -1060,6 +1086,9 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
   const badge = page.locator(".match-network");
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   await freezeClock(page);
+  // A measurement started just before the clock stopped still arrives.
+  const started = await startedProbes();
+  await expect.poll(() => requests).toBe(started);
   const initialRequests = requests;
   response = ZURICH_PROBE;
   await completeProbe(page, () => page.clock.runFor(5000));
@@ -1082,7 +1111,7 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
   await expect.poll(() => requests).toBe(beforeClosing + 1);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
   const beforeScreenshots = requests;
-  for (const viewport of [...DESKTOP_SIZES, { width: 390, height: 844 }]) {
+  for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.clock.runFor(250);
     const rect = await badge.boundingBox();
@@ -1125,6 +1154,9 @@ test("the tiny match badge refreshes its shared sample every five seconds outsid
       path: `.local/verification/match-network-${viewport.width}.png`,
     });
   }
+  // The portrait layout has no spare corner: the ping stays in the Debug tab.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(badge).toBeHidden();
   expect(requests - beforeScreenshots).toBeLessThanOrEqual(1);
   expect(match.metadataRequests()).toBe(0);
   expect(match.pingRequests()).toBe(0);
@@ -2331,7 +2363,7 @@ test("center map eases the whole view home", async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem("polytour.lowGraphics", "true"),
   );
-  const match = await enterMatch(page, { realClock: true });
+  const match = await enterMatch(page);
   const board = page.locator(".canvas-layer");
   const reset = page.getByRole("button", {
     name: "Recentrer le plateau",
@@ -2346,68 +2378,35 @@ test("center map eases the whole view home", async ({ page }) => {
     await board.focus();
     for (let step = 0; step < 6; step++) await page.keyboard.press("+");
     await expect(board).toHaveAttribute("data-board-zoom", "1.6");
-    await dragBoard(
-      page,
-      await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      100,
-      60,
-    );
-    await dragBoard(
-      page,
-      await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      80,
-      35,
-      true,
-    );
+    const bounds = await board.boundingBox();
+    if (!bounds) throw new Error("Expected the mounted board");
+    const center = {
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2,
+    };
+    await dragBoard(page, center, 100, 60);
+    await dragBoard(page, center, 80, 35, true);
     const initial = (await boardView(page)).map(Number);
     expect(initial[3]).toBeGreaterThan(0);
     expect(initial[4]).toBeGreaterThan(0);
     expect(Math.abs(initial[1])).toBeGreaterThan(0);
     expect(Math.abs(initial[2])).toBeGreaterThan(0);
-    const recording = board.evaluate(
-      (element) =>
-        new Promise<number[][]>((resolve) => {
-          const frames: number[][] = [];
-          const started = performance.now();
-          const sample = () => {
-            const data = (element as HTMLElement).dataset;
-            frames.push(
-              [
-                data.boardZoom,
-                data.boardPanX,
-                data.boardPanY,
-                data.boardYaw,
-                data.boardPitch,
-              ].map(Number),
-            );
-            if (performance.now() - started >= 1100) resolve(frames);
-            else requestAnimationFrame(sample);
-          };
-          sample();
-        }),
-    );
+    // Control time: a slow runner can draw nothing between start and end.
+    await freezeClock(page);
     await reset.click();
-    const frames = await recording;
-    expect(
-      frames.some(
-        (view) =>
-          view[0] > 1 &&
-          view[0] < 1.6 &&
-          Math.abs(view[0] * 10 - Math.round(view[0] * 10)) > 0.001,
-      ),
-    ).toBe(true);
+    await page.clock.runFor(275);
+    const easing = (await boardView(page)).map(Number);
+    expect(easing[0]).toBeGreaterThan(1);
+    expect(easing[0]).toBeLessThan(1.6);
     for (let axis = 1; axis < 5; axis++) {
-      expect(
-        frames.some(
-          (view) =>
-            Math.abs(view[axis]) > 0 &&
-            Math.abs(view[axis]) < Math.abs(initial[axis]),
-        ),
-      ).toBe(true);
+      expect(Math.abs(easing[axis])).toBeGreaterThan(0);
+      expect(Math.abs(easing[axis])).toBeLessThan(Math.abs(initial[axis]));
     }
+    await page.clock.runFor(500);
     await expect
       .poll(async () => (await boardView(page)).map(Number))
       .toEqual([1, 0, 0, 0, 0]);
+    await page.clock.resume();
     await page.screenshot({
       path: `.local/verification/smooth-center-${viewport.width}.png`,
     });
@@ -2451,6 +2450,8 @@ test("new zoom input interrupts an active center map transition", async ({
   expect(Number(duringReset[3])).toBeLessThan(Number(beforeReset[3]));
   await board.focus();
   await page.keyboard.press("+");
+  // The step glides to its size.
+  await page.clock.runFor(300);
   const interrupted = await boardView(page);
   expect(Number(interrupted[0])).toBeGreaterThan(Number(duringReset[0]));
   expect(Number(interrupted[3])).toBeGreaterThan(0);

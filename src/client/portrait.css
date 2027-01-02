@@ -1,0 +1,239 @@
+/* Phones held upright: resources on top, a clear middle, everything the thumb
+   needs at the bottom. Desktop and landscape layouts never read this file. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .game-shell .match-topbar {
+    top: max(8px, env(safe-area-inset-top));
+    gap: 10px;
+    padding: 1px 12px 2px;
+  }
+  .game-shell .match-topbar .brand {
+    font-size: 18px;
+  }
+
+  /* Four chips to a row; each keeps its color, name, clock and cash. */
+  .player-roster[data-layout] {
+    position: absolute;
+    inset: 54px 6px auto;
+    display: flex;
+    gap: 5px;
+  }
+  .player-roster[data-layout="rails"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .player-roster--rails :is(.player-rail, .player-rail-cluster) {
+    display: contents;
+  }
+  .player-roster[data-layout] .player-card[data-seat] {
+    --hud-inset: 6px;
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    transform-origin: center top;
+  }
+  .player-roster[data-layout] .player-card .player-card-body {
+    margin: 0;
+    border: 3px solid var(--toy-rim);
+    border-radius: 14px;
+  }
+  .player-roster[data-layout] .player-card.active .player-card-body {
+    border-color: var(--toy-gold-lit);
+  }
+  .player-roster[data-layout] .player-card .player-name-row {
+    order: 0;
+    padding: 2px 6px;
+  }
+  .player-roster[data-layout] .player-name-row strong {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .player-roster[data-layout] .player-name-row > span {
+    display: none;
+  }
+  .player-roster[data-layout] .player-card .player-timer {
+    order: 0;
+    height: 5px;
+  }
+  .player-roster[data-layout] .player-card .player-cash {
+    justify-content: center;
+    padding: 4px 2px 6px;
+    color: var(--ink, #153c4c);
+    font-size: 14px;
+    text-shadow: none;
+  }
+  .player-roster .money-counter {
+    transform-origin: center;
+  }
+  .player-roster[data-layout] .coin-symbol {
+    display: none;
+  }
+  .player-roster[data-layout] .player-card .player-held-cards {
+    inset: auto 6px -12px auto;
+  }
+
+  /* The tools split into two side columns and a dock around the GO key. */
+  .game-shell .game-tools {
+    inset: 0;
+    transform: none;
+    display: grid;
+    grid-template-columns: 62px 62px 1fr 62px 62px;
+    grid-template-rows: 118px repeat(3, 44px) 1fr 58px max(
+        14px,
+        env(safe-area-inset-bottom)
+      );
+    justify-items: center;
+    align-items: center;
+    gap: 0 5px;
+    padding: 0 7px;
+    pointer-events: none;
+  }
+  .game-shell:has(.player-roster--rails) .game-tools {
+    grid-template-rows: 184px repeat(3, 44px) 1fr 58px max(
+        14px,
+        env(safe-area-inset-bottom)
+      );
+  }
+  .game-shell .game-tools > * {
+    position: relative;
+    grid-column: 1;
+    justify-self: start;
+    width: 38px;
+    height: 38px;
+    pointer-events: auto;
+  }
+  .game-shell .game-tools > :nth-child(1) {
+    grid-row: 2;
+  }
+  .game-shell .game-tools > :nth-child(2) {
+    grid-row: 3;
+  }
+  .game-shell .game-tools > :nth-child(3) {
+    grid-row: 4;
+  }
+  .game-shell .game-tools > :nth-last-child(1),
+  .game-shell .game-tools > :nth-last-child(2),
+  .game-shell .game-tools > :nth-child(5) {
+    grid-column: 5;
+    justify-self: end;
+  }
+  .game-shell .game-tools > :nth-last-child(1) {
+    grid-row: 2;
+  }
+  .game-shell .game-tools > :nth-last-child(2) {
+    grid-row: 3;
+  }
+  .game-shell .game-tools > :nth-child(5) {
+    grid-row: 4;
+  }
+  /* Dock: invite and log on the left, cards and rules on the right. */
+  .game-shell
+    .game-tools
+    > :is(:nth-child(4), :nth-child(6), :nth-child(7), .playground-tool) {
+    grid-row: 6;
+    justify-self: stretch;
+    width: auto;
+    height: 58px;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 17px;
+    font-family: var(--display);
+    font-size: 9px;
+    line-height: 1.05;
+  }
+  .game-shell .game-tools > :nth-child(7) {
+    grid-column: 1;
+  }
+  .game-shell .game-tools > :nth-child(4) {
+    grid-column: 2;
+  }
+  .game-shell .game-tools > .playground-tool {
+    grid-column: 4;
+  }
+  .game-shell .game-tools > :nth-child(6) {
+    grid-column: 5;
+  }
+  .game-tools > :is(:nth-child(4), :nth-child(6), :nth-child(7)) svg,
+  .game-tools > .playground-tool svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .game-tools > [data-dock]::after {
+    content: attr(data-dock);
+  }
+
+  .game-shell .contextual-action {
+    bottom: 92px;
+    width: calc(100vw - 20px);
+    max-height: 44svh;
+  }
+  /* GO: the one key the thumb rests on. */
+  .game-shell
+  .contextual-action:has(
+    .decision-compact[data-kind="roll"][data-own="true"][data-busy="false"]
+  ) {
+    z-index: 7;
+    inset: auto auto max(12px, env(safe-area-inset-bottom)) 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-height: none;
+  }
+  .game-shell .decision-panel[data-kind="roll"] .decision-actions {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 14px;
+  }
+  .game-shell .decision-panel .roll-button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    width: 124px;
+    height: 112px;
+    padding: 4px;
+    border-width: 6px;
+    border-radius: 44px;
+    font-size: 29px;
+    line-height: 1;
+  }
+  .game-shell .decision-panel .roll-button svg {
+    width: 38px;
+    height: 38px;
+    margin: 0;
+  }
+
+  .game-shell .match-network {
+    display: none;
+  }
+  .game-shell .tool-drawer,
+  .game-shell .tool-drawer--journal {
+    inset: auto 10px 92px;
+    width: auto;
+    max-height: 62svh;
+    translate: none;
+    transform: none;
+  }
+
+  /* Lobby: the wordmark, then the tools on a row that wraps. */
+  .lobby-shell .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 14px 16px 0;
+  }
+  .lobby-shell .topbar-right {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+  .lobby-shell .welcome-grid {
+    padding: 14px 14px 24px;
+  }
+  .lobby-shell .welcome-copy h1 {
+    font-size: 36px;
+  }
+  .lobby-shell .welcome-world {
+    height: auto;
+    grid-template-rows: 300px auto;
+  }
+}

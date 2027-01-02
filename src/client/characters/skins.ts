@@ -1,5 +1,10 @@
 import { type Appearance, SKIN_COUNT } from "../../shared/protocol/index.js";
-import { CLASSIC_COUNT, MODEL_IDS, type ModelId } from "./cast.js";
+import {
+  CLASSIC_COUNT,
+  MODEL_IDS,
+  type ModelId,
+  STANDALONE_MODEL_IDS,
+} from "./cast.js";
 
 export {
   defaultAppearance,
@@ -740,7 +745,13 @@ export const CLASSIC_SKINS: readonly Skin[] = ROWS.map(
 );
 
 // Same order as MODEL_IDS.
-const MODELS = [
+const MODELS: readonly (readonly [
+  fr: string,
+  en: string,
+  vi: string,
+  main: string,
+  rarity?: Skin["rarity"],
+])[] = [
   ["Chat porte-bonheur", "Lucky Cat", "Mèo May Mắn", "#ffb450"],
   ["Dragon savant", "Scholar Dragon", "Rồng Học Giả", "#78cff9"],
   ["Fille indigo", "Indigo Girl", "Cô Bé Áo Chàm", "#2863a5"],
@@ -750,7 +761,24 @@ const MODELS = [
   ["Dragon solaire", "Sun Dragon", "Rồng Mặt Trời", "#ffca28"],
   ["Lion gardien", "Guardian Lion", "Lân Hộ Mệnh", "#f6932c"],
   ["Lion doré", "Golden Lion", "Sư Tử Vàng", "#ffdb38"],
-] as const;
+  ["Judgeman", "Judgeman", "Thẩm Phán Judgeman", "#3f4a5e", "legendary"],
+  [
+    "Kyojuro Rengoku",
+    "Kyojuro Rengoku",
+    "Viêm Trụ Rengoku",
+    "#e85427",
+    "legendary",
+  ],
+  [
+    "Inosuke Hashibira",
+    "Inosuke Hashibira",
+    "Inosuke Hashibira",
+    "#2f6f99",
+    "legendary",
+  ],
+  ["Kasumi Miwa", "Kasumi Miwa", "Kasumi Miwa", "#62c2e8", "legendary"],
+  ["Yuji Itadori", "Yuji Itadori", "Yuji Itadori", "#e6637b", "legendary"],
+];
 
 export type CatalogEntry = Pick<Skin, "id" | "name" | "rarity"> & {
   colors: Pick<Skin["colors"], "main" | "trim">;
@@ -760,20 +788,30 @@ export type CatalogEntry = Pick<Skin, "id" | "name" | "rarity"> & {
 export const SKINS: readonly CatalogEntry[] = [
   ...CLASSIC_SKINS,
   ...MODELS.map(
-    ([fr, en, vi, main], i): CatalogEntry => ({
+    ([fr, en, vi, main, rarity], i): CatalogEntry => ({
       id: MODEL_IDS[i],
       model: MODEL_IDS[i],
       name: [fr, en, vi],
-      rarity: "rare",
+      rarity: rarity ?? "rare",
       colors: { main, trim: "#fff4d9" },
     }),
   ),
 ];
 
-// Show the new cast first without renumbering stored outfits.
-export const PICKER_ORDER = SKINS.map(
-  (_, i) => (i + CLASSIC_SKINS.length) % SKINS.length,
-);
+// Show the newest standalone 3D figures first, then the cast, then classics,
+// without renumbering any saved appearance indices.
+const STANDALONE_START = SKINS.length - STANDALONE_MODEL_IDS.length;
+export const PICKER_ORDER = [
+  ...Array.from(
+    { length: SKINS.length - STANDALONE_START },
+    (_, i) => STANDALONE_START + i,
+  ),
+  ...Array.from(
+    { length: STANDALONE_START - CLASSIC_SKINS.length },
+    (_, i) => CLASSIC_SKINS.length + i,
+  ),
+  ...Array.from({ length: CLASSIC_SKINS.length }, (_, i) => i),
+];
 
 if (SKINS.length !== SKIN_COUNT || CLASSIC_SKINS.length !== CLASSIC_COUNT)
   throw new Error(`Expected ${SKIN_COUNT} skins, found ${SKINS.length}`);

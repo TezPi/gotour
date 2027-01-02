@@ -10,6 +10,9 @@ import {
 import { recommendedBoardSize } from "../../shared/board/index.js";
 import {
   type BotDifficulty,
+  CAREERS,
+  type Career,
+  compatiblePlaygroundCards,
   EXTRA_RULES,
   type ExtraRule,
   PLAYGROUND_CARDS,
@@ -31,9 +34,8 @@ import "./RoomSettings.css";
 const RuleBook = lazy(async () => ({
   default: (await import("./Playground.js")).RuleBook,
 }));
-const PlaygroundCardChecklist = lazy(
-  () => import("./PlaygroundCardChecklist.js"),
-);
+const CareerChecklist = lazy(() => import("./CareerChecklist.js"));
+const PlaygroundRulesDialog = lazy(() => import("./PlaygroundRulesDialog.js"));
 
 function RulePreview({ rule, label }: { rule: RuleKey; label: string }) {
   const { t } = useLocale();
@@ -471,20 +473,38 @@ const EXTRA_RULE_LABELS: Readonly<
   ],
 };
 
-/** The expanded "Sân Chơi" rules this room plays with; all start off. */
+/** The expanded "Sân Chơi" rules and 50 event cards; unified in a filterable popup. */
 function ExtraRulesSetting({
   config,
   onChange,
   disabled = false,
-}: RoomSettingsProps) {
+  enabledCareers = [],
+  onCardsChange,
+}: RoomSettingsProps & {
+  enabledCareers?: readonly Career[];
+  onCardsChange?: (nextCards: PlaygroundCardId[]) => void;
+}) {
   const { t } = useLocale();
+  const [popupSection, setPopupSection] = useState<"rules" | "cards" | null>(
+    null,
+  );
   const enabled = config.extraRules ?? [];
+  const selectableRules = EXTRA_RULES.filter(
+    (rule) => rule !== "playgroundEvents" && rule !== "careers",
+  );
+  const activeSelectable = selectableRules.filter((rule) =>
+    enabled.includes(rule),
+  );
   const selectedCards: readonly PlaygroundCardId[] = enabled.includes(
     "playgroundEvents",
   )
     ? (config.playgroundCards ?? PLAYGROUND_CARDS)
     : [];
   const updateCards = (nextCards: PlaygroundCardId[]) => {
+    if (onCardsChange) {
+      onCardsChange(nextCards);
+      return;
+    }
     const chosen = new Set(nextCards);
     const ordered = PLAYGROUND_CARDS.filter((card) => chosen.has(card));
     const withoutEvents = enabled.filter(
@@ -515,38 +535,123 @@ function ExtraRulesSetting({
       <legend>
         {t("Règles du Terrain de jeu", "Playground rules", "Luật Sân Chơi")}
       </legend>
-      <div className="room-settings-toggles">
-        {EXTRA_RULES.filter((rule) => rule !== "playgroundEvents").map(
-          (rule) => (
-            <div className="room-setting-toggle-row" key={rule}>
-              <label className="room-setting-toggle">
-                <input
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={enabled.includes(rule)}
-                  onChange={(event) =>
-                    onChange({
-                      ...config,
-                      extraRules: event.currentTarget.checked
-                        ? [...enabled, rule]
-                        : enabled.filter((entry) => entry !== rule),
-                    })
-                  }
-                />
+      <div className="room-extra-launcher">
+        <div className="room-extra-launcher-head">
+          <div className="room-extra-launcher-copy">
+            <strong>
+              {t(
+                `${activeSelectable.length}/${selectableRules.length} règles · ${selectedCards.length}/${PLAYGROUND_CARDS.length} cartes`,
+                `${activeSelectable.length}/${selectableRules.length} rules · ${selectedCards.length}/${PLAYGROUND_CARDS.length} cards`,
+                `Đã chọn ${activeSelectable.length}/${selectableRules.length} luật · ${selectedCards.length}/${PLAYGROUND_CARDS.length} thẻ Sân Chơi`,
+              )}
+            </strong>
+            <span className="room-extra-launcher-hint">
+              {t(
+                "Filtrez les 35 règles et les 50 cartes Sân Chơi dans une seule fenêtre.",
+                "Filter all 35 rules and 50 Playground cards in one popup.",
+                "Lọc và chọn cả 35 luật mở rộng cùng 50 thẻ Sân Chơi trong một cửa sổ.",
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="room-extra-open-btn"
+            data-open-playground-rules="true"
+            aria-haspopup="dialog"
+            aria-expanded={popupSection !== null}
+            onClick={() => setPopupSection("rules")}
+          >
+            <Icon name="sliders" size={16} />
+            <span>
+              {disabled
+                ? t("Voir les règles", "Browse rules", "Xem luật & thẻ")
+                : t(
+                    "Choisir règles & cartes",
+                    "Select rules & cards",
+                    "Chọn luật Sân Chơi",
+                  )}
+            </span>
+          </button>
+        </div>
+
+        {(activeSelectable.length > 0 || selectedCards.length > 0) && (
+          <div className="room-extra-chips">
+            {activeSelectable.map((rule) => (
+              <span className="room-extra-chip" key={rule}>
                 <span>{t(...EXTRA_RULE_LABELS[rule])}</span>
-              </label>
-              <RulePreview rule={rule} label={t(...EXTRA_RULE_LABELS[rule])} />
-            </div>
-          ),
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="room-extra-chip-remove"
+                    aria-label={t(
+                      `Retirer ${t(...EXTRA_RULE_LABELS[rule])}`,
+                      `Remove ${t(...EXTRA_RULE_LABELS[rule])}`,
+                      `Bỏ ${t(...EXTRA_RULE_LABELS[rule])}`,
+                    )}
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        extraRules: enabled.filter((entry) => entry !== rule),
+                      })
+                    }
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                )}
+              </span>
+            ))}
+            {selectedCards.length > 0 && (
+              <span className="room-extra-chip room-extra-chip--cards">
+                <button
+                  type="button"
+                  className="room-extra-chip-link"
+                  onClick={() => setPopupSection("cards")}
+                >
+                  {t(
+                    `50 cartes (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                    `50 Playground cards (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                    `50 Thẻ Sân Chơi (${selectedCards.length}/${PLAYGROUND_CARDS.length})`,
+                  )}
+                </button>
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="room-extra-chip-remove"
+                    aria-label={t(
+                      "Retirer les 50 cartes Sân Chơi",
+                      "Remove 50 Playground cards",
+                      "Bỏ tất cả 50 Thẻ Sân Chơi",
+                    )}
+                    onClick={() => updateCards([])}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
         )}
       </div>
-      <Suspense fallback={null}>
-        <PlaygroundCardChecklist
-          selected={selectedCards}
-          disabled={disabled}
-          onChange={updateCards}
-        />
-      </Suspense>
+
+      {popupSection !== null && (
+        <Suspense fallback={null}>
+          <PlaygroundRulesDialog
+            enabled={enabled}
+            selectedCards={selectedCards}
+            enabledCareers={enabledCareers}
+            initialSection={popupSection}
+            disabled={disabled}
+            onChangeRules={(nextExtraRules) =>
+              onChange({
+                ...config,
+                extraRules: nextExtraRules,
+              })
+            }
+            onChangeCards={updateCards}
+            onClose={() => setPopupSection(null)}
+          />
+        </Suspense>
+      )}
     </fieldset>
   );
 }
@@ -812,8 +917,97 @@ export function RoomSettings({
 }: RoomSettingsProps) {
   const { t } = useLocale();
   const winsHeadingId = useId();
+  // Track cards that were auto-ticked purely from selecting a profession so
+  // unticking that profession cleans them up without touching host overrides.
+  const autoAddedCardsRef = useRef<Set<PlaygroundCardId>>(new Set());
   const update = (patch: Partial<RoomConfig>) => {
     if (!disabled) onChange({ ...config, ...patch });
+  };
+  const extraRules = config.extraRules ?? [];
+  const enabledCareers: readonly Career[] = extraRules.includes("careers")
+    ? (config.enabledCareers ?? CAREERS)
+    : [];
+  const selectedCards: readonly PlaygroundCardId[] = extraRules.includes(
+    "playgroundEvents",
+  )
+    ? (config.playgroundCards ?? PLAYGROUND_CARDS)
+    : [];
+  const handleManualCardsChange = (nextCards: PlaygroundCardId[]) => {
+    const chosen = new Set(nextCards);
+    // Any card explicitly removed or manually toggled stops being auto-managed.
+    for (const card of [...autoAddedCardsRef.current]) {
+      if (!chosen.has(card)) autoAddedCardsRef.current.delete(card);
+    }
+    const ordered = PLAYGROUND_CARDS.filter((card) => chosen.has(card));
+    const withoutEvents = extraRules.filter(
+      (entry) => entry !== "playgroundEvents",
+    );
+    if (ordered.length === 0) {
+      autoAddedCardsRef.current.clear();
+      update({ extraRules: withoutEvents, playgroundCards: undefined });
+    } else if (ordered.length === PLAYGROUND_CARDS.length) {
+      update({
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: undefined,
+      });
+    } else {
+      update({
+        extraRules: [...withoutEvents, "playgroundEvents"],
+        playgroundCards: [...ordered],
+      });
+    }
+  };
+  const handleCareersChange = (nextCareers: Career[]) => {
+    const prevSet = new Set(enabledCareers);
+    const chosen = new Set(nextCareers);
+    const orderedCareers = CAREERS.filter((career) => chosen.has(career));
+    const addedCareers = orderedCareers.filter((c) => !prevSet.has(c));
+    const removedCareers = enabledCareers.filter((c) => !chosen.has(c));
+
+    const nextCardSet = new Set(selectedCards);
+    if (addedCareers.length > 0) {
+      for (const card of compatiblePlaygroundCards(addedCareers)) {
+        if (!nextCardSet.has(card)) {
+          nextCardSet.add(card);
+          autoAddedCardsRef.current.add(card);
+        }
+      }
+    }
+    if (removedCareers.length > 0 && autoAddedCardsRef.current.size > 0) {
+      const stillCompatible = new Set(
+        compatiblePlaygroundCards(orderedCareers),
+      );
+      for (const card of [...autoAddedCardsRef.current]) {
+        if (!stillCompatible.has(card)) {
+          nextCardSet.delete(card);
+          autoAddedCardsRef.current.delete(card);
+        }
+      }
+    }
+
+    const orderedCards = PLAYGROUND_CARDS.filter((card) =>
+      nextCardSet.has(card),
+    );
+    const baseRules = extraRules.filter(
+      (entry) => entry !== "careers" && entry !== "playgroundEvents",
+    );
+    const nextExtraRules: ExtraRule[] = [
+      ...baseRules,
+      ...(orderedCareers.length > 0 ? (["careers"] as const) : []),
+      ...(orderedCards.length > 0 ? (["playgroundEvents"] as const) : []),
+    ];
+    update({
+      extraRules: nextExtraRules,
+      enabledCareers:
+        orderedCareers.length === 0 || orderedCareers.length === CAREERS.length
+          ? undefined
+          : [...orderedCareers],
+      playgroundCards:
+        orderedCards.length === 0 ||
+        orderedCards.length === PLAYGROUND_CARDS.length
+          ? undefined
+          : [...orderedCards],
+    });
   };
   return (
     <div
@@ -914,6 +1108,15 @@ export function RoomSettings({
           onChange={onChange}
           disabled={disabled}
         />
+        <div className="room-settings-careers">
+          <Suspense fallback={null}>
+            <CareerChecklist
+              selected={enabledCareers}
+              disabled={disabled}
+              onChange={handleCareersChange}
+            />
+          </Suspense>
+        </div>
       </div>
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
@@ -942,6 +1145,8 @@ export function RoomSettings({
         config={config}
         onChange={onChange}
         disabled={disabled}
+        enabledCareers={enabledCareers}
+        onCardsChange={handleManualCardsChange}
       />
       {config.randomnessMode === "drand" && (
         <details className="room-settings-fairness">

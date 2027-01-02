@@ -1,6 +1,6 @@
-// Run at the repository root after building the GLBs. All images come from
+// Run at the repository root after building the GLBs. The contact sheets show
 // the same vertex colours and geometry as the live scene.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 
@@ -35,7 +35,7 @@ try {
     await page.goto(
       new URL("contact-sheet", server.resolvedUrls.local[0]).href,
     );
-    const portraits = await page.evaluate(
+    await page.evaluate(
       async ({ mode, angle }) => {
         if (mode === "houses")
           document.body.style.gridTemplateColumns = "repeat(4,360px)";
@@ -73,7 +73,6 @@ try {
         ];
         if (names.length !== { cast: 9, scenery: 6, houses: 20 }[mode])
           throw new Error("Unexpected miniature count");
-        const out = {};
         ren.setClearColor(0, 0);
         for (const [index, name] of names.entries()) {
           const group = new T.Group();
@@ -122,35 +121,13 @@ try {
           img.src = ren.domElement.toDataURL();
           document.body.append(img);
           await img.decode();
-          if (mode === "cast") {
-            camera.position.set(0, c.y + 0.16, 1.8);
-            camera.lookAt(0, c.y + 0.09, 0);
-            camera.zoom = 1.44;
-            camera.left = -0.315;
-            camera.right = 0.315;
-            camera.updateProjectionMatrix();
-            group.rotation.y = -0.16;
-            ren.setSize(192, 192);
-            ren.render(scene, camera);
-            out[name] = ren.domElement
-              .toDataURL("image/webp", 0.94)
-              .split(",")[1];
-          }
           scene.remove(group);
           for (const child of group.children) child.material.dispose();
         }
         ren.dispose();
-        return out;
       },
       { mode, angle: mode === "cast" ? -0.45 : -0.61 },
     );
-    for (const [name, webp] of Object.entries(portraits)) {
-      if (!/^[a-z]+$/.test(name)) throw new Error("Invalid model name");
-      writeFileSync(
-        `public/assets/miniatures/${name}.webp`,
-        Buffer.from(webp, "base64"),
-      );
-    }
     await page.screenshot({
       path: `.local/miniatures/${mode}-sheet.png`,
       fullPage: true,

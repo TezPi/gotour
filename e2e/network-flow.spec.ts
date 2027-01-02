@@ -225,6 +225,48 @@ test("coalesces snapshot recovery, suppresses duplicate commands and clears thei
   await expect(page.locator(".network-error")).toHaveCount(0);
 });
 
+test("a room change asked for before the last answer waits its turn", async ({
+  page,
+}) => {
+  let socket: WebSocketRoute | undefined;
+  const commands: { id: string; op: { type: string } }[] = [];
+  const answer = (type: "ack" | "reject", index: number) =>
+    socket?.send(
+      JSON.stringify({ type, id: commands[index].id, reason: "invalid" }),
+    );
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    socket = ws;
+    ws.onMessage((raw) => {
+      if (!String(raw).startsWith("{")) return;
+      const message = JSON.parse(String(raw));
+      if (message.type === "sync") ws.send(welcome());
+      if (message.type === "lobby") commands.push(message);
+    });
+  });
+  await enterMockRoom(page);
+  const addBot = page.getByRole("button", {
+    name: "Ajouter un bot à la place 3",
+  });
+  const start = page.getByRole("button", { name: "Démarrer la partie" });
+  const sent = () => commands.map(({ op }) => op.type);
+
+  // Nothing overtakes the first command, and a double click asks only once.
+  await addBot.dblclick();
+  await start.click();
+  await expect.poll(sent).toEqual(["add-bot"]);
+  answer("ack", 0);
+  await expect.poll(sent).toEqual(["add-bot", "start"]);
+  answer("ack", 1);
+
+  // A refused change takes along what was asked for after it.
+  await addBot.click();
+  await start.click();
+  await expect.poll(sent).toEqual(["add-bot", "start", "add-bot"]);
+  answer("reject", 2);
+  await expect(page.locator(".network-error")).toBeVisible();
+  expect(sent()).toHaveLength(3);
+});
+
 test("does not retry a room that rejects its socket session", async ({
   page,
 }) => {

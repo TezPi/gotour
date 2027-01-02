@@ -7,21 +7,21 @@
   max-height: none;
   padding: 0;
   margin: auto;
-  border: 0;
-  border-radius: 16px;
+  border: 5px solid var(--toy-rim);
+  border-radius: 30px;
   overflow: visible;
   color: #173b45;
-  background: #fffaf0;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
   box-shadow:
-    0 8px 0 #526f5f,
-    0 23px 70px #173b454d;
+    0 9px 0 var(--toy-lip),
+    0 26px 60px color-mix(in srgb, var(--toy-shadow) 55%, transparent);
 }
 .decision-popup::backdrop {
-  background: #173b4561;
+  background: #2a3a7059;
 }
 .decision-popup-inner {
-  padding: 30px 30px 18px;
-  max-height: calc(100svh - 100px);
+  padding: 32px 28px 20px;
+  max-height: calc(100svh - 110px);
   overflow-y: auto;
   border-radius: inherit;
 }
@@ -30,19 +30,22 @@
   z-index: 1;
   left: 50%;
   translate: -50% 0;
-  top: -22px;
+  top: -30px;
   min-width: 310px;
   max-width: calc(100% - 90px);
-  padding: 12px 35px;
-  color: #fffaf0;
-  background: #c74024;
-  font-family: "Trebuchet MS", sans-serif;
-  font-size: 22px;
+  padding: 10px 35px 11px;
+  --outline: var(--toy-sky-lip);
+  color: #fff;
+  border: 4px solid var(--toy-rim);
+  background:
+    var(--toy-sheen), linear-gradient(var(--toy-sky-lit), var(--toy-sky));
+  background-clip: padding-box;
+  font-family: var(--display);
+  font-size: 24px;
   line-height: 1.1;
-  font-weight: 900;
   text-align: center;
-  border-radius: 5px;
-  box-shadow: 0 5px 0 #98291a;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--toy-sky-lip);
 }
 .decision-popup-ribbon::before,
 .decision-popup-ribbon::after {
@@ -52,7 +55,7 @@
   top: 13px;
   width: 24px;
   height: 38px;
-  background: #a73220;
+  background: var(--toy-sky-lip);
 }
 .decision-popup-ribbon::before {
   right: calc(100% - 3px);
@@ -94,7 +97,7 @@
 }
 .decision-popup h2 {
   margin: 8px 0 5px;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-size: 32px;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -157,7 +160,7 @@
 }
 .decision-preview-name {
   display: block;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--display);
   font-weight: 800;
   font-size: 22px;
   line-height: 1.2;
@@ -214,6 +217,8 @@
   grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
   gap: 10px;
 }
+/* Upgrade cards: level pips, the building on a sky plate, then its price as an
+   emerald key. */
 .decision-popup .construction-choice {
   position: relative;
   min-width: 0;
@@ -221,77 +226,133 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 8px 5px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: #f0eddb;
+  padding: 7px 6px 9px;
+  border: 4px solid var(--toy-rim);
+  border-radius: 20px;
+  background: linear-gradient(#d9f1ff, #a9dcfb);
   color: #173b45;
-  box-shadow: 0 3px 0 #b8c5a5;
+  box-shadow:
+    0 5px 0 #6fa8cf,
+    0 10px 14px color-mix(in srgb, var(--toy-shadow) 24%, transparent);
   transition:
-    background 140ms,
-    transform 140ms,
+    transform 160ms cubic-bezier(0.2, 1.4, 0.4, 1),
     box-shadow 140ms;
 }
 .decision-popup
   .construction-choice:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #e8eccf;
-  transform: translateY(-2px);
+  transform: translateY(-4px);
+}
+.decision-popup
+  .construction-choice:active:not(:is(:disabled, [aria-disabled="true"])) {
+  transform: translateY(3px);
 }
 .decision-popup .construction-choice[aria-pressed="true"] {
-  background: #f8db9b;
-  box-shadow: 0 3px 0 #c29336;
+  border-color: var(--toy-gold);
+  background: linear-gradient(#fff6d2, #ffe08a);
+  box-shadow:
+    0 5px 0 var(--toy-gold-lip),
+    0 0 0 3px #ffd54f66,
+    0 10px 18px color-mix(in srgb, var(--toy-gold) 45%, transparent);
 }
 .decision-popup .construction-choice:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.6;
   cursor: wait;
 }
+.construction-pips {
+  display: flex;
+  gap: 3px;
+  height: 11px;
+}
+.construction-pips i {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #ffffffd9;
+  border-radius: 50%;
+  background: #8fb6cd;
+}
+.construction-pips i[data-on="true"] {
+  background: radial-gradient(circle at 35% 30%, #9ff0ae, var(--toy-green) 65%);
+}
 .decision-popup .construction-choice .city-art {
-  width: 81px;
-  height: 58px;
-  margin: -4px 0 0;
+  width: 88px;
+  height: 63px;
+  margin: 0;
+  filter: drop-shadow(0 4px 0 #3d4f8c2e);
 }
 .decision-popup .construction-name {
+  font-family: var(--display);
   font-size: 14px;
-  font-weight: 750;
   line-height: 1.25;
 }
 .decision-popup .construction-cost {
-  font-size: 20px;
+  --outline: var(--toy-green-lip);
+  min-width: 78px;
+  max-width: 100%;
+  padding: 3px 9px 4px;
+  border-radius: 11px;
+  background:
+    var(--toy-sheen), linear-gradient(var(--toy-green-lit), var(--toy-green));
+  color: #fff;
+  font-family: var(--display);
+  font-size: 18px;
   line-height: 1.2;
-  font-weight: 900;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 0 var(--toy-green-lip);
 }
 .decision-popup .construction-rent {
-  font-size: 14px;
-  line-height: 1.4;
-  color: #47666c;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: #2f5264;
   max-width: 100%;
   text-align: center;
 }
+/* Hangs off the left corner: the first progress dot is always lit, the last
+   ones are what the choices differ by. */
 .construction-selected {
   position: absolute;
-  top: 7px;
-  right: 7px;
+  top: -10px;
+  left: -9px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  color: #6d521c;
+  width: 27px;
+  height: 27px;
+  border: 3px solid var(--toy-rim);
+  border-radius: 50%;
+  color: #fff;
+  background: var(--toy-green);
+  box-shadow: 0 2px 0 var(--toy-green-lip);
 }
-/* Not available to this player yet (rule or cash): visible, muted, locked. */
+.construction-selected:empty {
+  display: none;
+}
+/* Not available to this player yet (rule or cash): visible, slate, locked. */
 .decision-popup .construction-choice[data-locked="true"] {
   opacity: 1;
   cursor: not-allowed;
-  background: #ebeae0;
-  box-shadow: 0 3px 0 #d0d1c3;
-  color: #6f8183;
+  background: linear-gradient(#e6eaef, #cdd5dd);
+  box-shadow: 0 5px 0 #a3aeba;
+  color: #4d5c6b;
 }
 .decision-popup .construction-choice[data-locked="true"] .city-art {
   filter: grayscale(1);
   opacity: 0.45;
 }
+.decision-popup .construction-choice[data-locked="true"] .construction-cost {
+  --outline: #4b5866;
+  background: var(--toy-slate);
+  box-shadow: 0 3px 0 #5e6b79;
+}
 .decision-popup .construction-choice[data-locked="true"] .construction-rent {
-  color: #869495;
+  color: #4d5c6b;
+}
+.decision-popup
+  .construction-choice[data-locked="true"]
+  .construction-selected {
+  background: #6d7a88;
+  box-shadow: 0 2px 0 #4b5866;
 }
 .decision-popup .destination-choice {
   display: block;
@@ -324,15 +385,17 @@
   margin: 15px 0;
 }
 .decision-popup .decision-other-choices .button.secondary[aria-pressed="true"] {
-  background: #f8db9b;
-  box-shadow: 0 3px 0 #c29336;
+  --lit: #fff3c2;
+  --face: var(--toy-gold-lit);
+  --lip: var(--toy-gold-lip);
 }
 .decision-popup .decision-other-choices .button[data-locked="true"] {
   opacity: 1;
   cursor: not-allowed;
-  background: #ebeae0;
-  color: #52676a;
-  box-shadow: 0 3px 0 #d0d1c3;
+  --lit: #e6eaef;
+  --face: #cdd5dd;
+  --lip: #a3aeba;
+  color: #4d5c6b;
 }
 .decision-confirmation {
   display: flex;
@@ -349,26 +412,6 @@
   flex: 1;
   max-width: 430px;
   justify-content: space-between;
-  background: #c74024;
-  color: #fffaf0;
-  box-shadow: 0 4px 0 #98291a;
-}
-.decision-popup
-  .decision-confirm:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #b8331b;
-}
-.decision-popup
-  .decision-confirm:active:not(:is(:disabled, [aria-disabled="true"])) {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-.decision-popup .decision-confirmation .quiet {
-  background: #e9e9d9;
-  color: #173b45;
-}
-.decision-popup .decision-confirm:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.6;
-  box-shadow: none;
 }
 .decision-resume {
   width: 100%;
@@ -411,14 +454,7 @@
 .game-shell .decision-compact .decision-resume {
   width: 100%;
   padding: 12px 16px;
-  background: #fffaf0;
-  color: #173b45;
-  box-shadow:
-    0 4px 0 #59949780,
-    0 8px 25px #173b451c;
-}
-.game-shell .decision-compact .decision-resume:hover {
-  background: #f8db9b;
+  justify-content: flex-start;
 }
 
 /* A two-row dock sits below the board, leaving every sale price clickable. */
@@ -526,12 +562,11 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.game-shell
-  .sale-confirmation
-  .sale-loan:is(*, :hover:not(:is(:disabled, [aria-disabled="true"]))) {
-  background: #10493c;
+.game-shell .sale-confirmation .sale-loan {
+  --lit: #1f7a66;
+  --face: #10493c;
+  --lip: #0a3128;
   color: #fff3cc;
-  box-shadow: 0 4px 0 #0a3128;
 }
 .game-shell .sale-confirmation .button {
   min-height: 40px;
@@ -539,23 +574,15 @@
   font-size: 14px;
   white-space: nowrap;
 }
-.game-shell .sale-confirmation .quiet {
-  background: #e9e9d9;
-  color: #173b45;
-  box-shadow: none;
-}
 .sale-confirmation .sale-confirm {
   min-width: 144px;
   justify-content: space-between;
 }
 .sale-confirmation .decision-bankruptcy {
-  background: #c74024;
-  color: #fffaf0;
-  box-shadow: 0 4px 0 #98291a;
-}
-.sale-confirmation .sale-confirm:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.6;
-  box-shadow: none;
+  --lit: var(--toy-red-lit);
+  --face: var(--toy-red);
+  --lip: var(--toy-red-lip);
+  --outline: var(--toy-red-lip);
 }
 .game-shell .flat-board button[data-sale="true"] {
   outline: 3px solid #26764c;
@@ -647,8 +674,52 @@
   .decision-popup .decision-property {
     margin: -10px 0 12px;
   }
+  /* A bottom sheet with one row of upgrade cards; the board stays in view. */
+  .decision-popup.decision-panel {
+    width: calc(100vw - 14px);
+    margin: auto auto 12px;
+  }
+  .decision-popup-inner {
+    padding: 26px 11px 14px;
+  }
+  .decision-popup .decision-illustration {
+    display: none;
+  }
   .decision-construction-steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .decision-popup .construction-choice {
+    padding: 5px 2px 7px;
+    border-width: 3px;
+    border-radius: 15px;
+  }
+  .construction-selected {
+    top: -13px;
+    left: calc(50% - 10px);
+    width: 20px;
+    height: 20px;
+    border-width: 2px;
+  }
+  .construction-pips i {
+    width: 9px;
+    height: 9px;
+    border-width: 1.5px;
+  }
+  .decision-popup .construction-choice .city-art {
+    width: 100%;
+    height: 40px;
+  }
+  .decision-popup .construction-name {
+    font-size: 11px;
+  }
+  .decision-popup .construction-cost {
+    min-width: 0;
+    width: calc(100% - 4px);
+    padding: 2px 2px 3px;
+    font-size: 14px;
+  }
+  .decision-popup .construction-rent {
+    font-size: 11px;
   }
   .decision-popup h2 {
     font-size: 27px;
@@ -676,13 +747,14 @@
   list-style: none;
   cursor: pointer;
   padding: 8px 14px;
+  border: 3px solid var(--toy-rim);
   border-radius: 999px;
-  background: #fffaf0;
+  background: linear-gradient(var(--toy-ivory), var(--toy-cream));
   color: #173b45;
+  font-family: var(--display);
   font-size: 13px;
-  font-weight: 800;
   white-space: nowrap;
-  box-shadow: 0 2px 0 #173b4533;
+  box-shadow: 0 4px 0 var(--toy-lip);
 }
 .roll-extras > summary::-webkit-details-marker {
   display: none;
@@ -716,4 +788,27 @@
   font-weight: 700;
   text-align: left;
   white-space: normal;
+}
+
+/* Keyboard selection ring & desktop shortcut hint (ArrowLeft/Right + Enter/Space) */
+.decision-panel [data-kb-selected="true"],
+.career-skill-dialog [data-kb-selected="true"] {
+  outline: 3px solid #f4c430;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(244, 196, 48, 0.28);
+}
+
+.decision-kb-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #54727a;
+  letter-spacing: 0.01em;
+}
+
+@media (pointer: coarse) {
+  .decision-kb-hint {
+    display: none;
+  }
 }

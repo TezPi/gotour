@@ -36,6 +36,8 @@ export const ROAD_TOP = 0.252;
 export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
+/** A modelled city's park lies on its board, not sunk into it. */
+export const CITY_ROAD_TOP = LOT_TOP + 0.012;
 
 /** Direction from the board center to the orthographic camera. */
 export const CAMERA_OFFSET: Vec3 = [16, 16, 16];
@@ -245,15 +247,26 @@ const PAWN_SLOTS: readonly Vec2[] = [
 
 /**
  * Where a seat's pawn stands for a tile. Pawns walk on the road just inside
- * the lots, side by side, never on a printed amount or inside a building.
+ * the lots, side by side, never on a printed amount or inside a building. A
+ * modelled city fills its corners, so there they wait on the road beside one.
  */
-export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
+export function pawnSpot(
+  seat: Seat,
+  index: number,
+  boardSize = 32,
+  city = false,
+): Vec2 {
   const span = sideSpan(boardSize);
   const side = tileSide(index, boardSize);
   const step = index % span;
   const [slotAlong, slotAcross] = PAWN_SLOTS[seat] ?? PAWN_SLOTS[0];
   const w = lotWidth(boardSize);
   const inner = innerHalf(boardSize);
+  if (city && isCorner(index, boardSize)) {
+    // Mirrored, so the slots beside the neighbouring lot belong to one seat.
+    const reach = inner - ROAD_WIDTH / 2 + 0.06;
+    return fromSide(side, -reach + slotAlong * 0.17, reach + slotAcross * 0.17);
+  }
   if (isCorner(index, boardSize)) {
     // The inner quarter of a corner square stays free of its landmark; on
     // small corners the pawns keep enough room to stay off the road.
@@ -265,7 +278,8 @@ export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
   // away from it, and slots mirror around each corner, so the only slots that
   // come close there always belong to the same seat.
   const towardCorner = step < span / 2 ? -1 : 1;
-  const clearance = step === 1 || step === span - 1 ? 0.22 * scale : 0;
+  const clearance =
+    step === 1 || step === span - 1 ? (city ? 0.4 : 0.22) * scale : 0;
   return fromSide(
     side,
     (step - span / 2) * w -
@@ -280,24 +294,49 @@ export function pawnSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
  * counted like any tile, but the pawn keeps to the road and turns on the road's
  * corner square instead of climbing onto the corner and back down.
  */
-export function passingSpot(seat: Seat, index: number, boardSize = 32): Vec2 {
-  if (!isCorner(index, boardSize)) return pawnSpot(seat, index, boardSize);
+export function passingSpot(
+  seat: Seat,
+  index: number,
+  boardSize = 32,
+  city = false,
+): Vec2 {
+  if (!isCorner(index, boardSize))
+    return pawnSpot(seat, index, boardSize, city);
   // On the road's corner square, a pawn's width inside its outer edge, clear
   // of the pawns standing on the lots beside it.
   const turn = innerHalf(boardSize) - 0.2;
   return fromSide(tileSide(index, boardSize), -turn, turn);
 }
 
-/** Each seat keeps its cash reserve beside a board edge (1 per side for 1-4p, 2 per side for 5-8p). */
-export function reserveAnchor(seat: Seat): {
+/**
+ * Each seat keeps its cash reserve beside a board edge (1 per side for 1-4p, 2 per
+ * side for 5-8p). A modelled city has a narrower pavement with stairs on its two
+ * front sides: there the piles are smaller and stand clear of them. Keep these in
+ * step with `taken` in tools/art/cities/city.py, which plants nothing under them.
+ */
+export function reserveAnchor(
+  seat: Seat,
+  city = false,
+): {
   position: Vec2;
   rotation: number;
+  scale: number;
 } {
   const side = seat % 4;
-  const alongOffset = seat < 4 ? 0 : 2.35;
+  const { rotation, along } = SIDES[side];
+  if (city) {
+    const front = SIDES[side].front ? 1 : -1;
+    const at = seat < 4 ? 1.45 : -4.3 * front;
+    return {
+      position: fromSide(side, at * (along[0] + along[1]), 5.78),
+      rotation,
+      scale: 0.8,
+    };
+  }
   return {
-    position: fromSide(side, alongOffset, BOARD_HALF + 1.2),
-    rotation: SIDES[side].rotation,
+    position: fromSide(side, seat < 4 ? 0 : 2.35, BOARD_HALF + 1.2),
+    rotation,
+    scale: 1,
   };
 }
 

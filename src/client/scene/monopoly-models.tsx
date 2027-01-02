@@ -44,12 +44,40 @@ import { CENTERPIECE } from "./town-layout.js";
  * metallic Monopoly tokens, gold spires, brass rims and glass facades have true
  * specular reflections without external HDRI downloads.
  */
+/**
+ * The open sky of the city designs (`setup` in tools/art/cities/kit.py): warm at
+ * the horizon, cool overhead, sunlit streets below. It carries all soft light.
+ */
+function citySky() {
+  const dome = new THREE.SphereGeometry(20, 32, 32);
+  const { position } = dome.attributes;
+  const tint = new Float32Array(position.count * 3);
+  const horizon = new THREE.Color("#f3e2cf").multiplyScalar(0.92);
+  const zenith = new THREE.Color("#c4d9f2").multiplyScalar(0.92);
+  const street = new THREE.Color(0.44, 0.4, 0.35);
+  const color = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    const height = position.getY(i) / 20;
+    if (height < -0.01) color.copy(street);
+    else color.lerpColors(horizon, zenith, Math.min(1, height / 0.75));
+    color.toArray(tint, i * 3);
+  }
+  dome.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+  return new THREE.Mesh(
+    dome,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }),
+  );
+}
+
 export const SceneEnvironment = memo(function SceneEnvironment({
   atmosphere,
   lowGraphics,
+  city,
 }: {
   atmosphere: AtmosphereMode;
   lowGraphics?: boolean;
+  /** Light the scene as the city designs were rendered. */
+  city?: boolean;
 }) {
   const { gl, scene } = useThree();
   useEffect(() => {
@@ -88,53 +116,59 @@ export const SceneEnvironment = memo(function SceneEnvironment({
       },
     };
     const p = palettes[atmosphere];
+    const daylight = city && atmosphere === "day";
+    if (daylight) envScene.add(citySky());
+    else {
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 16, 12),
+        new THREE.MeshBasicMaterial({ color: p.sky, side: THREE.BackSide }),
+      );
+      envScene.add(dome);
 
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(20, 16, 12),
-      new THREE.MeshBasicMaterial({ color: p.sky, side: THREE.BackSide }),
-    );
-    envScene.add(dome);
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(18, 24).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: p.ground }),
+      );
+      floor.position.y = -4;
+      envScene.add(floor);
 
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 24).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: p.ground }),
-    );
-    floor.position.y = -4;
-    envScene.add(floor);
+      const keyCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 14),
+        new THREE.MeshBasicMaterial({ color: p.key, side: THREE.DoubleSide }),
+      );
+      keyCard.position.set(-10, 12, 8);
+      keyCard.lookAt(0, 0, 0);
+      envScene.add(keyCard);
 
-    const keyCard = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 14),
-      new THREE.MeshBasicMaterial({ color: p.key, side: THREE.DoubleSide }),
-    );
-    keyCard.position.set(-10, 12, 8);
-    keyCard.lookAt(0, 0, 0);
-    envScene.add(keyCard);
+      const rimCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 8),
+        new THREE.MeshBasicMaterial({ color: p.rim, side: THREE.DoubleSide }),
+      );
+      rimCard.position.set(12, 6, -10);
+      rimCard.lookAt(0, 0, 0);
+      envScene.add(rimCard);
 
-    const rimCard = new THREE.Mesh(
-      new THREE.PlaneGeometry(12, 8),
-      new THREE.MeshBasicMaterial({ color: p.rim, side: THREE.DoubleSide }),
-    );
-    rimCard.position.set(12, 6, -10);
-    rimCard.lookAt(0, 0, 0);
-    envScene.add(rimCard);
-
-    const horizonRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 16, 5, 24, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: p.horizon,
-        side: THREE.BackSide,
-      }),
-    );
-    horizonRing.position.y = 0;
-    envScene.add(horizonRing);
+      const horizonRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(16, 16, 5, 24, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: p.horizon,
+          side: THREE.BackSide,
+        }),
+      );
+      horizonRing.position.y = 0;
+      envScene.add(horizonRing);
+    }
 
     const target = pmrem.fromScene(envScene, 0.04);
     scene.environment = target.texture;
     if ("environmentIntensity" in scene) {
       (
         scene as THREE.Scene & { environmentIntensity: number }
-      ).environmentIntensity =
-        atmosphere === "night" ? 0.48 : atmosphere === "sunset" ? 0.62 : 0.48;
+      ).environmentIntensity = daylight
+        ? 1
+        : atmosphere === "sunset"
+          ? 0.62
+          : 0.48;
     }
 
     return () => {
@@ -150,7 +184,7 @@ export const SceneEnvironment = memo(function SceneEnvironment({
         }
       });
     };
-  }, [gl, scene, atmosphere, lowGraphics]);
+  }, [gl, scene, atmosphere, lowGraphics, city]);
 
   return null;
 });
@@ -1134,6 +1168,72 @@ function buildCountryMonument(countryMap: CountryMapId): {
     })),
   ];
   switch (countryMap) {
+    case "saigon": {
+      // Saigon District 1 Special Event: Golden Lotus Plaza + Bitexco Event Spire
+      const solid = bake([
+        ...terrace(),
+        // Warm granite & crimson-gold Saigon ceremonial plinth
+        {
+          geometry: cyl(0.44, 0.47, 0.04, 24),
+          color: "#f4ebd6",
+          position: [0, 0.02, 0],
+        },
+        {
+          geometry: cyl(0.36, 0.39, 0.035, 24),
+          color: "#c9382b",
+          position: [0, 0.052, 0],
+        },
+        // 8 sculpted golden lotus petals framing the central spire
+        ...Array.from({ length: 8 }, (_, i) => {
+          const a = (i * Math.PI) / 4;
+          return {
+            geometry: new THREE.ConeGeometry(0.11, 0.24, 5),
+            color: i % 2 === 0 ? "#f7c948" : "#e88b35",
+            position: [Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22] as Vec3,
+            rotation: [Math.sin(a) * 0.48, -a, -Math.cos(a) * 0.48] as Vec3,
+          };
+        }),
+        // Sleek miniature Saigon skytower rising from the golden lotus core
+        {
+          geometry: cyl(0.11, 0.16, 0.42, 12),
+          color: "#4da2d6",
+          position: [0, 0.28, 0],
+          scale: [0.88, 1, 1.12],
+        },
+        {
+          geometry: cyl(0.075, 0.11, 0.34, 12),
+          color: "#72c4eb",
+          position: [0.02, 0.65, 0],
+          scale: [0.88, 1, 1.12],
+        },
+        // Signature miniature cantilevered golden helipad!
+        {
+          geometry: cyl(0.11, 0.1, 0.025, 16),
+          color: "#fff4d2",
+          position: [-0.17, 0.56, 0],
+        },
+        // Crown spire
+        {
+          geometry: new THREE.ConeGeometry(0.08, 0.24, 10),
+          color: "#f5c542",
+          position: [0.025, 0.94, 0],
+        },
+      ]);
+      const glow = bake([
+        {
+          geometry: cyl(0.08, 0.08, 0.016, 16),
+          color: "#ffe169",
+          position: [-0.17, 0.578, 0],
+        },
+        {
+          geometry: new THREE.SphereGeometry(0.042, 10, 8),
+          color: "#ffe875",
+          position: [0.025, 1.08, 0],
+        },
+        ring(0.37, 0.072, "#ffdb6b", 0.012),
+      ]);
+      return { solid, glow };
+    }
     case "vn": {
       // Việt Nam: Tháp Rùa Hồ Gươm (Turtle Tower on emerald lotus lake) + Lanterns
       const solid = bake([
@@ -2113,7 +2213,10 @@ export const CountryCenterpiece = memo(function CountryCenterpiece({
       ? "#ffb7cf"
       : countryMap === "fr"
         ? "#c7a8ff"
-        : countryMap === "vn" || countryMap === "cn" || countryMap === "eg"
+        : countryMap === "vn" ||
+            countryMap === "saigon" ||
+            countryMap === "cn" ||
+            countryMap === "eg"
           ? "#ffd859"
           : countryMap === "kr" || countryMap === "gb"
             ? "#8cdfff"

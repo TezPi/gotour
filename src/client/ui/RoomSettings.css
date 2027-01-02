@@ -386,7 +386,8 @@
   border-color: var(--settings-blue);
 }
 
-.room-setting-bots {
+.room-setting-bots,
+.room-settings-careers {
   grid-column: 1 / -1;
 }
 
@@ -432,4 +433,125 @@
 .room-rule-preview:focus-visible {
   background: #15533f;
   color: #fff3cc;
+}
+
+.room-extra-launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid #c9ba94;
+  border-radius: 12px;
+  background: #f8f2e1;
+}
+
+.room-extra-launcher-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.room-extra-launcher-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.room-extra-launcher-copy strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #16493a;
+}
+
+.room-extra-launcher-hint {
+  font-size: 12.5px;
+  color: #49666b;
+}
+
+.room-extra-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 1.5px solid #15533f;
+  border-radius: 10px;
+  background: #175c46;
+  color: #fffaf0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #0e3b2c;
+  transition:
+    background 130ms,
+    transform 130ms;
+}
+
+.room-extra-open-btn:hover {
+  background: #1f7458;
+  transform: translateY(-1px);
+}
+
+.room-extra-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.room-extra-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid #96c2a8;
+  border-radius: 999px;
+  background: #e6f5ec;
+  color: #144d38;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.room-extra-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(20, 77, 56, 0.12);
+  color: inherit;
+  cursor: pointer;
+}
+
+.room-extra-chip-remove:hover {
+  background: #144d38;
+  color: #fffaf0;
+}
+
+.room-extra-chip--cards {
+  border-color: #c8a247;
+  background: #fbf2d6;
+  color: #6b4b07;
+}
+
+.room-extra-chip-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.room-extra-chip-link:hover {
+  text-decoration: underline;
 }

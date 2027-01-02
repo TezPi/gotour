@@ -93,13 +93,6 @@
 .chance-continue {
   min-width: 220px;
   justify-content: center;
-  border-radius: 14px;
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #194d99;
-}
-.chance-continue:hover:not(:disabled) {
-  background: #195dab;
 }
 .chance-continue span {
   margin-left: 14px;

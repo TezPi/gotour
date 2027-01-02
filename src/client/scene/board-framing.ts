@@ -26,6 +26,28 @@ export const BOARD_ELEVATION = {
     Math.hypot(CAMERA_OFFSET[0], CAMERA_OFFSET[2]),
   ),
 } as const;
+/** Phones held upright have height to spare: the board leans toward the eye. */
+const PORTRAIT_TILT = 0.3;
+
+export function isPortraitPhone(width: number, height: number) {
+  return width > 0 && width <= 600 && height > width * 1.2;
+}
+
+/** The resting tilt of the current screen under the player's own orbit. */
+export function restingOrientation(
+  orientation: BoardOrientation,
+  portrait: boolean,
+): BoardOrientation {
+  return portrait
+    ? {
+        yaw: orientation.yaw,
+        pitch: Math.min(
+          orientation.pitch + PORTRAIT_TILT,
+          BOARD_ELEVATION.max - BOARD_ELEVATION.default,
+        ),
+      }
+    : orientation;
+}
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
 /** A downward drag climbs the viewing dome; yaw allows a full turn. */
@@ -87,6 +109,7 @@ export function boardScreenHit(
   );
   return localRay.intersectBox(box, new THREE.Vector3()) !== null;
 }
+const CITY_FIT = [LOT_TOP - 0.307, LOT_TOP + 0.069] as const;
 export type BoardPan = { x: number; y: number };
 export const CENTERED_BOARD: BoardPan = { x: 0, y: 0 };
 
@@ -97,9 +120,16 @@ export function clampBoardPan(pan: BoardPan, limits: BoardPan): BoardPan {
   };
 }
 
-/** Initial pose only; later framing leaves the Director's camera pose intact. */
-export function initializeBoardCamera<T extends THREE.Camera>(camera: T): T {
+/**
+ * Initial pose only; later framing leaves the Director's camera pose intact. The
+ * city designs are drawn in true isometry, so their camera sits level with the tiles.
+ */
+export function initializeBoardCamera<T extends THREE.Camera>(
+  camera: T,
+  city = false,
+): T {
   camera.position.set(...CAMERA_OFFSET);
+  if (city) camera.position.y += LOT_TOP;
   camera.lookAt(0, LOT_TOP, 0);
   camera.updateMatrixWorld();
   return camera;
@@ -122,6 +152,7 @@ export function frameBoard(
   rotation = new THREE.Quaternion(),
   /** Pixels a strip for picking or selling spaces takes under the board. */
   strip = 0,
+  city = false,
 ) {
   const zoom = Number.isFinite(requestedZoom)
     ? THREE.MathUtils.clamp(requestedZoom, BOARD_ZOOM.min, BOARD_ZOOM.max)
@@ -131,11 +162,14 @@ export function frameBoard(
     ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
     : isPhoneLandscape(width, height)
       ? { top: 26, bottom: strip || 10, side: width * 0.04 }
-      : {
-          top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-          bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
-          side: width * 0.04,
-        };
+      : isPortraitPhone(width, height)
+        ? // The player chips above, the GO key and its dock below.
+          { top: height * 0.18, bottom: height * 0.24, side: 2 }
+        : {
+            top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
+            bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
+            side: width * 0.04,
+          };
   const bounds = new THREE.Box3();
   const referenceBounds = new THREE.Box3();
   const point = new THREE.Vector3();
@@ -150,21 +184,23 @@ export function frameBoard(
         .applyMatrix4(camera.matrixWorldInverse),
     );
   };
-  const edge = BOARD_HALF + 0.08;
+  // A modelled city fits its board's own silhouette, which is the design's camera:
+  // 102.9 px per unit on a 1920x1080 screen.
+  const edge = BOARD_HALF + (city ? 0 : 0.08);
   for (const x of [-edge, edge])
     for (const z of [-edge, edge]) {
-      add(x, BOARD_BOTTOM, z);
-      add(x, LOT_TOP, z);
+      add(x, city ? CITY_FIT[0] : BOARD_BOTTOM, z);
+      add(x, city ? CITY_FIT[1] : LOT_TOP, z);
     }
   // Building tops, sampled where the classic board's tile centers stood so
   // the deeper lots keep the same framing.
   const inward =
     (BOARD_HALF - CLASSIC_CORNER / 2) / (BOARD_HALF - lotDepth() / 2);
-  for (let tile = 0; tile < BOARD_SIZE; tile++) {
+  for (let tile = 0; !city && tile < BOARD_SIZE; tile++) {
     const [x, z] = tileCenter(tile);
     add(x * inward, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z * inward);
   }
-  for (const [x, y, z] of LANDMARK_PEAKS) add(x, y, z);
+  if (!city) for (const [x, y, z] of LANDMARK_PEAKS) add(x, y, z);
   const availableWidth = Math.max(1, width - insets.side * 2);
   const availableHeight = Math.max(1, height - insets.top - insets.bottom);
   // Orbit changes foreshortening, never the player's projection scale.

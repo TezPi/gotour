@@ -1,10 +1,13 @@
-import { motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
 import type { PublicState } from "../../shared/engine/index.js";
-import { director, useDirector } from "../director/director.js";
+import {
+  director,
+  type SceneAnimator,
+  useDirector,
+} from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import "./StartOrderMoment.css";
@@ -19,7 +22,11 @@ type StartMoment = {
   spinDuration: number;
 };
 
-/** The server's selected starter, presented once in the ordered event queue. */
+/**
+ * The server's selected starter, presented once in the ordered event queue.
+ * Uses pure GPU-composited CSS transforms and a deterministic reveal timer so
+ * shader compilation on the main thread can never stall or misalign the wheel.
+ */
 export default function StartOrderMoment() {
   const { t } = useLocale();
   const { busy } = useDirector();
@@ -31,19 +38,26 @@ export default function StartOrderMoment() {
   const needsFocus = useRef(false);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let revealTimer: ReturnType<typeof setTimeout> | undefined;
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
+    const clearTimers = () => {
+      clearTimeout(revealTimer);
+      clearTimeout(closeTimer);
+      revealTimer = undefined;
+      closeTimer = undefined;
+    };
     const complete = () => {
-      clearTimeout(timer);
-      timer = undefined;
+      clearTimers();
       if (resolve) needsFocus.current = true;
       setMoment(null);
+      setSettled(false);
       const done = resolve;
       resolve = undefined;
       done?.();
     };
     finish.current = complete;
-    return director.registerPresenter({
+    const presenter: SceneAnimator = {
       animate(event, context) {
         if (
           event.type !== "GameCreated" ||
@@ -56,23 +70,42 @@ export default function StartOrderMoment() {
             ? document.activeElement
             : null;
         needsFocus.current = false;
+        const spinDuration = context.reducedMotion
+          ? 0
+          : DECISION_TIMING.startSpinAnimation / context.playbackRate;
+        const totalDuration =
+          DECISION_TIMING.startAnimation / context.playbackRate;
         setSettled(context.reducedMotion);
         return new Promise<void>((done) => {
           resolve = done;
-          const duration =
-            DECISION_TIMING.startAnimation / context.playbackRate;
           setMoment({
             state: event.state,
             reducedMotion: context.reducedMotion,
-            spinDuration:
-              DECISION_TIMING.startSpinAnimation / context.playbackRate,
+            spinDuration,
           });
-          timer = setTimeout(complete, duration);
+          if (!context.reducedMotion) {
+            revealTimer = setTimeout(() => setSettled(true), spinDuration);
+          }
+          closeTimer = setTimeout(complete, totalDuration);
         });
       },
       cancel: complete,
       snap: complete,
-    });
+    };
+    const unregister = director.registerPresenter(presenter);
+    // A match can start before this chunk is on the page. Until the first roll
+    // the opening is still news: play it late rather than never.
+    const { history, viewState, reducedMotion } = director.getSnapshot();
+    const missed = history.find((event) => event.type === "GameCreated");
+    if (missed && viewState?.status === "active" && !viewState.lastRoll)
+      void presenter.animate(missed, {
+        previous: null,
+        next: viewState,
+        upcoming: [],
+        playbackRate: 1,
+        reducedMotion,
+      });
+    return unregister;
   }, []);
 
   useEffect(() => {
@@ -103,6 +136,7 @@ export default function StartOrderMoment() {
   const players = state.players;
   const manyPlayers = players.length > 4;
   const starter = players.find((player) => player.seat === state.activeSeat);
+  const starterColor = PLAYER_COLORS[state.activeSeat] ?? "#236cce";
   const order = state.startingTurnOrder
     .map((seat) => players.find((player) => player.seat === seat))
     .filter((player) => player !== undefined);
@@ -110,10 +144,16 @@ export default function StartOrderMoment() {
   const classicQuad =
     !manyPlayers && players.every((player) => player.seat < 4);
   let angle: number;
+  let winnerStartDeg: number;
+  let winnerEndDeg: number;
   let sectors: string[];
   if (classicQuad && state.activeSeat < 4) {
     angle = (POINTER_ANGLES as readonly number[])[state.activeSeat] ?? 45;
-    sectors = [2, 3, 0, 1].map(
+    const quadSeats = [2, 3, 0, 1] as const;
+    const winIdx = quadSeats.indexOf(state.activeSeat as 0 | 1 | 2 | 3);
+    winnerStartDeg = Math.max(0, winIdx) * 90;
+    winnerEndDeg = winnerStartDeg + 90;
+    sectors = quadSeats.map(
       (seat, index) =>
         `${players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#dce3df"} ${index * 90}deg ${(index + 1) * 90}deg`,
     );
@@ -123,12 +163,22 @@ export default function StartOrderMoment() {
       0,
       players.findIndex((player) => player.seat === state.activeSeat),
     );
-    angle = starterIndex * slice + slice / 2;
+    winnerStartDeg = starterIndex * slice;
+    winnerEndDeg = winnerStartDeg + slice;
+    angle = winnerStartDeg + slice / 2;
     sectors = players.map(
       (player, index) =>
         `${PLAYER_COLORS[player.seat]} ${(index * slice).toFixed(2)}deg ${((index + 1) * slice).toFixed(2)}deg`,
     );
   }
+
+  const pointerStyle = {
+    "--spin-from": `${reducedMotion ? angle : 135}deg`,
+    "--spin-to": `${reducedMotion ? angle : 1080 + angle}deg`,
+    "--spin-ms": `${Math.round(spinDuration)}ms`,
+  } as CSSProperties;
+
+  const winnerHighlight = `conic-gradient(transparent 0deg ${winnerStartDeg.toFixed(2)}deg, rgba(255, 250, 224, 0.34) ${winnerStartDeg.toFixed(2)}deg ${winnerEndDeg.toFixed(2)}deg, transparent ${winnerEndDeg.toFixed(2)}deg 360deg)`;
 
   return createPortal(
     <dialog
@@ -140,7 +190,21 @@ export default function StartOrderMoment() {
       data-many={manyPlayers}
       aria-labelledby="start-order-title"
       onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          return;
+        }
+        if (
+          (event.key === "Enter" || event.key === " ") &&
+          !event.repeat &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          finish.current();
+        }
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -159,15 +223,15 @@ export default function StartOrderMoment() {
             style={{ background: `conic-gradient(${sectors.join(", ")})` }}
             aria-hidden="true"
           >
-            <motion.div
-              className="start-order-pointer"
-              initial={{ rotate: reducedMotion ? angle : 135 }}
-              animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
-              transition={{
-                duration: reducedMotion ? 0 : spinDuration / 1000,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              onAnimationComplete={() => setSettled(true)}
+            {settled && (
+              <span
+                className="start-order-winner-wedge"
+                style={{ background: winnerHighlight }}
+              />
+            )}
+            <div
+              className={`start-order-pointer${reducedMotion ? "" : " start-order-pointer--spin"}`}
+              style={pointerStyle}
             />
             <span className="start-order-hub" />
           </div>
@@ -193,14 +257,25 @@ export default function StartOrderMoment() {
               );
             })}
         </div>
-        <p className="start-order-result" role="status" aria-live="polite">
-          {settled
-            ? t(
+        <p
+          className="start-order-result"
+          data-settled={settled}
+          style={{ "--winner-color": starterColor } as CSSProperties}
+          role="status"
+          aria-live="polite"
+        >
+          {settled ? (
+            <span className="start-order-winner-pill">
+              <span className="start-order-winner-dot" aria-hidden="true" />
+              {t(
                 `${starter?.name ?? "Le premier joueur"} commence !`,
                 `${starter?.name ?? "The first player"} starts!`,
                 `${starter?.name ?? "Người chơi đầu tiên"} đi trước!`,
-              )
-            : ""}
+              )}
+            </span>
+          ) : (
+            ""
+          )}
         </p>
         <ol
           className={`start-order-sequence${manyPlayers ? " start-order-sequence--many" : ""}`}

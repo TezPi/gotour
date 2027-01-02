@@ -5,7 +5,12 @@ export {
   getTileLandPrice,
 } from "../board/index.js";
 export {
+  compatiblePlaygroundCards,
+  PLAYGROUND_CARD_CAREERS,
+} from "./career-synergies.js";
+export {
   actionCost,
+  activeCareerPool,
   activePlaygroundDeck,
   applyAction,
   applyEvent,

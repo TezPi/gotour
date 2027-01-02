@@ -9,16 +9,32 @@ const productionURL = `http://127.0.0.1:${previewPort}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 120_000,
+  // The 3D board is drawn by the CPU here: on a CI runner one frame can take a
+  // second. A step that hangs still fails in two minutes (actionTimeout).
+  timeout: 600_000,
+  expect: { timeout: 60_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,
   retries: 0,
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
+    actionTimeout: 120_000,
     locale: "fr-CH",
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
+    // Without a GPU, full graphics spend most of a test drawing. A test about
+    // the picture itself calls `fullGraphics` first.
+    storageState: {
+      cookies: [],
+      origins: (remoteBaseURL
+        ? [new URL(remoteBaseURL).origin]
+        : [devURL, productionURL]
+      ).map((origin) => ({
+        origin,
+        localStorage: [{ name: "polytour.lowGraphics", value: "true" }],
+      })),
+    },
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   projects: [
@@ -64,6 +80,8 @@ export default defineConfig({
         },
         {
           command: `pnpm exec vite build && pnpm exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort`,
+          // The Worker that ships, as in `build:cf`; a plain build has no backend.
+          env: { USE_CLOUDFLARE: "1" },
           url: `${productionURL}/api/health`,
           reuseExistingServer: !isCI,
           timeout: 120_000,

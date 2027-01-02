@@ -27,7 +27,8 @@ import type { RoomDiagnostics } from "./room-diagnostics.js";
 // Version 16 adds bank cash loans, early repayment and unsecured tier-S loans.
 // Version 17 expands Career cards to 20 professions with active 3-round skills.
 // Version 18 adds 8 San Choi rules and the 50-card San Choi event/policy deck.
-export const PROTOCOL_VERSION = 18;
+// Version 19 adds ten modelled city maps to the room configuration.
+export const PROTOCOL_VERSION = 19;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -43,7 +44,7 @@ export const SeatSchema = z.union([
   z.literal(7),
 ]);
 /** Cosmetic only: never read by the engine, so it may change during a match. */
-export const SKIN_COUNT = 59;
+export const SKIN_COUNT = 64;
 export const GENDERS = ["male", "female"] as const;
 export const AppearanceSchema = z
   .object({
@@ -90,6 +91,7 @@ export const RoomConfigSchema = z
       .array(z.enum(PLAYGROUND_CARDS))
       .max(PLAYGROUND_CARDS.length)
       .optional(),
+    enabledCareers: z.array(z.enum(CAREERS)).max(CAREERS.length).optional(),
     decisionSeconds: z.number().int().min(10).max(60).default(30),
     randomnessMode: z.enum(["secure", "drand"]).default("secure"),
   })

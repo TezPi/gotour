@@ -166,16 +166,17 @@ jobs:
           fi
 
   e2e:
-    name: E2E (Playwright ${{ matrix.shard }}/3)
+    name: E2E (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     runs-on: ubuntu-latest
-    # Software-rendered 4K gestures can bring a shard close to 20 minutes.
-    timeout-minutes: 25
+    # Tests are split by count, not by length: software-rendered gestures can
+    # keep one shard busy twice as long as the others.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,9 +186,9 @@ jobs:
       # Split every scenario across isolated runners, one browser worker each.
       # fully-parallel enables test-level sharding, not extra workers per runner.
       # Live drand verification runs separately because it needs a public relay.
-      - run: pnpm test:e2e --grep-invert @live --fully-parallel --workers 1 --shard ${{ matrix.shard }}/3
+      - run: pnpm test:e2e --grep-invert @live --fully-parallel --workers 1 --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
           path: |
@@ -257,7 +258,7 @@ jobs:
       # Blocks pull requests that add a dependency (npm or GitHub Action) with
       # a known high or critical vulnerability. Only the diff counts, so a new
       # advisory on an existing package never turns an unrelated PR red.
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development

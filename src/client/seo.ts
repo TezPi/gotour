@@ -1,24 +1,24 @@
 const LOCALE_METADATA = {
   fr: {
-    title: "Polytour - Jeu de plateau multijoueur en ligne",
+    title: "GoTour - Jeu de plateau multijoueur en ligne",
     description:
-      "Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Choisissez votre pays, achetez des villes, construisez et jouez entre amis ou contre des bots.",
-    imageAlt: "Plateau de jeu Polytour 3D avec ses villes et ses pions",
+      "Jouez à GoTour, un jeu de plateau immobilier 3D pour 2 à 8 joueurs. Choisissez votre pays, achetez des villes, construisez et jouez entre amis ou contre des bots.",
+    imageAlt: "Plateau de jeu GoTour 3D avec ses villes et ses pions",
     socialLocale: "fr_FR",
     alternateLocale: "en_GB",
   },
   en: {
-    title: "Polytour - Online Multiplayer Board Game",
+    title: "GoTour - Online Multiplayer Board Game",
     description:
-      "Play Polytour, a 3D Monopoly-style property board game for 2-8 players. Pick Vietnam, USA, Japan, Korea, China or World Tour and play with friends or bots.",
-    imageAlt: "Polytour 3D board game with landmarks and player tokens",
+      "Play GoTour, a 3D property-trading board game for 2-8 players. Pick your country, buy cities, build and play with friends or bots.",
+    imageAlt: "GoTour 3D board game with landmarks and player tokens",
     socialLocale: "en_GB",
     alternateLocale: "vi_VN",
   },
   vi: {
     title: "GoTour 3D - Cờ Tỷ Phú Đa Quốc Gia (2-8 Người Chơi)",
     description:
-      "Chơi cờ tỷ phú 3D trực tuyến cho 2 đến 8 người chơi. Chọn bản đồ Việt Nam, Mỹ, Nhật Bản, Hàn Quốc, Trung Quốc hoặc Thế Giới, xây nhà, khách sạn và chinh phục địa ốc.",
+      "Chơi cờ tỷ phú 3D trực tuyến cho 2 đến 8 người chơi. Chọn một trong 20 quốc gia, xây nhà, khách sạn và chinh phục địa ốc.",
     imageAlt: "Bàn cờ tỷ phú 3D GoTour với công trình và linh vật 3D",
     socialLocale: "vi_VN",
     alternateLocale: "en_GB",

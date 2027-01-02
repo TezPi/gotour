@@ -19,7 +19,7 @@
   height: auto;
 }
 .not-found-code {
-  color: #98291a;
+  color: var(--coral-dark);
   font-size: 28px;
   font-weight: 900;
 }
@@ -41,13 +41,13 @@
   padding: 16px 24px;
   border-radius: 8px;
   color: #fffaf0;
-  background: #c74024;
-  box-shadow: 0 4px 0 #98291a;
+  background: var(--coral);
+  box-shadow: 0 4px 0 var(--coral-dark);
   text-decoration: none;
   font-weight: 750;
 }
 .not-found-home:hover {
-  background: #b8331b;
+  background: #b80812;
 }
 .not-found-car {
   animation: car-idle 2s ease-in-out infinite;

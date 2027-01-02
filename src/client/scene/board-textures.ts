@@ -57,8 +57,8 @@ import {
 const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
-const DISPLAY_FONT =
-  "'Segoe UI Black', 'Arial Black', 'Segoe UI', system-ui, sans-serif";
+export const DISPLAY_FONT =
+  "'Paytone One', 'Segoe UI Black', 'Arial Black', system-ui, sans-serif";
 const LABEL_FONT = "'Segoe UI', 'Trebuchet MS', system-ui, sans-serif";
 const WHEEL_COLORS = [
   "#ef5b74",
@@ -113,7 +113,7 @@ export function boardAmount(value: number, locale: Locale) {
 }
 
 /** Largest font size up to `size` that fits `text` within `maxWidth`. */
-function fitText(
+export function fitText(
   context: Context,
   text: string,
   x: number,
@@ -174,7 +174,7 @@ function speckle(
 }
 
 /** Light smooth concrete: the price strips and the special squares. */
-const CONCRETE = "#eeecf0";
+const CONCRETE = "#fbf3e0";
 
 function paintConcrete(
   context: Context,
@@ -186,7 +186,7 @@ function paintConcrete(
 ) {
   context.fillStyle = base;
   context.fillRect(0, y, width, height);
-  speckle(context, seed, width, height, "#fbfafc", "#dedae3", y);
+  speckle(context, seed, width, height, "#fffdf6", "#eee0c4", y);
 }
 
 type Point = readonly [number, number];
@@ -681,11 +681,12 @@ export function lotTexture(index: number, print: LotPrint) {
   const band = Math.round((buildingBand(boardSize) / depth) * height);
   const strip = Math.round((priceBand(boardSize) / depth) * height);
   const ground = height - strip;
+  const rim = Math.round(strip * 0.36);
   const labelPadding = Math.max(14, Math.round(width * 0.08));
   // Type follows the lot, so a larger board keeps the same proportions.
   const titleSize = Math.round(width * (boardSize > 32 ? 0.222 : 0.2));
   const chanceSize = Math.round(width * 0.19);
-  const priceSize = Math.round(width * 0.32);
+  const priceSize = Math.round(width * 0.27);
   return canvasTexture(width, height, (context) => {
     const tile = getBoard({ boardRule, boardSize })[index];
     const name = tileName(index, {
@@ -710,9 +711,9 @@ export function lotTexture(index: number, print: LotPrint) {
       else chancePad(context, width / 2, height * 0.34, width * 0.36);
       // Colored ribbon strip at the bottom so Cơ Hội (terracotta) and Khí Vận (navy) pop cleanly
       const ribbonY = Math.round(height * 0.68);
-      context.fillStyle = isFortune ? "#1f537a" : "#c94c24";
+      context.fillStyle = isFortune ? "#1f6fc4" : "#f0641e";
       context.fillRect(0, ribbonY, width, height - ribbonY);
-      context.fillStyle = "#f3cf72";
+      context.fillStyle = "#ffd54f";
       context.fillRect(0, ribbonY, width, 6);
       context.fillStyle = "#fffaf0";
       fitText(
@@ -743,7 +744,7 @@ export function lotTexture(index: number, print: LotPrint) {
         boardSize,
       );
     // A quiet strip keeps the names readable over paving, sand and shadows.
-    context.fillStyle = beach ? "#fff3d1c9" : "#fffffacc";
+    context.fillStyle = beach ? "#fff3d1c9" : "#fffaecd9";
     context.fillRect(0, band, width, ground - band);
     context.fillStyle = INK;
     const center = (band + ground) / 2 + 2;
@@ -821,6 +822,16 @@ export function lotTexture(index: number, print: LotPrint) {
       context.fillRect(0, ground + 2, width, 4);
       context.fillStyle = "#1d3a461a";
       context.fillRect(0, height - 6, width, 6);
+      if (tile.kind === "city") {
+        // The country's color closes the lot as one solid molded strip.
+        const paint = tileColor(index, { boardRule, boardSize, countryMap });
+        context.fillStyle = mix(paint, INK, 0.32);
+        context.fillRect(0, height - rim - 4, width, rim + 4);
+        context.fillStyle = paint;
+        context.fillRect(0, height - rim, width, rim);
+        context.fillStyle = mix(paint, "#ffffff", 0.45);
+        context.fillRect(0, height - rim, width, Math.round(rim * 0.24));
+      }
     }
     // The purchase price in ink, or the rent in the owner's color.
     const figure =
@@ -834,7 +845,7 @@ export function lotTexture(index: number, print: LotPrint) {
       context,
       figure,
       width / 2,
-      ground + strip / 2 + 3,
+      ground + (strip - (tile.kind === "city" ? rim : 0)) / 2 + 3,
       width - labelPadding,
       priceSize,
       900,
@@ -905,11 +916,11 @@ export function cornerTexture(
           context.fillStyle = (row + column) % 2 ? "#fffaf0" : INK;
           context.fillRect(column * square, row * square, square, square);
         }
-      context.fillStyle = mix(PAPER, "#3a9a57", 0.1);
+      context.fillStyle = mix(PAPER, "#ffcf6b", 0.16);
       context.fillRect(square * 2, 0, size - square * 2, size);
       // Arrow pointing in the direction of play.
       const y = size * 0.76;
-      context.fillStyle = "#2f8a4c";
+      context.fillStyle = "#e30613";
       context.beginPath();
       context.moveTo(size * 0.34, y - size * 0.2);
       context.lineTo(size * 0.34, y - size * 0.095);
@@ -1067,7 +1078,7 @@ export function woodRimTexture(rimTint = "#5e3622") {
   const size = 512;
   const next = noise(4242);
   return canvasTexture(size, size, (context) => {
-    const base = mix("#5a321e", rimTint, 0.35);
+    const base = mix("#a4562c", rimTint, 0.3);
     context.fillStyle = base;
     context.fillRect(0, 0, size, size);
     // Layered subtle wood grain ribbons
@@ -1075,8 +1086,8 @@ export function woodRimTexture(rimTint = "#5e3622") {
       const y = (band / 72) * size;
       const shade =
         band % 3 === 0
-          ? mix(base, "#241108", 0.25)
-          : mix(base, "#a36c46", 0.18);
+          ? mix(base, "#5b2a12", 0.24)
+          : mix(base, "#e09a5c", 0.22);
       context.strokeStyle = shade;
       context.lineWidth = 3 + next() * 6;
       context.globalAlpha = 0.28 + next() * 0.2;
@@ -1294,6 +1305,34 @@ export function lawnTexture(
       // Subtle golden Egyptian solar disc & scarab ring
       ring(0.46, 0.02, mix(theme.plazaFill, "#24a8b8", 0.48));
       disc(0, 0, 0.14, mix(theme.plazaRing, "#d99d2b", 0.6));
+    } else if (countryMap === "saigon") {
+      // Sunken Saigon park grass speckled with tiny golden Hoa Mai flowers
+      const flowerRng = noise(8881);
+      for (let f = 0; f < 56; f++) {
+        const fx = (flowerRng() - 0.5) * (TOWN_HALF * 1.85);
+        const fz = (flowerRng() - 0.5) * (TOWN_HALF * 1.85);
+        if (Math.hypot(fx, fz) < 1.35) continue;
+        disc(
+          fx,
+          fz,
+          0.035 + flowerRng() * 0.02,
+          f % 3 === 0 ? "#fff3a6" : "#ffd647",
+        );
+      }
+      // Saigon District 1 Special Event: crimson-gold crest & 5-petal Hoa Mai blossom
+      ring(0.54, 0.026, mix(theme.plazaFill, "#c9352b", 0.62));
+      ring(0.46, 0.016, mix(theme.plazaFill, "#f2be35", 0.78));
+      for (let p = 0; p < 5; p++) {
+        const angle = (p * Math.PI * 2) / 5 - Math.PI / 2;
+        disc(
+          Math.cos(angle) * 0.2,
+          Math.sin(angle) * 0.2,
+          0.11,
+          mix(theme.plazaFill, "#f5c638", 0.72),
+        );
+      }
+      disc(0, 0, 0.11, "#d63b2f");
+      disc(0, 0, 0.055, "#ffe48a");
     } else {
       disc(0, 0, 0.12, theme.plazaRing);
     }

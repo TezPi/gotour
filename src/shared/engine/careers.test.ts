@@ -158,6 +158,35 @@ describe("20 Profession (Nghe Nghiep) cards", () => {
     ).toBe(false);
   });
 
+  it("restricts career selection to the custom enabledCareers subset when configured", () => {
+    const custom = createGame(
+      {
+        ...DEFAULT_GAME_CONFIG,
+        extraRules: ["careers"],
+        enabledCareers: ["banker", "lawyer"],
+      },
+      SEATS,
+      7,
+      { now: 1_000 },
+    ).state;
+    expect(custom.pending?.kind).toBe("career");
+    if (custom.pending?.kind === "career")
+      expect(custom.pending.options).toEqual(["banker", "lawyer"]);
+
+    // When enabledCareers is empty, skips career pick and opens roll directly.
+    const none = createGame(
+      {
+        ...DEFAULT_GAME_CONFIG,
+        extraRules: ["careers"],
+        enabledCareers: [],
+      },
+      SEATS,
+      7,
+      { now: 1_000 },
+    ).state;
+    expect(none.pending?.kind).toBe("roll");
+  });
+
   it("enforces 3-round skill cooldown and Detective 1-round skill lock", () => {
     let state = game(["careers"]);
     const [s0, s1] = state.turnOrder;

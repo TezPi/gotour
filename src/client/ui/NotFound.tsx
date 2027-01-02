@@ -15,7 +15,7 @@ export default function NotFound() {
     "You've taken a wrong turn",
   );
   useEffect(() => {
-    document.title = `404 · ${heading} · Polytour`;
+    document.title = `404 · ${heading} · GoTour`;
   }, [heading]);
   return (
     <main className="not-found">

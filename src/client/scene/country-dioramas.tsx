@@ -1803,6 +1803,124 @@ function buildCountryDiorama(countryMap: CountryMapId): BakedDiorama {
       addPad(HELIPAD.position, sqSolid);
       break;
     }
+
+    // ── SAI GON EVENT MAP (4 Iconic Miniatures inside the Central Plaza!) ────
+    case "saigon": {
+      // 1. Mini Bitexco Tower with cantilevered helipad on FERRIS_WHEEL pad
+      const bxSolid: Part[] = [
+        {
+          geometry: cyl(0.22, 0.24, 0.04, 16),
+          color: "#ebe3d5",
+          position: [0, 0.02, 0],
+        },
+        {
+          geometry: cyl(0.11, 0.17, 0.42, 10),
+          color: "#4da2d6",
+          position: [0.02, 0.25, 0],
+          scale: [0.85, 1, 1.15],
+        },
+        {
+          geometry: cyl(0.07, 0.11, 0.28, 10),
+          color: "#6ec0eb",
+          position: [0.04, 0.58, 0],
+          scale: [0.85, 1, 1.15],
+        },
+        {
+          geometry: cyl(0.1, 0.09, 0.024, 14),
+          color: "#e8eff5",
+          position: [-0.17, 0.48, 0],
+        },
+      ];
+      const bxGlow: Part[] = [
+        {
+          geometry: cyl(0.065, 0.065, 0.015, 14),
+          color: "#ffe169",
+          position: [-0.17, 0.495, 0],
+        },
+        {
+          geometry: sph(0.022, 8, 8),
+          color: "#ffda6b",
+          position: [0.05, 0.74, 0],
+        },
+      ];
+      addPad(FERRIS_WHEEL.position, bxSolid, [], bxGlow);
+
+      // 2. Mini Cho Ben Thanh Clock Pavilion on CAROUSEL pad
+      const btSolid: Part[] = [
+        {
+          geometry: box(0.38, 0.12, 0.24),
+          color: "#f5e4b8",
+          position: [0, 0.06, 0],
+        },
+        {
+          geometry: box(0.4, 0.03, 0.26),
+          color: "#c94e34",
+          position: [0, 0.135, 0],
+        },
+        {
+          geometry: box(0.14, 0.22, 0.12),
+          color: "#fff0c9",
+          position: [0, 0.16, 0.09],
+        },
+        {
+          geometry: cone(0.11, 0.12, 4),
+          color: "#bd4228",
+          position: [0, 0.33, 0.09],
+          rotation: [0, Math.PI / 4, 0],
+        },
+      ];
+      const btGlow: Part[] = [
+        {
+          geometry: cyl(0.032, 0.032, 0.02, 12),
+          color: "#fff4b8",
+          position: [0, 0.22, 0.155],
+          rotation: [Math.PI / 2, 0, 0],
+        },
+      ];
+      addPad(CAROUSEL.position, btSolid, [], btGlow);
+
+      // 3. Ho Con Rua (Turtle Lake octagonal monument) on POND pad
+      const trSolid: Part[] = [
+        {
+          geometry: cyl(0.2, 0.22, 0.03, 12),
+          color: "#e6dfd1",
+          position: [0, 0.015, 0],
+        },
+        {
+          geometry: cyl(0.17, 0.17, 0.025, 12),
+          color: "#32b4d4",
+          position: [0, 0.022, 0],
+        },
+        {
+          geometry: cyl(0.035, 0.055, 0.24, 8),
+          color: "#f7f3e8",
+          position: [0, 0.14, 0],
+        },
+        {
+          geometry: cyl(0.08, 0.03, 0.04, 8),
+          color: "#ffe596",
+          position: [0, 0.26, 0],
+        },
+      ];
+      addPad(POND.position, trSolid);
+
+      // 4. Mini Cau Ba Son slanted harp-cable bridge pylon on HELIPAD pad
+      const bsSolid: Part[] = [
+        {
+          geometry: box(0.46, 0.03, 0.12),
+          color: "#d6dee3",
+          position: [0, 0.04, 0],
+        },
+        {
+          geometry: box(0.045, 0.38, 0.05),
+          color: "#fffdf8",
+          position: [0.05, 0.21, 0],
+          rotation: [0, 0, -0.26],
+        },
+      ];
+      addPad(HELIPAD.position, bsSolid);
+      break;
+    }
   }
 
   return {
@@ -1899,7 +2017,6 @@ export function CountryDioramaLandmarks({
               <meshStandardMaterial
                 color={countryMap === "eg" ? "#fff6e0" : "#c96b2c"}
                 roughness={0.7}
-                flatShading
               />
             </mesh>
           )}

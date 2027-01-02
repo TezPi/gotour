@@ -10,6 +10,8 @@ import {
   applyAction,
   applyEvent,
   buyoutPriceAt,
+  CAREERS,
+  compatiblePlaygroundCards,
   createGame,
   DEFAULT_GAME_CONFIG,
   type ExtraRule,
@@ -17,7 +19,9 @@ import {
   getPlayer,
   getProperty,
   legalActions,
+  PLAYGROUND_CARD_CAREERS,
   PLAYGROUND_CARDS,
+  type PlaygroundCardId,
   playgroundEstateCost,
   propertyRent,
   type Seat,
@@ -379,5 +383,23 @@ describe("San Choi 8 structural rules (rules 33-40)", () => {
         (action) => action.type === "DrawPlaygroundCard",
       ),
     ).toBe(false);
+  });
+
+  it("Career-to-Playground defaults cover all 50 cards and all 20 professions cleanly", () => {
+    expect(Object.keys(PLAYGROUND_CARD_CAREERS)).toHaveLength(50);
+    for (const card of PLAYGROUND_CARDS) {
+      expect(PLAYGROUND_CARD_CAREERS[card].length).toBeGreaterThan(0);
+    }
+    for (const career of CAREERS) {
+      const matched = compatiblePlaygroundCards([career]);
+      expect(matched.length).toBeGreaterThanOrEqual(3);
+    }
+    expect(compatiblePlaygroundCards([])).toEqual([]);
+    const insurerCards = compatiblePlaygroundCards(["insurer"]);
+    expect(insurerCards).toEqual<PlaygroundCardId[]>([
+      "fireIncident",
+      "propertyInsurance",
+      "floodDisaster",
+    ]);
   });
 });

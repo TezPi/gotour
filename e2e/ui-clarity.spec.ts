@@ -69,6 +69,7 @@ async function decisionRoom(
   cash = 2_000_000,
   setup?: (state: PublicState) => PublicState,
   names = ["Camille", "Atlas"],
+  clockFrozen = false,
 ) {
   const now = Date.now();
   const base = toPublic(
@@ -117,8 +118,15 @@ async function decisionRoom(
     socket = ws;
     ws.onMessage((raw) => {
       if (String(raw).startsWith("{")) {
-        const message = JSON.parse(String(raw)) as { type: string };
-        if (message.type === "intent") intents.push(String(raw));
+        const message = JSON.parse(String(raw)) as {
+          type: string;
+          id: string;
+        };
+        if (message.type === "intent") {
+          intents.push(String(raw));
+          // Unanswered, the client starts over from a snapshot after 10 s.
+          ws.send(JSON.stringify({ type: "ack", id: message.id }));
+        }
         if (message.type === "sync")
           ws.send(
             JSON.stringify({
@@ -163,6 +171,12 @@ async function decisionRoom(
   await page.goto("/");
   await page.getByLabel(/Votre nom de joueur|Player name/).fill(names[0]);
   await page.getByRole("button", { name: /^(Jouer|Play)$/ }).click();
+  // The panel and the card moments load on demand, and an event sent before a
+  // moment has mounted is never shown. React reveals them from a timer, which a
+  // stopped clock never fires.
+  await expect(page.locator(".player-card")).toHaveCount(names.length);
+  await page.waitForLoadState("networkidle");
+  if (clockFrozen) await page.clock.runFor(1000);
   await expect(page.locator(".decision-popup[open]")).toBeVisible();
   return {
     intents,
@@ -318,7 +332,7 @@ for (const size of [
     await page.keyboard.press("Tab");
     await expect(escapeButton).toBeFocused();
     await expect(page.getByRole("tooltip")).toContainText(
-      "Obtenez-la sur une case Surprise",
+      "Obtenez-la sur une case Chance ou Destin",
     );
     await escapeButton.press("Enter");
     expect(room.intents).toEqual([]);
@@ -410,7 +424,11 @@ test("a drawn escape card explains its use and becomes available on the Island",
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem("polytour.locale", "en"));
-  const room = await decisionRoom(page);
+  // The card closes by itself after eight seconds: time waits for the test.
+  const clockTime = Date.now();
+  await page.clock.install({ time: clockTime - 60 * 60_000 });
+  await page.clock.pauseAt(clockTime);
+  const room = await decisionRoom(page, undefined, undefined, undefined, true);
   room.send([
     { type: "CardDrawn", seat: 0, card: "Escape", kept: true },
     { type: "SentToIsland", seat: 0, reason: "card" },
@@ -429,6 +447,7 @@ test("a drawn escape card explains its use and becomes available on the Island",
     "Keep it: leave the Island for free.",
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.clock.resume();
   const dialog = page.locator('.decision-popup[data-kind="island"][open]');
   await expect(dialog.getByRole("heading")).toHaveText("Leave the Island");
   const escapeButton = dialog
@@ -742,10 +761,10 @@ for (const locale of ["fr", "en"] as const) {
     for (const icon of await rows.locator("svg").all())
       await expect(icon).toHaveAttribute("aria-hidden", "true");
     for (const [seat, color] of [
-      [0, "rgb(190, 61, 36)"],
-      [1, "rgb(35, 108, 206)"],
-      [2, "rgb(129, 81, 181)"],
-      [3, "rgb(38, 118, 76)"],
+      [0, "rgb(207, 59, 42)"],
+      [1, "rgb(31, 108, 209)"],
+      [2, "rgb(132, 72, 191)"],
+      [3, "rgb(30, 132, 83)"],
     ] as const) {
       const players = rows.locator(`.journal-player[data-seat="${seat}"]`);
       await expect(players.first()).toHaveText(names[seat]);
@@ -773,7 +792,8 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
   const trigger = page.locator(".personal-settings-trigger");
   await expect(trigger).toHaveAccessibleName("Réglages");
   await expect(trigger).toHaveText("Réglages");
-  await expect(page.locator(".language-trigger")).toHaveCount(0);
+  // The language also has its own shortcut next to the gear.
+  await expect(page.locator(".topbar .language-trigger")).toHaveCount(1);
   await expect(page.locator(".topbar-right .graphics-quality")).toHaveCount(0);
   for (const size of [
     { width: 1280, height: 720 },
@@ -835,12 +855,18 @@ for (const size of DESKTOP_SIZES) {
     const clockTime = Date.now();
     await page.clock.install({ time: clockTime - 60 * 60_000 });
     await page.clock.pauseAt(clockTime);
-    const room = await decisionRoom(page, 100_000, (state) => ({
-      ...state,
-      players: state.players.map((player) =>
-        player.seat === 1 ? { ...player, cash: 640_000 } : player,
-      ),
-    }));
+    const room = await decisionRoom(
+      page,
+      100_000,
+      (state) => ({
+        ...state,
+        players: state.players.map((player) =>
+          player.seat === 1 ? { ...player, cash: 640_000 } : player,
+        ),
+      }),
+      undefined,
+      true,
+    );
     await page.keyboard.press("Escape");
     // Let the board draw a few frames behind the notice.
     await page.clock.runFor(1500);
@@ -913,7 +939,7 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   const clockTime = Date.now();
   await page.clock.install({ time: clockTime - 60 * 60_000 });
   await page.clock.pauseAt(clockTime);
-  const room = await decisionRoom(page);
+  const room = await decisionRoom(page, undefined, undefined, undefined, true);
   await page.keyboard.press("Escape");
   for (const seat of [0, 1] as const) {
     room.send([{ type: "CardDrawn", seat, card: "Windfall", kept: false }]);
@@ -975,4 +1001,39 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   await expect(page.locator(".chance-impact")).toContainText("100 k");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".chance-dialog")).toHaveCount(0);
+});
+
+test("a device drawing one frame a second still plays a turn at the server's pace", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const draw = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      document.documentElement.dataset.slow
+        ? window.setTimeout(() => draw(callback), 1000)
+        : draw(callback);
+  });
+  const room = await decisionRoom(page);
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+  );
+  await page.evaluate(() => {
+    document.documentElement.dataset.slow = "true";
+  });
+  room.send([
+    {
+      type: "DiceRolled",
+      seat: 1,
+      dice: [2, 4],
+      isDouble: false,
+      purpose: "move",
+    },
+    { type: "PlayerMoved", seat: 1, from: 0, position: 6, steps: 6, laps: 0 },
+    { type: "RentPaid", seat: 1, owner: 0, tile: 6, amount: 20_000 },
+  ]);
+  // The rent shows once the dice and the walk are over: about four seconds on
+  // the server's clock, and minutes when every slow frame counts as a fast one.
+  await expect(page.locator(".player-card").first()).toContainText("2 020 000");
 });

@@ -2,6 +2,7 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
 import { useReducedMotion } from "../director/director.js";
+import { watchPace } from "./pace.js";
 import {
   FramePacer,
   getRenderBudget,
@@ -51,12 +52,15 @@ export function useAmbientMotion({
       return;
     }
     // Following the display keeps the pace even: a timer drifts against the
-    // refresh and doubles up some frames. It also shows when frames are missed.
+    // refresh and doubles up some frames. It also shows when frames are missed:
+    // the pacer lowers the resolution, the watch eases off a city's shading.
     const pacer = new FramePacer();
+    const watch = watchPace();
     let previous = performance.now();
     let drawn = 0;
     let request = requestAnimationFrame(function tick(now) {
       request = requestAnimationFrame(tick);
+      watch(now);
       if (pacer.add(now, now - previous)) lowerRenderBudget();
       previous = now;
       if (now - drawn < getRenderBudget().ambientMs - FRAME_TOLERANCE_MS)

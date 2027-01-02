@@ -1,16 +1,15 @@
-import { useFrame } from "@react-three/fiber";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { memo, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import type { CountryMapId } from "../../shared/board/index.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  type ClassicMapId,
+  type CountryMapId,
+  isCityMapId,
+} from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { BOARD_BOTTOM, BOARD_HALF, type Vec3 } from "./board-layout.js";
+import { CitySurround } from "./CityModel.js";
+import { Harbor } from "./Harbor.js";
 import {
   addAmalfiCliffVillage,
   addArcDeTriomphe,
@@ -61,16 +60,16 @@ import {
   createIslandTopTexture,
 } from "./island-textures.js";
 import { bake } from "./Landmarks.js";
-import { releaseBatch, rigidBatch } from "./rigid-batch.js";
+import { SaigonCitySurround } from "./SaigonCitySurround.js";
 
 /**
- * 10 Bespoke Isometric Floating Island Dioramas surrounding the game board.
+ * 10 Bespoke Isometric Harbor Island Dioramas surrounding the game board.
  *
- * Each of the 10 country maps has its own distinct terrain formation, custom
+ * Each of the 10 island maps has its own distinct terrain formation, custom
  * architectural vignettes, water feature, lush tree groves with cohesive
  * sunlit-to-shaded color ramps, flowering understory shrubs, lived-in micro-props,
  * vertex-displaced angular rocks, hand-painted grass/sand/cliff textures,
- * and 6 orbiting organic satellite islets.
+ * and 6 organic islets standing in the harbor.
  */
 
 type SurroundPalette = PropPalette & {
@@ -87,6 +86,9 @@ type SurroundPalette = PropPalette & {
 
 /** Exact Y of the main grassy plateau top, just below BOARD_BOTTOM to prevent z-fighting. */
 export const ISLAND_TOP = BOARD_BOTTOM - 0.004;
+
+/** The harbor's waterline: low enough to clear the lowest shelf. */
+export const SEA_LEVEL = ISLAND_TOP - 0.98;
 
 /** All 8 reserve anchors sit at v = BOARD_HALF + 1.2 (6.25), u = 0 or 2.35. */
 export const RESERVE_CLEAR_ZONES: readonly {
@@ -120,7 +122,49 @@ export function isSurroundPropClear(x: number, z: number): boolean {
   return true;
 }
 
-function paletteFor(countryMap: CountryMapId): SurroundPalette {
+const blend = (a: string, b: string, t: number) =>
+  `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
+
+/**
+ * The surround is a stage set: warm sandstone under fresh grass, a step paler
+ * and calmer than the board so the track keeps the strongest color.
+ */
+function paletteFor(countryMap: ClassicMapId): SurroundPalette {
+  const p = mapPalette(countryMap);
+  return {
+    ...p,
+    grassLight: blend(p.grassLight, "#dcefea", 0.2),
+    grassTop: blend(p.grassTop, "#dcefea", 0.16),
+    grassShade: blend(p.grassShade, "#dcefea", 0.18),
+    grassLow: blend(p.grassLow, p.grassTop, 0.55),
+    grassLowRim: blend(p.grassLowRim, p.grassRim, 0.6),
+    soilLight: blend(p.soilLight, "#f6dcb2", 0.55),
+    soil: blend(p.soil, "#e9c08c", 0.55),
+    soilDark: blend(p.soilDark, "#cf9a6c", 0.55),
+    rockMid: blend(p.rockMid, "#d9b48f", 0.5),
+    rockDeep: blend(p.rockDeep, "#bb8f78", 0.5),
+  };
+}
+
+const HAZE = new THREE.Color("#dcefea");
+
+/** Lifts the darks and drains a little chroma from a baked mesh's colors. */
+function soften(geometry: THREE.BufferGeometry) {
+  const colors = geometry.getAttribute("color");
+  const color = new THREE.Color();
+  for (let i = 0; i < colors.count; i++) {
+    color.fromBufferAttribute(colors, i);
+    const gray = color.r * 0.21 + color.g * 0.72 + color.b * 0.07;
+    color.r += (gray - color.r) * 0.14;
+    color.g += (gray - color.g) * 0.14;
+    color.b += (gray - color.b) * 0.14;
+    color.lerp(HAZE, 0.07);
+    colors.setXYZ(i, color.r, color.g, color.b);
+  }
+  return geometry;
+}
+
+function mapPalette(countryMap: ClassicMapId): SurroundPalette {
   switch (countryMap) {
     case "vn":
       return {
@@ -813,23 +857,11 @@ function addOrganicLowerShelf(
     },
   );
   cliffGeo.rotateX(Math.PI / 2);
-  out.rocks.push(
-    {
-      geometry: cliffGeo,
-      color: p.soilDark,
-      position: [x, topY - 0.31, z],
-    },
-    {
-      geometry: new THREE.ConeGeometry(
-        Math.min(rx, rz) * 0.78,
-        cliffDrop * 0.65,
-        7,
-      ).rotateX(Math.PI),
-      color: p.rockDeep,
-      position: [x, topY - 0.32 - cliffDrop * 0.56 - cliffDrop * 0.28, z],
-      scale: [rx / Math.min(rx, rz), 1, rz / Math.min(rx, rz)],
-    },
-  );
+  out.rocks.push({
+    geometry: cliffGeo,
+    color: p.soilDark,
+    position: [x, topY - 0.31, z],
+  });
 }
 
 /** Smooth hanging ivy/moss curtains draped over cliff edges. */
@@ -909,7 +941,7 @@ function addCliffWaterfall(
   addSculptedBoulders(out, bx + 0.24, basinY, bz - 0.5, 0.8, p, 2.1, 809);
 }
 
-/** Hand-painted main floating island deck + stratified cliff walls + hanging vines. */
+/** Hand-painted main island deck + stratified cliff walls + hanging vines. */
 function buildMainIslandBase(
   p: SurroundPalette,
   rand: () => number,
@@ -955,49 +987,6 @@ function buildMainIslandBase(
   cliffWallGeo.rotateX(Math.PI / 2);
   cliffWallGeo.translate(0, ISLAND_TOP - 0.39, 0);
   applyCliffWallUVs(cliffWallGeo, ISLAND_TOP - 0.34, 1.24);
-
-  const midRock = new THREE.CylinderGeometry(
-    BOARD_HALF + 1.24,
-    BOARD_HALF + 0.12,
-    1.0,
-    10,
-  );
-  midRock.rotateY(Math.PI / 10);
-  out.rocks.push({
-    geometry: midRock,
-    color: p.rockMid,
-    position: [0, ISLAND_TOP - 1.98, 0],
-  });
-
-  const deepCore = new THREE.ConeGeometry(BOARD_HALF + 0.18, 1.48, 10);
-  deepCore.rotateX(Math.PI);
-  deepCore.rotateY(Math.PI / 10);
-  out.rocks.push({
-    geometry: deepCore,
-    color: p.rockDeep,
-    position: [0, ISLAND_TOP - 3.12, 0],
-  });
-
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16) * Math.PI * 2 + 0.2;
-    const dist = BOARD_HALF + 0.96 + (i % 3) * 0.22;
-    const h = 0.8 + rand() * 0.85;
-    const w = 0.65 + rand() * 0.4;
-    out.rocks.push({
-      geometry: new THREE.ConeGeometry(w, h, 6).rotateX(Math.PI),
-      color: i % 3 === 0 ? p.rockAccent : i % 2 === 0 ? p.soil : p.rockMid,
-      position: [
-        Math.cos(angle) * dist,
-        ISLAND_TOP - 0.88 - h / 2,
-        Math.sin(angle) * dist,
-      ],
-      rotation: [
-        (rand() - 0.5) * 0.12,
-        rand() * Math.PI,
-        (rand() - 0.5) * 0.12,
-      ],
-    });
-  }
 
   const vineSpots: readonly [number, number, number][] = [
     [6.48, 1.55, 0.72],
@@ -1084,7 +1073,7 @@ type ShelfMap = Record<string, { x: number; y: number; z: number }>;
 function addLushPerimeterDressing(
   out: DioramaCollector,
   p: SurroundPalette,
-  countryMap: CountryMapId,
+  countryMap: ClassicMapId,
   hills: HillHeights,
   shelves: ShelfMap,
   plant: (
@@ -1212,10 +1201,11 @@ function addLushPerimeterDressing(
   addBarrelCrateCluster(out, -7.15, shelves.leftMid.y, 2.3, 0.4, p);
   track(-7.15, 2.3);
   const canopyByMap: Record<
-    CountryMapId,
+    ClassicMapId,
     readonly ["parasol" | "stall" | "tent", string, string]
   > = {
     world: ["stall", "#e64438", "#fff8e8"],
+    saigon: ["stall", "#c9352b", "#f4c430"],
     vn: ["stall", "#cc4626", "#f4c245"],
     us: ["stall", "#356648", "#e8d8b5"],
     jp: ["parasol", "#d93829", "#f5ebd6"],
@@ -1299,7 +1289,7 @@ function addLushPerimeterDressing(
  * ("10 kiểu khác nhau hẳn"), verified by unit tests for finite bounds, high/low
  * relief, and zero overlap with the board or all 8 reserve bays.
  */
-export function buildMainSurround(countryMap: CountryMapId): {
+export function buildMainSurround(countryMap: ClassicMapId): {
   deck: THREE.BufferGeometry;
   cliffs: THREE.BufferGeometry;
   rocks: THREE.BufferGeometry;
@@ -1341,7 +1331,7 @@ export function buildMainSurround(countryMap: CountryMapId): {
     track(x, z);
   };
 
-  // Shared hand-painted floating island base + stepping stones + wildflowers
+  // Shared hand-painted island base + stepping stones + wildflowers
   const { deck, cliffs } = buildMainIslandBase(p, rand, out);
   addBaseGroundDetails(out, p, track);
 
@@ -3151,22 +3141,22 @@ export function buildMainSurround(countryMap: CountryMapId): {
   return {
     deck,
     cliffs,
-    rocks: bake(out.rocks),
-    terrain: bake(out.terrain),
-    props: bake(out.props),
+    rocks: soften(bake(out.rocks)),
+    terrain: soften(bake(out.terrain)),
+    props: soften(bake(out.props)),
     water: bake(out.water),
     glow: bake(out.glow),
     propPositions,
   };
 }
 
-/** Builds one smooth organic floating satellite islet matching the map's tree species. */
+/** Builds one smooth organic islet matching the map's tree species. */
 function buildSatelliteIslet(
   radius: number,
   depth: number,
   seedVal: number,
   p: SurroundPalette,
-  countryMap: CountryMapId,
+  countryMap: ClassicMapId,
   variant: "tree" | "accent" | "lantern",
 ): {
   smooth: THREE.BufferGeometry;
@@ -3205,17 +3195,11 @@ function buildSatelliteIslet(
     { depth: depth * 0.36, bevelEnabled: false, curveSegments: 4 },
   );
   wallGeo.rotateX(Math.PI / 2);
-  out.rocks.push(
-    { geometry: wallGeo, color: p.soil, position: [0, -0.22, 0] },
-    {
-      geometry: new THREE.ConeGeometry(radius * 0.72, depth * 0.74, 7).rotateX(
-        Math.PI,
-      ),
-      color: p.rockDeep,
-      position: [0, -0.22 - depth * 0.36 - depth * 0.34, 0],
-      rotation: [0, rand() * Math.PI, 0],
-    },
-  );
+  out.rocks.push({
+    geometry: wallGeo,
+    color: p.soil,
+    position: [0, -0.22, 0],
+  });
   addCliffVine(out, radius * 0.76, -0.1, radius * 0.24, depth * 0.48, p);
 
   const ramp = p.treeRamps[seedVal % p.treeRamps.length];
@@ -3365,8 +3349,8 @@ function buildSatelliteIslet(
   }
 
   return {
-    smooth: bake([...out.terrain, ...out.props]),
-    rocks: bake(out.rocks),
+    smooth: soften(bake([...out.terrain, ...out.props])),
+    rocks: soften(bake(out.rocks)),
     glow:
       out.glow.length > 0
         ? bake(out.glow)
@@ -3379,98 +3363,95 @@ function buildSatelliteIslet(
   };
 }
 
-function buildShardGeometry(p: SurroundPalette): THREE.BufferGeometry {
-  return bake([
-    { geometry: sculptRockGeometry(0.28, 0.2, 0.24, 91), color: p.soil },
-    {
-      geometry: new THREE.ConeGeometry(0.2, 0.36, 6).rotateX(Math.PI),
-      color: p.rockDeep,
-      position: [0, -0.18, 0],
-    },
-  ]);
-}
-
 type SatelliteSpec = {
   readonly pos: Vec3;
   readonly radius: number;
   readonly depth: number;
   readonly seed: number;
   readonly variant: "tree" | "accent" | "lantern";
-  readonly phase: number;
-  readonly bobAmp: number;
 };
 
 const SATELLITES: readonly SatelliteSpec[] = [
   {
-    pos: [-9.9, ISLAND_TOP + 0.25, 2.8],
+    pos: [-9.9, SEA_LEVEL + 0.42, 2.8],
     radius: 1.08,
     depth: 1.48,
     seed: 101,
     variant: "tree",
-    phase: 0.2,
-    bobAmp: 0.075,
   },
   {
-    pos: [-10.55, ISLAND_TOP - 0.32, 5.45],
+    pos: [-10.55, SEA_LEVEL + 0.3, 5.45],
     radius: 0.92,
     depth: 1.32,
     seed: 151,
     variant: "lantern",
-    phase: 1.0,
-    bobAmp: 0.068,
   },
   {
-    pos: [-6.5, ISLAND_TOP - 0.42, 7.65],
+    pos: [-6.5, SEA_LEVEL + 0.36, 7.65],
     radius: 0.98,
     depth: 1.38,
     seed: 202,
     variant: "accent",
-    phase: 1.7,
-    bobAmp: 0.07,
   },
   {
-    pos: [4.4, ISLAND_TOP + 0.22, -8.8],
+    pos: [4.4, SEA_LEVEL + 0.44, -8.8],
     radius: 1.06,
     depth: 1.45,
     seed: 303,
     variant: "lantern",
-    phase: 3.1,
-    bobAmp: 0.075,
   },
   {
-    pos: [8.95, ISLAND_TOP + 0.05, -6.45],
+    pos: [8.95, SEA_LEVEL + 0.34, -6.45],
     radius: 0.95,
     depth: 1.36,
     seed: 353,
     variant: "tree",
-    phase: 3.8,
-    bobAmp: 0.07,
   },
   {
-    pos: [9.35, ISLAND_TOP - 0.56, -2.1],
+    pos: [9.35, SEA_LEVEL + 0.38, -2.1],
     radius: 0.96,
     depth: 1.35,
     seed: 404,
     variant: "accent",
-    phase: 4.5,
-    bobAmp: 0.068,
   },
 ];
 
-const SHARDS: readonly { pos: Vec3; scale: number; phase: number }[] = [
-  { pos: [7.6, ISLAND_TOP - 1.55, 2.6], scale: 1.0, phase: 0.5 },
-  { pos: [2.4, ISLAND_TOP - 1.85, 7.8], scale: 0.9, phase: 1.9 },
-  { pos: [-7.8, ISLAND_TOP - 1.62, 1.4], scale: 1.05, phase: 3.3 },
-  { pos: [7.4, ISLAND_TOP - 1.9, -6.2], scale: 0.92, phase: 5.8 },
-];
+export function IslandSurround(props: {
+  countryMap: CountryMapId;
+  atmosphere: AtmosphereMode;
+  /** Players in the match, whose cash lies around a city board. */
+  players?: number;
+  animated?: boolean;
+  lowGraphics?: boolean;
+}) {
+  if (isCityMapId(props.countryMap)) {
+    return (
+      <CitySurround
+        map={props.countryMap}
+        atmosphere={props.atmosphere}
+        players={props.players}
+        animated={props.animated}
+      />
+    );
+  }
+  if (props.countryMap === "saigon") {
+    return (
+      <SaigonCitySurround
+        atmosphere={props.atmosphere}
+        animated={props.animated}
+      />
+    );
+  }
+  return <HarborIslandSurround {...props} countryMap={props.countryMap} />;
+}
 
-export const IslandSurround = memo(function IslandSurround({
+const HarborIslandSurround = memo(function HarborIslandSurround({
   countryMap,
   atmosphere,
   animated = true,
   lowGraphics = false,
 }: {
-  countryMap: CountryMapId;
+  countryMap: ClassicMapId;
   atmosphere: AtmosphereMode;
   animated?: boolean;
   lowGraphics?: boolean;
@@ -3508,12 +3489,14 @@ export const IslandSurround = memo(function IslandSurround({
         s.variant,
       ),
     );
+    // They stand still, so each material's six pieces are one mesh.
     const layer = (name: "smooth" | "rocks" | "glow") => {
-      const pieces = islets.map((islet) => islet[name]);
-      const batch = rigidBatch(pieces);
+      const pieces = islets.map((islet, i) =>
+        islet[name].translate(...SATELLITES[i].pos),
+      );
+      const merged = mergeGeometries(pieces);
       for (const piece of pieces) piece.dispose();
-      batch.castShadow = batch.receiveShadow = name !== "glow";
-      return batch;
+      return merged;
     };
     return {
       smooth: layer("smooth"),
@@ -3521,10 +3504,11 @@ export const IslandSurround = memo(function IslandSurround({
       glow: layer("glow"),
     };
   }, [palette, countryMap]);
-  const shardGeo = useMemo(() => buildShardGeometry(palette), [palette]);
-
-  const shardsRef = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  // Every mesh that stands in the water draws its own stretch of shoreline.
+  const land = useMemo(
+    () => [main.cliffs, main.rocks, main.water, satellites.rocks],
+    [main, satellites],
+  );
 
   useEffect(
     () => () => {
@@ -3542,58 +3526,21 @@ export const IslandSurround = memo(function IslandSurround({
   useEffect(() => () => cliffTex?.dispose(), [cliffTex]);
   useEffect(
     () => () => {
-      releaseBatch(satellites.smooth);
-      releaseBatch(satellites.rocks);
-      releaseBatch(satellites.glow);
+      satellites.smooth.dispose();
+      satellites.rocks.dispose();
+      satellites.glow.dispose();
     },
     [satellites],
   );
-  useEffect(() => () => shardGeo.dispose(), [shardGeo]);
-
-  // `t` null is the resting pose.
-  const pose = useCallback(
-    (t: number | null) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      for (let i = 0; i < SATELLITES.length; i++) {
-        const spec = SATELLITES[i];
-        const bob =
-          t === null ? 0 : Math.sin(t * 0.8 + spec.phase) * spec.bobAmp;
-        dummy.position.set(spec.pos[0], spec.pos[1] + bob, spec.pos[2]);
-        dummy.updateMatrix();
-        satellites.smooth.setMatrixAt(i, dummy.matrix);
-        satellites.rocks.setMatrixAt(i, dummy.matrix);
-        satellites.glow.setMatrixAt(i, dummy.matrix);
-      }
-      const shards = shardsRef.current;
-      if (!shards) return;
-      for (let i = 0; i < SHARDS.length; i++) {
-        const sh = SHARDS[i];
-        const bob = t === null ? 0 : Math.sin(t * 1.1 + sh.phase) * 0.09;
-        dummy.position.set(sh.pos[0], sh.pos[1] + bob, sh.pos[2]);
-        dummy.rotation.y = t === null ? 0 : sh.phase + t * 0.12;
-        dummy.scale.setScalar(sh.scale);
-        dummy.updateMatrix();
-        shards.setMatrixAt(i, dummy.matrix);
-      }
-      shards.instanceMatrix.needsUpdate = true;
-    },
-    [dummy, satellites],
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: low graphics decides whether the shards are mounted and need a first pose.
-  useLayoutEffect(() => pose(null), [pose, lowGraphics]);
-
-  useFrame(({ clock }) => {
-    if (animated && !lowGraphics) pose(clock.elapsedTime);
-  });
 
   const nightBoost =
     atmosphere === "night" ? 1.85 : atmosphere === "sunset" ? 1.15 : 0.48;
 
   return (
     <group name={`island-surround-${countryMap}`}>
-      {/* 1. Hand-painted main grass/sand deck */}
-      <mesh geometry={main.deck} castShadow receiveShadow>
+      {/* 1. Hand-painted main grass/sand deck. The board and the props hide
+          most of the land, so it is drawn after them, top layer first. */}
+      <mesh geometry={main.deck} renderOrder={5} castShadow receiveShadow>
         <meshStandardMaterial
           map={topTex ?? undefined}
           color={topTex ? "#ffffff" : palette.grassTop}
@@ -3602,7 +3549,7 @@ export const IslandSurround = memo(function IslandSurround({
         />
       </mesh>
       {/* 2. Hand-painted stratified main cliff walls */}
-      <mesh geometry={main.cliffs} castShadow receiveShadow>
+      <mesh geometry={main.cliffs} renderOrder={6} castShadow receiveShadow>
         <meshStandardMaterial
           map={cliffTex ?? undefined}
           color={cliffTex ? "#ffffff" : palette.soil}
@@ -3610,17 +3557,12 @@ export const IslandSurround = memo(function IslandSurround({
           metalness={0.02}
         />
       </mesh>
-      {/* 3. Crisp angular vertex-displaced boulders, karst peaks, mesas & stonework */}
+      {/* 3. Rounded boulders, karst peaks, mesas & stonework */}
       <mesh geometry={main.rocks} castShadow receiveShadow>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.92}
-          metalness={0.02}
-          flatShading
-        />
+        <meshStandardMaterial vertexColors roughness={0.7} metalness={0.02} />
       </mesh>
       {/* 4. Smooth organic hills, rice terraces, sand dunes & lowered balconies */}
-      <mesh geometry={main.terrain} castShadow receiveShadow>
+      <mesh geometry={main.terrain} renderOrder={4} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.84} metalness={0.02} />
       </mesh>
       {/* 5. Sculpted branching trees, detailed cottages/lodges/pagodas/lighthouses & bridges */}
@@ -3648,19 +3590,14 @@ export const IslandSurround = memo(function IslandSurround({
         />
       </mesh>
 
-      {/* Six lush organic floating satellite islets, one batch per material */}
-      <primitive object={satellites.smooth} dispose={null}>
+      {/* Six lush islets standing in the harbor, one mesh per material */}
+      <mesh geometry={satellites.smooth} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.72} metalness={0.03} />
-      </primitive>
-      <primitive object={satellites.rocks} dispose={null}>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.92}
-          metalness={0.02}
-          flatShading
-        />
-      </primitive>
-      <primitive object={satellites.glow} dispose={null}>
+      </mesh>
+      <mesh geometry={satellites.rocks} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.7} metalness={0.02} />
+      </mesh>
+      <mesh geometry={satellites.glow}>
         <meshStandardMaterial
           vertexColors
           emissive={palette.lanternGlow}
@@ -3668,24 +3605,15 @@ export const IslandSurround = memo(function IslandSurround({
           roughness={0.24}
           toneMapped={atmosphere === "day"}
         />
-      </primitive>
+      </mesh>
 
-      {/* Suspended cliff rock shards */}
-      {!lowGraphics && (
-        <instancedMesh
-          ref={shardsRef}
-          args={[undefined, undefined, SHARDS.length]}
-          geometry={shardGeo}
-          frustumCulled={false}
-        >
-          <meshStandardMaterial
-            vertexColors
-            roughness={0.92}
-            metalness={0.02}
-            flatShading
-          />
-        </instancedMesh>
-      )}
+      <Harbor
+        y={SEA_LEVEL}
+        land={land}
+        atmosphere={atmosphere}
+        animated={animated}
+        lowGraphics={lowGraphics}
+      />
     </group>
   );
 });

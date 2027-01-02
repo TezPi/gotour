@@ -14,7 +14,7 @@
   text-underline-offset: 3px;
 }
 .version-trigger:hover {
-  color: #98291a;
+  color: var(--coral-dark);
   background: #fffaf0;
 }
 .changelog-dialog {
@@ -45,10 +45,7 @@
 }
 .changelog-header h2 {
   margin: 0;
-  font:
-    900 30px / 1.2 "Trebuchet MS",
-    "Segoe UI",
-    sans-serif;
+  font: 900 30px / 1.2 var(--display);
 }
 .changelog-header h2:focus {
   outline: none;
@@ -66,12 +63,12 @@
   height: 40px;
   border: 0;
   border-radius: 8px;
-  background: #c74024;
+  background: var(--coral);
   color: #fffaf0;
   cursor: pointer;
 }
 .changelog-close:hover {
-  background: #98291a;
+  background: var(--coral-dark);
 }
 .changelog-scroll {
   overflow-y: auto;
@@ -114,7 +111,7 @@
 .changelog-release h4 {
   margin: 24px 0 10px;
   font-size: 15px;
-  color: #98291a;
+  color: var(--coral-dark);
 }
 .changelog-release ul {
   padding-left: 20px;

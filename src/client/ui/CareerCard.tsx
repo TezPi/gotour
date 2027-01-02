@@ -167,7 +167,9 @@ export function CareerGallery({
               aria-selected={category === cat.id}
               onClick={() => setCategory(cat.id)}
             >
-              {t(...cat.label)}
+              {cat.id === "all"
+                ? `${t("Toutes", "All", "Tất cả")} (${available.length})`
+                : t(...cat.label)}
             </button>
           ))}
         </div>

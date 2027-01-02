@@ -8,6 +8,15 @@ import {
 // outfit table, which only the 3D scene and the studio need.
 
 export const CLASSIC_COUNT = 50;
+export const STANDALONE_MODEL_IDS = [
+  "judgeman",
+  "rengoku",
+  "inosuke",
+  "miwa",
+  "yuji",
+] as const;
+export type StandaloneModelId = (typeof STANDALONE_MODEL_IDS)[number];
+
 export const MODEL_IDS = [
   "calico",
   "scholar",
@@ -18,8 +27,13 @@ export const MODEL_IDS = [
   "sun",
   "guardian",
   "lion",
+  ...STANDALONE_MODEL_IDS,
 ] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
+
+export function isStandaloneModel(model: ModelId): model is StandaloneModelId {
+  return (STANDALONE_MODEL_IDS as readonly string[]).includes(model);
+}
 
 export function defaultAppearance(seat: Seat): Appearance {
   return {

@@ -135,7 +135,6 @@ async function enterRoom(
   await page.goto("/");
   await expect(page.locator(".lobby-connection")).toHaveText(
     label(actor, "Salle connectée", "Room connected"),
-    { timeout: 20_000 },
   );
   return actor;
 }
@@ -174,9 +173,6 @@ async function startGame(host: Actor, actors: Actor[], playerCount: number) {
     // The opening wheel owns focus until its bounded reveal finishes.
     await expect(actor.page.locator(".start-order-dialog[open]")).toHaveCount(
       0,
-      {
-        timeout: 10_000,
-      },
     );
   }
 }
@@ -222,9 +218,7 @@ async function findBotTimer(actor: Actor) {
   for (let count = 0; count < 30; count += 1) {
     // Setup can advance the server ahead of the Director's modal card.
     // Wait for the card to close before sampling the bot's remaining timer.
-    await expect(actor.page.locator(".chance-dialog[open]")).toHaveCount(0, {
-      timeout: 20_000,
-    });
+    await expect(actor.page.locator(".chance-dialog[open]")).toHaveCount(0);
     const state = actor.state;
     if (!state?.pending) throw new Error("Expected an active pending decision");
     const nextAt = botDecisionAt(state);
@@ -242,9 +236,7 @@ async function findBotTimer(actor: Actor) {
         action,
       });
     }
-    await expect
-      .poll(() => actor.seq, { timeout: 20_000 })
-      .toBeGreaterThan(previousSeq);
+    await expect.poll(() => actor.seq).toBeGreaterThan(previousSeq);
   }
   throw new Error("Expected a bot decision with presentation time remaining");
 }
@@ -298,9 +290,7 @@ for (const viewport of desktopSizes) {
       const pausedSeq = actor.seq;
       const frozenClock = await actor.page.locator(".match-clock").innerText();
       const heldUntil = Math.max(scheduledBotAt + 250, Date.now() + 2100);
-      await expect
-        .poll(() => Date.now(), { timeout: 20_000 })
-        .toBeGreaterThanOrEqual(heldUntil);
+      await expect.poll(() => Date.now()).toBeGreaterThanOrEqual(heldUntil);
       expect(actor.seq).toBe(pausedSeq);
       expect(actor.state).toEqual(pausedState);
       await expect(actor.page.locator(".match-clock")).toHaveText(frozenClock);
@@ -353,9 +343,7 @@ for (const viewport of desktopSizes) {
       );
       // The bot can act before a slow browser finishes its UI assertions.
       // Anchor progress to the resume frame, rather than that later sample.
-      await expect
-        .poll(() => actor.seq, { timeout: 20_000 })
-        .toBeGreaterThan(resumedFrame.toSeq);
+      await expect.poll(() => actor.seq).toBeGreaterThan(resumedFrame.toSeq);
       expect(
         actor.sent.filter(
           (message) =>
@@ -638,8 +626,8 @@ test("each local human must accept, and a unanimous paused snapshot survives rel
       )
       .toBe(welcomes + 1);
     expect(guest.state).toEqual(pausedState);
-    if (!(await guest.page.locator(".pause-dialog").isVisible()))
-      await openPause(guest);
+    // A paused match opens its menu by itself.
+    await expect(guest.page.locator(".pause-dialog")).toBeVisible();
     await expect(guest.page.locator(".pause-note")).toHaveText(
       pausedNote(guest),
     );

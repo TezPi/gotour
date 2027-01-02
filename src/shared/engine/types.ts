@@ -86,6 +86,8 @@ export type GameConfig = {
   readonly extraRules?: readonly ExtraRule[];
   /** Individual cards chosen from the 50-card Playground deck; undefined uses all 50 when playgroundEvents is on. */
   readonly playgroundCards?: readonly PlaygroundCardId[];
+  /** Custom subset of the 20 Professions enabled for this match; undefined uses all 20 when careers is on. */
+  readonly enabledCareers?: readonly Career[];
 };
 /** The expanded rules a room can switch on, by their Sân Chơi number. */
 export const EXTRA_RULES = [

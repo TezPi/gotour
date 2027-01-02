@@ -29,6 +29,11 @@ import {
   type Vec3,
 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import {
+  CITY_LABEL_SHIFT,
+  cityLabelScale,
+  cityLabelTexture,
+} from "./city-textures.js";
 import { useScenery } from "./miniatures.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
@@ -160,13 +165,6 @@ function islandGround() {
     .setPosition(...at(8, -0.2, -0.28, LOT_TOP + 0.02));
   const inCabana = (x: number, y: number, z: number) =>
     cabana.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
-  const thatch = (radius: number, height: number) => {
-    const cone = new THREE.ConeGeometry(radius, height, 8);
-    const facets = cone.toNonIndexed();
-    cone.dispose();
-    facets.computeVertexNormals();
-    return facets;
-  };
   return bake([
     {
       geometry: new THREE.SphereGeometry(
@@ -207,12 +205,12 @@ function islandGround() {
       })),
     ),
     {
-      geometry: thatch(0.29, 0.17),
+      geometry: new THREE.ConeGeometry(0.29, 0.17, 8),
       color: "#cfa04f",
       matrix: inCabana(0, 0.31, 0),
     },
     {
-      geometry: thatch(0.14, 0.08),
+      geometry: new THREE.ConeGeometry(0.14, 0.08, 8),
       color: "#b9893a",
       matrix: inCabana(0, 0.39, 0),
     },
@@ -1494,6 +1492,61 @@ function CornerLabel({
       />
     </sprite>
   );
+}
+
+/** The names of a modelled city's corners, at the design's size and place. */
+export function CityLabels({
+  board,
+  boardRule,
+  boardSize,
+  countryMap,
+}: {
+  board: ReturnType<typeof getBoard>;
+  boardRule: BoardRule;
+  boardSize: BoardSize;
+  countryMap: CountryMapId;
+}) {
+  const { locale } = useLocale();
+  const labels = useMemo(
+    () =>
+      board.flatMap((tile) => {
+        const shift = CITY_LABEL_SHIFT[tile.kind];
+        if (!shift) return [];
+        const [x, z] = tileCenter(tile.index, boardSize);
+        const name = tileName(tile.index, { boardRule, boardSize, countryMap });
+        // Screen right runs along (1, 0, -1); height carries the rest.
+        return {
+          texture: cityLabelTexture(name.toLocaleUpperCase(locale)),
+          position: [
+            x + shift[0] * Math.SQRT1_2,
+            LOT_TOP + shift[1] * Math.sqrt(1.5),
+            z - shift[0] * Math.SQRT1_2,
+          ] as Vec3,
+        };
+      }),
+    [board, boardRule, boardSize, countryMap, locale],
+  );
+  useEffect(
+    () => () => {
+      for (const { texture } of labels) texture.dispose();
+    },
+    [labels],
+  );
+  return labels.map(({ texture, position }) => (
+    <sprite
+      key={position.join()}
+      position={position}
+      scale={cityLabelScale}
+      renderOrder={4}
+    >
+      <spriteMaterial
+        map={texture}
+        depthTest={false}
+        transparent
+        toneMapped={false}
+      />
+    </sprite>
+  ));
 }
 
 export function Landmarks({

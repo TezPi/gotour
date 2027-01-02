@@ -17,7 +17,7 @@ import { LAWN_TOP, type Vec3, visibleFaces } from "./board-layout.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
 import { useHouseRows } from "./house-rows.js";
 import { bake } from "./Landmarks.js";
-import { useScenery } from "./miniatures.js";
+import { useBuildings } from "./miniatures.js";
 import { CountryCenterpiece } from "./monopoly-models.js";
 import {
   avenuePoint,
@@ -48,13 +48,14 @@ export type DowntownHandle = {
 
 const CAR_SPEED = 0.42;
 const CAR_COLORS = [
+  // Yellow taxis, with a few other cars between them.
+  "#ffc21a",
   "#fffaf0",
-  "#ffcb55",
-  "#8fd8c8",
-  "#f6a97a",
-  "#c9d3da",
-  "#f3e27a",
-  "#a8d4f0",
+  "#ffc21a",
+  "#4cc3fa",
+  "#ffc21a",
+  "#ff6a5b",
+  "#ffc21a",
 ] as const;
 const CABIN_COLORS = [
   "#ff8f7a",
@@ -93,7 +94,7 @@ function TownBuildings({
   const size = boardSizeOf(boardConfig);
   const countryMap = boardConfig?.countryMap ?? DEFAULT_COUNTRY_MAP;
   const theme = getCountryMap(countryMap);
-  const scenery = useScenery();
+  const scenery = useBuildings(countryMap);
   const plots = townPlots({ boardRule: rule, boardSize: size });
   const board = getBoard({ boardRule: rule, boardSize: size });
   const houses = useHouseRows(atmosphere, board, countryMap);

@@ -14,6 +14,35 @@ import "./CountryPicker.css";
 
 function CountryFlag({ id }: { id: CountryMapId }) {
   switch (id) {
+    case "saigon":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="sg-ev" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#c92e28" />
+              <stop offset="58%" stopColor="#e86f2c" />
+              <stop offset="100%" stopColor="#f5c63d" />
+            </linearGradient>
+          </defs>
+          <rect width="36" height="24" rx="3" fill="url(#sg-ev)" />
+          {/* Stylized Bitexco + Ben Thanh Event emblem */}
+          <path d="M8 20V13l4-4 4 4v7h-8Z" fill="#fff4d2" opacity="0.92" />
+          <circle cx="12" cy="14" r="1.4" fill="#c92e28" />
+          <path d="M21 20l2-14 4.5 2.5L26 20h-5Z" fill="#fffdf5" />
+          <rect
+            x="26.2"
+            y="10.2"
+            width="4.4"
+            height="1.5"
+            rx="0.7"
+            fill="#ffe169"
+          />
+          <polygon
+            points="30,3.2 30.8,5.2 32.8,5.2 31.2,6.4 31.8,8.3 30,7.1 28.2,8.3 28.8,6.4 27.2,5.2 29.2,5.2"
+            fill="#fff6b8"
+          />
+        </svg>
+      );
     case "vn":
       return (
         <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
@@ -150,6 +179,162 @@ function CountryFlag({ id }: { id: CountryMapId }) {
           <polygon points="18,9.2 20.3,12 18,14.8 15.7,12" fill="#c99a2e" />
         </svg>
       );
+    case "th":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#a51931" />
+          <rect y="4" width="36" height="16" fill="#f4f5f8" />
+          <rect y="8" width="36" height="8" fill="#2d2a4a" />
+        </svg>
+      );
+    case "sg":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect
+            width="36"
+            height="24"
+            rx="3"
+            fill="#fff"
+            stroke="#e4ddd2"
+            strokeWidth="1"
+          />
+          <path d="M3 0h30a3 3 0 0 1 3 3v9H0V3a3 3 0 0 1 3-3Z" fill="#ef3340" />
+          <path
+            d="M10 2.4a3.8 3.8 0 1 0 0 7.2a4.6 4.6 0 0 1 0-7.2Z"
+            fill="#fff"
+          />
+          {[
+            [13, 3.2],
+            [15.4, 5],
+            [14.5, 7.9],
+            [11.5, 7.9],
+            [10.6, 5],
+          ].map(([cx, cy]) => (
+            <circle key={`${cx}:${cy}`} cx={cx} cy={cy} r="0.8" fill="#fff" />
+          ))}
+        </svg>
+      );
+    case "in":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="36" height="8" rx="2" fill="#ff9933" />
+          <rect y="16" width="36" height="8" rx="2" fill="#138808" />
+          <circle
+            cx="18"
+            cy="12"
+            r="3"
+            fill="none"
+            stroke="#000080"
+            strokeWidth="0.9"
+          />
+          <path
+            d="M18 9v6M15 12h6M15.9 9.9l4.2 4.2M20.1 9.9l-4.2 4.2"
+            stroke="#000080"
+            strokeWidth="0.5"
+          />
+        </svg>
+      );
+    case "au":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#00247d" />
+          <path d="M1 1l16 10M17 1L1 11" stroke="#fff" strokeWidth="2.4" />
+          <path d="M9 0v12M0 6h18" stroke="#fff" strokeWidth="4" />
+          <path d="M9 0v12M0 6h18" stroke="#cf142b" strokeWidth="2.2" />
+          <polygon
+            points="9.0,14.8 9.6,16.7 11.5,16.0 10.4,17.7 12.1,18.7 10.1,18.9 10.4,20.9 9.0,19.4 7.6,20.9 7.9,18.9 5.9,18.7 7.6,17.7 6.5,16.0 8.4,16.7"
+            fill="#fff"
+          />
+          {[
+            [27, 4.2],
+            [23, 10],
+            [31, 8.8],
+            [27, 19],
+          ].map(([cx, cy]) => (
+            <circle key={`${cx}:${cy}`} cx={cx} cy={cy} r="1.5" fill="#fff" />
+          ))}
+        </svg>
+      );
+    case "ae":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="36" height="8" rx="2" fill="#00732f" />
+          <rect y="16" width="36" height="8" rx="2" fill="#141414" />
+          <rect width="10" height="24" rx="2" fill="#e4002b" />
+        </svg>
+      );
+    case "gr":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          {[0, 2, 4, 6, 8].map((i) => (
+            <rect
+              key={i}
+              y={(i * 24) / 9}
+              width="36"
+              height={24 / 9}
+              rx="1"
+              fill="#0d5eaf"
+            />
+          ))}
+          <rect width="13.4" height="13.4" rx="1.5" fill="#0d5eaf" />
+          <path d="M6.7 0v13.4M0 6.7h13.4" stroke="#fff" strokeWidth="2.7" />
+        </svg>
+      );
+    case "br":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#009c3b" />
+          <polygon points="18,2.8 32.5,12 18,21.2 3.5,12" fill="#ffdf00" />
+          <circle cx="18" cy="12" r="5" fill="#002776" />
+          <path
+            d="M13.3 10.8Q18.6 9.8 22.6 13.8"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="1.1"
+          />
+        </svg>
+      );
+    case "no":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#ba0c2f" />
+          <path d="M12.5 0v24M0 12h36" stroke="#fff" strokeWidth="6" />
+          <path d="M12.5 0v24M0 12h36" stroke="#00205b" strokeWidth="3" />
+        </svg>
+      );
+    case "mx":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#fff" />
+          <rect width="12" height="24" rx="2" fill="#006847" />
+          <rect x="24" width="12" height="24" rx="2" fill="#ce1126" />
+          <circle cx="18" cy="11.6" r="2.5" fill="#8a5a2e" />
+          <path
+            d="M14.6 13.2a3.6 3.6 0 0 0 6.8 0"
+            fill="none"
+            stroke="#3f8f4f"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case "tr":
+      return (
+        <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
+          <rect width="36" height="24" rx="3" fill="#e30a17" />
+          <path
+            d="M17.6 7.2a6 6 0 1 0 0 9.6a4.8 4.8 0 1 1 0-9.6Z"
+            fill="#fff"
+          />
+          <polygon
+            points="18.7,12.0 20.7,11.3 20.7,9.2 22.0,10.9 23.9,10.3 22.8,12.0 23.9,13.7 22.0,13.1 20.7,14.8 20.7,12.7"
+            fill="#fff"
+          />
+        </svg>
+      );
     default:
       return (
         <svg className="country-flag" viewBox="0 0 36 24" aria-hidden="true">
@@ -190,38 +375,29 @@ function CountryFlag({ id }: { id: CountryMapId }) {
   }
 }
 
-const COMPACT_COUNTRY_LABELS: Readonly<
+/** Where the full name is too long for a card. */
+const SHORT_COUNTRY_LABELS: Partial<
   Record<CountryMapId, Readonly<{ vi: string; en: string; fr: string }>>
 > = {
   world: { vi: "Thế Giới", en: "World", fr: "Monde" },
-  vn: { vi: "Việt Nam", en: "Vietnam", fr: "Vietnam" },
   us: { vi: "Mỹ", en: "USA", fr: "États-Unis" },
-  jp: { vi: "Nhật Bản", en: "Japan", fr: "Japon" },
   kr: { vi: "Hàn Quốc", en: "Korea", fr: "Corée" },
-  cn: { vi: "Trung Quốc", en: "China", fr: "Chine" },
-  fr: { vi: "Pháp", en: "France", fr: "France" },
-  it: { vi: "Ý", en: "Italy", fr: "Italie" },
   gb: { vi: "Anh Quốc", en: "UK", fr: "Royaume-Uni" },
-  eg: { vi: "Ai Cập", en: "Egypt", fr: "Égypte" },
+  ae: { vi: "UAE", en: "UAE", fr: "Émirats" },
 };
 
 export function CountryPicker({
   value = DEFAULT_COUNTRY_MAP,
   onChange,
   disabled = false,
-  compact = false,
 }: {
   value?: CountryMapId;
   onChange: (countryMap: CountryMapId) => void;
   disabled?: boolean;
-  compact?: boolean;
 }) {
   const { locale, t } = useLocale();
   return (
-    <fieldset
-      className={`country-picker${compact ? " country-picker--compact" : ""}`}
-      disabled={disabled}
-    >
+    <fieldset className="country-picker" disabled={disabled}>
       <legend>
         {t("Choisir un pays", "Choose a country map", "Chọn bản đồ quốc gia")}
       </legend>
@@ -229,24 +405,31 @@ export function CountryPicker({
         {COUNTRY_MAP_IDS.map((id) => {
           const map = COUNTRY_MAPS[id];
           const selected = value === id;
-          const title = compact
-            ? COMPACT_COUNTRY_LABELS[id][locale]
-            : map.label[locale];
+          const isEvent = Boolean(map.eventBadge);
           return (
             <button
               key={id}
               type="button"
               aria-pressed={selected}
               disabled={disabled}
-              className={`country-card${selected ? " selected" : ""}`}
+              className={`country-card${selected ? " selected" : ""}${isEvent ? " country-card--event" : ""}`}
               data-country={id}
-              title={`${map.label[locale]} - ${map.subtitle[locale]}`}
+              data-event={isEvent ? "true" : undefined}
+              title={`${map.label[locale]} - ${map.landmarkTitle[locale]} (${map.subtitle[locale]})`}
               onClick={() => onChange(id)}
             >
               <CountryFlag id={id} />
               <span className="country-card-copy">
-                <strong>{title}</strong>
-                {!compact && <small>{map.landmarkTitle[locale]}</small>}
+                <span className="country-card-head">
+                  <strong>
+                    {(SHORT_COUNTRY_LABELS[id] ?? map.label)[locale]}
+                  </strong>
+                  {map.eventBadge && (
+                    <span className="country-event-pill">
+                      {map.eventBadge[locale]}
+                    </span>
+                  )}
+                </span>
               </span>
             </button>
           );

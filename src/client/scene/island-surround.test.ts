@@ -1,17 +1,25 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { COUNTRY_MAP_IDS } from "../../shared/board/index.js";
+import { COUNTRY_MAP_IDS, isCityMapId } from "../../shared/board/index.js";
 import {
   BOARD_BOTTOM,
   BOARD_HALF,
   CAMERA_OFFSET,
   reserveAnchor,
 } from "./board-layout.js";
+import { shorelineSegments } from "./Harbor.js";
 import {
   buildMainSurround,
   ISLAND_TOP,
   isSurroundPropClear,
+  SEA_LEVEL,
 } from "./IslandSurround.js";
+import {
+  buildSaigonCitySurround,
+  SAIGON_PLAZA_TOP,
+} from "./SaigonCitySurround.js";
 import { skyPosition } from "./SkyBackdrop.js";
+import { buildChibiVehicleMeshParts } from "./saigon-clay-props.js";
 
 describe("IslandSurround", () => {
   it("seats the main island plateau just beneath BOARD_BOTTOM", () => {
@@ -30,9 +38,12 @@ describe("IslandSurround", () => {
     }
   });
 
-  it("builds finite multi-tier 3D high/low terrain for all 10 country maps", () => {
-    expect(COUNTRY_MAP_IDS).toHaveLength(10);
-    for (const countryMap of COUNTRY_MAP_IDS) {
+  it("builds finite multi-tier 3D high/low terrain for all 10 island maps", () => {
+    const islandMaps = COUNTRY_MAP_IDS.filter(
+      (id) => id !== "saigon" && !isCityMapId(id),
+    );
+    expect(islandMaps).toHaveLength(10);
+    for (const countryMap of islandMaps) {
       const built = buildMainSurround(countryMap);
       let terrainMinY = Number.POSITIVE_INFINITY;
       let terrainMaxY = Number.NEGATIVE_INFINITY;
@@ -66,13 +77,15 @@ describe("IslandSurround", () => {
       }
 
       // True high-low 3D relief: raised corner hills rise > 0.55 above ISLAND_TOP
-      // and sculpted cliffs plunge > 2.5 below ISLAND_TOP.
+      // and the shores run on below the waterline, so no gap shows at the sea.
       expect(terrainMaxY, `${countryMap} raised hill top`).toBeGreaterThan(
         ISLAND_TOP + 0.55,
       );
-      expect(terrainMinY, `${countryMap} deep cliff bottom`).toBeLessThan(
-        ISLAND_TOP - 2.5,
-      );
+      expect(terrainMinY, `${countryMap} shore foot`).toBeLessThan(SEA_LEVEL);
+      expect(
+        shorelineSegments([built.cliffs], SEA_LEVEL).length,
+        `${countryMap} waterline`,
+      ).toBeGreaterThan(0);
 
       for (const [x, z] of built.propPositions) {
         expect(
@@ -89,6 +102,75 @@ describe("IslandSurround", () => {
       built.water.dispose();
       built.glow.dispose();
     }
+  });
+
+  it("builds the Saigon District 1 Special Event city surround with clear plaza and tall landmarks", () => {
+    const city = buildSaigonCitySurround();
+    let maxY = Number.NEGATIVE_INFINITY;
+    let maxExtent = 0;
+
+    for (const [label, geo] of [
+      ["solid", city.solid],
+      ["glass", city.glass],
+      ["water", city.water],
+      ["glow", city.glow],
+      ["metal", city.metal],
+      ["ao", city.ao],
+    ] as const) {
+      const pos = geo.getAttribute("position");
+      expect(pos, `saigon:${label}`).toBeDefined();
+      expect(pos.count, `saigon:${label}`).toBeGreaterThan(0);
+      for (let i = 0; i < pos.array.length; i += 3) {
+        const x = pos.array[i];
+        const y = pos.array[i + 1];
+        const z = pos.array[i + 2];
+        expect(
+          Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
+        ).toBe(true);
+        if (y > maxY) maxY = y;
+        maxExtent = Math.max(maxExtent, Math.abs(x), Math.abs(z));
+      }
+    }
+
+    expect(maxY).toBeGreaterThan(SAIGON_PLAZA_TOP + 3.5);
+    expect(maxExtent).toBeGreaterThan(24);
+    for (const [x, z] of city.propPositions) {
+      expect(
+        isSurroundPropClear(x, z),
+        `saigon plaza prop at (${x}, ${z}) collides with board or reserve`,
+      ).toBe(true);
+    }
+
+    city.solid.dispose();
+    city.glass.dispose();
+    city.water.dispose();
+    city.glow.dispose();
+    city.metal.dispose();
+    city.ao.dispose();
+
+    for (const isBus of [false, true]) {
+      const veh = buildChibiVehicleMeshParts(isBus);
+      expect(veh.body.getAttribute("position").count).toBeGreaterThan(100);
+      expect(veh.trim.getAttribute("position").count).toBeGreaterThan(100);
+      expect(veh.glass.getAttribute("position").count).toBeGreaterThan(24);
+      expect(veh.lights.getAttribute("position").count).toBeGreaterThan(24);
+      veh.body.dispose();
+      veh.trim.dispose();
+      veh.glass.dispose();
+      veh.lights.dispose();
+    }
+  });
+
+  it("traces the waterline where a hull crosses the sea", () => {
+    const box = new THREE.BoxGeometry(2, 2, 2);
+    const segments = shorelineSegments([box], 0.5);
+    expect(segments.length).toBeGreaterThan(0);
+    expect(segments.length % 4).toBe(0);
+    for (let i = 0; i < segments.length; i += 2)
+      expect(
+        Math.max(Math.abs(segments[i]), Math.abs(segments[i + 1])),
+      ).toBeCloseTo(1);
+    expect(shorelineSegments([box], 3)).toEqual([]);
   });
 
   it("places SkyBackdrop elements strictly behind the board and inside the camera far plane", () => {

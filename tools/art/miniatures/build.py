@@ -8,7 +8,6 @@ import struct
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
 sys.dont_write_bytecode = True
-from characters import COATS, mascot
 from scenery import scenery
 from houses import houses
 
@@ -39,11 +38,6 @@ def export(asset, models):
         for f in forms:
             obj = f.finish(collection, material)
             obj.select_set(True)
-            if asset == "cast":
-                # The unit in the source sheets is independent of board-space units.
-                obj.location *= .0011
-                for v in obj.data.vertices:
-                    v.co *= .0011
             offsets.append((obj, i))
             count += sum(len(p.vertices)-2 for p in obj.data.polygons)
         print(name, count, "triangles")
@@ -59,11 +53,10 @@ def export(asset, models):
     print(asset, len(data), "bytes", len(doc["meshes"]), "meshes")
     for obj, i in offsets:
         obj.location.x += (i%5-2)*1.12
-        obj.location.y += (i//5)*1.1 + {"cast":0, "scenery":2.2, "houses":4.4}[asset]
+        obj.location.y += (i//5)*1.1 + {"scenery":2.2, "houses":4.4}[asset]
 
 
 if "--houses-only" not in sys.argv:
-    export("cast", ((name, mascot(name)) for name in COATS))
     export("scenery", scenery())
 export("houses", houses())
 # Readable colours for the editable scene. In the game the owner and light
