@@ -10,7 +10,8 @@
     --phone-left: max(8px, env(safe-area-inset-left));
     --phone-right: max(8px, env(safe-area-inset-right));
     --phone-bottom: max(8px, env(safe-area-inset-bottom));
-    --phone-tool: 36px;
+    /* Six tools and their gaps fit between a top and a bottom card. */
+    --phone-tool: clamp(24px, calc((100svh - 172px) / 6), 36px);
 
     /* Match: clock */
     .match-topbar {
@@ -100,11 +101,11 @@
       right: var(--phone-right);
       transform: translateY(-50%);
       display: grid;
-      grid-template-rows: repeat(5, var(--phone-tool));
+      grid-template-rows: repeat(6, var(--phone-tool));
       grid-auto-columns: var(--phone-tool);
       grid-auto-flow: column;
       justify-content: space-between;
-      gap: 6px;
+      gap: 4px;
       pointer-events: none;
     }
     .game-tools > * {
@@ -114,6 +115,9 @@
       width: var(--phone-tool);
       height: var(--phone-tool);
       border-radius: 9px;
+    }
+    .game-tools .playground-tool {
+      padding: 0;
     }
     .game-tools .playground-tool > span {
       display: none;
@@ -157,14 +161,15 @@
       font-size: 15px;
     }
     .game-shell:has(.player-roster--rails) {
-      --phone-tool: 32px;
+      /* All eleven tools stand in one row between the two rails. */
+      --phone-tool: clamp(24px, calc((100vw - 330px) / 11), 32px);
       .game-tools {
         top: 6px;
         left: 50%;
         right: auto;
         transform: translateX(-50%);
         display: flex;
-        gap: 5px;
+        gap: 4px;
       }
       .match-topbar {
         top: auto;

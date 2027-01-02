@@ -79,7 +79,7 @@
     transform: none;
     display: grid;
     grid-template-columns: 62px 62px 1fr 62px 62px;
-    grid-template-rows: 118px repeat(3, 44px) 1fr 58px max(
+    grid-template-rows: 118px repeat(4, 44px) 1fr 58px max(
         14px,
         env(safe-area-inset-bottom)
       );
@@ -90,7 +90,7 @@
     pointer-events: none;
   }
   .game-shell:has(.player-roster--rails) .game-tools {
-    grid-template-rows: 184px repeat(3, 44px) 1fr 58px max(
+    grid-template-rows: 184px repeat(4, 44px) 1fr 58px max(
         14px,
         env(safe-area-inset-bottom)
       );
@@ -103,35 +103,37 @@
     height: 38px;
     pointer-events: auto;
   }
-  .game-shell .game-tools > :nth-child(1) {
+  /* Each tool is placed by name, so adding one never moves the others. */
+  .game-shell .game-tools > .atmosphere-compact-button {
     grid-row: 2;
   }
-  .game-shell .game-tools > :nth-child(2) {
+  .game-shell .game-tools > .streamer-toggle {
     grid-row: 3;
   }
-  .game-shell .game-tools > :nth-child(3) {
+  .game-shell .game-tools > [data-tool="reset"] {
     grid-row: 4;
   }
-  .game-shell .game-tools > :nth-last-child(1),
-  .game-shell .game-tools > :nth-last-child(2),
-  .game-shell .game-tools > :nth-child(5) {
+  .game-shell .game-tools > [data-camera-toggle] {
+    grid-row: 5;
+  }
+  .game-shell
+    .game-tools
+    > :is([data-tool="pause"], [data-tool="help"], [data-tool="proof"]) {
     grid-column: 5;
     justify-self: end;
   }
-  .game-shell .game-tools > :nth-last-child(1) {
+  .game-shell .game-tools > [data-tool="pause"] {
     grid-row: 2;
   }
-  .game-shell .game-tools > :nth-last-child(2) {
+  .game-shell .game-tools > [data-tool="help"] {
     grid-row: 3;
   }
-  .game-shell .game-tools > :nth-child(5) {
+  .game-shell .game-tools > [data-tool="proof"] {
     grid-row: 4;
   }
   /* Dock: invite and log on the left, cards and rules on the right. */
-  .game-shell
-    .game-tools
-    > :is(:nth-child(4), :nth-child(6), :nth-child(7), .playground-tool) {
-    grid-row: 6;
+  .game-shell .game-tools > :is([data-dock], .playground-tool) {
+    grid-row: 7;
     justify-self: stretch;
     width: auto;
     height: 58px;
@@ -142,19 +144,19 @@
     font-size: 9px;
     line-height: 1.05;
   }
-  .game-shell .game-tools > :nth-child(7) {
+  .game-shell .game-tools > [data-tool="invite"] {
     grid-column: 1;
   }
-  .game-shell .game-tools > :nth-child(4) {
+  .game-shell .game-tools > [data-tool="journal"] {
     grid-column: 2;
   }
   .game-shell .game-tools > .playground-tool {
     grid-column: 4;
   }
-  .game-shell .game-tools > :nth-child(6) {
+  .game-shell .game-tools > [data-tool="rules"] {
     grid-column: 5;
   }
-  .game-tools > :is(:nth-child(4), :nth-child(6), :nth-child(7)) svg,
+  .game-tools > [data-dock] svg,
   .game-tools > .playground-tool svg {
     width: 23px;
     height: 23px;

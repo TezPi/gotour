@@ -72,7 +72,7 @@ describe("player board framing", () => {
   it("frames a modelled city in the true isometry of its design", () => {
     const camera = initializeBoardCamera(new THREE.OrthographicCamera(), true);
     const straight = new THREE.Quaternion();
-    frameBoard(camera, 1920, 1080, false, 1, undefined, 1, straight, true);
+    frameBoard(camera, 1920, 1080, false, 1, undefined, 1, straight, 0, true);
     camera.updateMatrixWorld();
     const at = (x: number, z: number) => {
       const point = new THREE.Vector3(x, LOT_TOP, z).project(camera);

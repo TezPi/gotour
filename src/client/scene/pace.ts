@@ -1,5 +1,5 @@
 /** How far the board has eased off because the machine could not keep up. At one the
- * city measures its shade at half size; at two ambient life takes half the frames. */
+ * city measures its shade at half size. */
 export const strain = { level: 0 };
 /** Below 45 frames a second over a stretch of 90 is not keeping up. */
 const STRETCH = { frames: 90, ms: 2000 };

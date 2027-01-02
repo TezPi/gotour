@@ -190,9 +190,9 @@ function StandaloneMascot({
 const CHEER_ARM = 2.2;
 
 /** How far this arm still has to rise; some are sculpted already waving. */
-function cheerReach(arm: THREE.Mesh) {
-  arm.geometry.computeBoundingBox();
-  const { x, y } = (arm.geometry.boundingBox as THREE.Box3).getCenter(
+function cheerReach(arm: THREE.BufferGeometry) {
+  arm.computeBoundingBox();
+  const { x, y } = (arm.boundingBox as THREE.Box3).getCenter(
     new THREE.Vector3(),
   );
   return Math.max(0, CHEER_ARM - Math.atan2(Math.abs(x), -y));
@@ -261,8 +261,8 @@ function CastMascot({
       material,
       hip: legL.position.clone(),
       shoulder: armL.position.clone(),
-      reachL: cheerReach(armL),
-      reachR: cheerReach(armR),
+      reachL: cheerReach(mesh(nodes, `${model}_armL`).geometry),
+      reachR: cheerReach(mesh(nodes, `${model}_armR`).geometry),
     };
   }, [nodes, model]);
   useEffect(

@@ -4,14 +4,17 @@ import * as THREE from "three";
  * Compiles every material of the mounted scene at once, hidden props included.
  * Otherwise the first house, dice score or cash flight would each stop the
  * match while its shader links. One pass over a single pixel also covers the
- * shadow variants, which `compile` cannot reach.
+ * shadow variants, which `compile` cannot reach; without `pass` it is left out,
+ * as the still picture of a city must not be drawn that small.
  */
 export function warmUpScene(
   gl: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.Camera,
+  pass: boolean,
 ) {
   gl.compile(scene, camera);
+  if (!pass) return;
   const hidden: THREE.Object3D[] = [];
   const culled: THREE.Object3D[] = [];
   scene.traverse((object) => {
