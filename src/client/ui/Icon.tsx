@@ -29,7 +29,8 @@ type IconName =
   | "pin"
   | "crown"
   | "screen"
-  | "bot";
+  | "bot"
+  | "help";
 const paths: Record<IconName, string> = {
   dice: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 7h.01M17 7h.01M12 12h.01M7 17h.01M17 17h.01",
   buy: "M3 3h2l3 12h11l3-9H6m3 13h.01M18 19h.01",
@@ -49,6 +50,7 @@ const paths: Record<IconName, string> = {
   book: "M12 5v16M3 3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3V3Z",
   globe:
     "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2a18 18 0 0 1 0 20 18 18 0 0 1 0-20Z",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.7m0 3.5h.01",
   journal: "M4 3h14a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V3Zm0 14h16M8 7h8M8 11h6",
   shield: "m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6l9-4Zm-5 10 3 3 7-7",
   settings:

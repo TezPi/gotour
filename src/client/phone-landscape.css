@@ -1,0 +1,813 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Rules are grouped by screen, and those screens do not share elements. */
+/* A phone held sideways. Height is the scarce side there, so the board takes
+   all of it while the cards and tools stand in the free corners and margins.
+   Desktop windows keep App.css: none of them is this short.
+   `:root:root` outranks the desktop rules without depending on load order,
+   since the match styles arrive in later chunks. The same limits are in
+   isPhoneLandscape(), which frames the 3D board. */
+@media (min-width: 560px) and (max-height: 500px) {
+  :root:root {
+    --phone-left: max(8px, env(safe-area-inset-left));
+    --phone-right: max(8px, env(safe-area-inset-right));
+    --phone-bottom: max(8px, env(safe-area-inset-bottom));
+    --phone-tool: 36px;
+
+    /* Match: clock */
+    .match-topbar {
+      top: 4px;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .match-topbar > .brand,
+    .match-country-badge {
+      display: none;
+    }
+    .match-time {
+      gap: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgb(255 250 240 / 88%);
+      font-size: 10px;
+      pointer-events: auto;
+    }
+    .match-time > span,
+    .match-time .match-clock {
+      color: #163e4d;
+    }
+    .match-time .match-clock {
+      font-size: 15px;
+    }
+    .match-time .economy-status {
+      padding: 2px 7px;
+      font-size: 10px;
+    }
+    .match-connection {
+      display: inline-flex;
+    }
+
+    /* Match: player cards */
+    .player-card {
+      --hud-inset: 10px;
+      width: 146px;
+    }
+    .player-card .player-avatar {
+      display: none;
+    }
+    .player-card .player-card-body {
+      margin: 0;
+      border-radius: 10px;
+    }
+    .player-card[data-seat="0"],
+    .player-card[data-seat="1"] {
+      left: var(--phone-left);
+    }
+    .player-card[data-seat="2"],
+    .player-card[data-seat="3"] {
+      right: var(--phone-right);
+    }
+    .player-card[data-seat="1"],
+    .player-card[data-seat="2"] {
+      top: 8px;
+    }
+    .player-card[data-seat="0"],
+    .player-card[data-seat="3"] {
+      bottom: var(--phone-bottom);
+    }
+    .player-name-row {
+      padding-block: 3px;
+    }
+    .player-name-row strong {
+      font-size: 12px;
+    }
+    .player-card .player-cash {
+      padding-block: 5px;
+      font-size: 18px;
+      gap: 5px;
+    }
+    .player-card .coin-symbol {
+      width: 14px;
+      height: 14px;
+      font-size: 9px;
+    }
+    .player-timer {
+      height: 5px;
+    }
+
+    /* Match: tools, one column of thumb targets down each side */
+    .game-tools {
+      top: 50%;
+      left: var(--phone-left);
+      right: var(--phone-right);
+      transform: translateY(-50%);
+      display: grid;
+      grid-template-rows: repeat(5, var(--phone-tool));
+      grid-auto-columns: var(--phone-tool);
+      grid-auto-flow: column;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .game-tools > * {
+      pointer-events: auto;
+    }
+    .game-tools .game-tool-button {
+      width: var(--phone-tool);
+      height: var(--phone-tool);
+      border-radius: 9px;
+    }
+    .game-tools .playground-tool > span {
+      display: none;
+    }
+    /* Still in the settings; its place here goes to fullscreen. */
+    .game-tools .streamer-toggle {
+      display: none;
+    }
+    .game-tools .fullscreen-tool {
+      display: inline-flex;
+    }
+
+    /* Match: more than four players. Cards line both sides, tools the top. */
+    .player-rail {
+      top: 8px;
+      bottom: var(--phone-bottom);
+      gap: 4px;
+    }
+    .player-rail--left {
+      left: var(--phone-left);
+    }
+    .player-rail--right {
+      right: var(--phone-right);
+    }
+    .player-rail-cluster {
+      gap: 5px;
+    }
+    .player-roster--rails .player-card[data-rail-side] {
+      --hud-inset: 8px;
+      width: 132px;
+    }
+    .player-roster--rails .player-card[data-rail-side] .player-name-row,
+    .player-roster--rails
+      .player-card[data-rail-side="right"]
+      .player-name-row {
+      padding: 2px 8px;
+    }
+    .player-roster--rails .player-card[data-rail-side] .player-cash,
+    .player-roster--rails .player-card[data-rail-side="right"] .player-cash {
+      padding: 4px 8px;
+      font-size: 15px;
+    }
+    .game-shell:has(.player-roster--rails) {
+      --phone-tool: 32px;
+      .game-tools {
+        top: 6px;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 5px;
+      }
+      .match-topbar {
+        top: auto;
+        bottom: 6px;
+      }
+      .contextual-action {
+        bottom: 30px;
+      }
+    }
+
+    /* Match: the choice under the board */
+    .contextual-action {
+      bottom: 8px;
+      width: min(420px, calc(100vw - 340px));
+      max-height: calc(100svh - 16px);
+    }
+    .game-shell .decision-panel {
+      padding: 8px 12px;
+      border-radius: 11px;
+    }
+    .game-shell .decision-kicker {
+      min-height: 0;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+    .game-shell .decision-panel h2 {
+      font-size: 17px;
+    }
+    .game-shell .decision-panel[data-own="false"] h2 {
+      font-size: 14px;
+    }
+    .game-shell .decision-panel > p {
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .game-shell .decision-actions {
+      margin-top: 8px;
+    }
+    .game-shell .last-dice {
+      margin-top: 6px;
+      padding-top: 5px;
+    }
+    .contextual-action:has(
+        .decision-compact[data-kind="roll"][data-own="true"][data-busy="false"]
+      ) {
+      top: clamp(90px, var(--roll-y, 50%), calc(100% - 84px));
+      left: clamp(220px, var(--roll-x, 50%), calc(100% - 220px));
+    }
+
+    /* Match: picking or selling spaces keeps both bottom cards readable */
+    .contextual-action:has(.decision-pick),
+    .contextual-action[data-sale="true"] {
+      width: min(560px, calc(100vw - 340px));
+    }
+    .game-shell .decision-pick {
+      padding: 7px 9px 9px;
+    }
+    .game-shell .decision-pick .pick-head {
+      min-height: 26px;
+      gap: 6px;
+    }
+    .game-shell .decision-pick h2 {
+      font-size: 15px;
+    }
+    .game-shell .decision-pick .pick-list {
+      max-width: 130px;
+      min-height: 28px;
+      font-size: 12px;
+    }
+    .game-shell .decision-pick .pick-body {
+      gap: 7px;
+      margin-top: 5px;
+    }
+    .game-shell .decision-pick .pick-summary {
+      min-height: 42px;
+      padding: 4px 7px;
+      gap: 7px;
+    }
+    .game-shell .decision-pick .pick-chip {
+      width: 28px;
+      height: 28px;
+      font-size: 15px;
+    }
+    .game-shell .decision-pick .pick-name strong {
+      font-size: 15px;
+    }
+    .game-shell .decision-pick :is(.pick-name small, .pick-empty) {
+      font-size: 12px;
+    }
+    .game-shell .decision-pick .pick-actions .button {
+      min-height: 42px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .game-shell .decision-pick .pick-actions .decision-confirm {
+      min-width: 130px;
+    }
+
+    /* The list above already names the space and the button its price. */
+    .decision-pick[data-kind="host"] .pick-summary[data-empty="false"] > span,
+    .decision-pick .pick-host-ledger > div:first-child,
+    .decision-pick:has(.pick-balance):has(.pick-actions .button + .button)
+      :is(.pick-chip, .pick-name) {
+      display: none;
+    }
+    .game-shell .decision-pick .pick-host-ledger {
+      flex: 1;
+      margin: 0;
+      font-size: 12px;
+    }
+    .game-shell .decision-pick .pick-host-ledger > div {
+      margin: 0;
+      padding: 1px 0;
+      border: 0;
+    }
+    .game-shell .decision-pick .pick-host-ledger dd {
+      font-size: 13px;
+    }
+    /* Selling: the city and the debt on one row, the buttons on the next. */
+    .game-shell .decision-panel.decision-sale {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 4px 12px;
+      padding: 6px 10px 9px;
+    }
+    .decision-sale :is(.sale-topline, .sale-controls) {
+      display: contents;
+    }
+    /* The buttons already say what to do; the name still labels the panel. */
+    .game-shell .decision-sale :is(h2, .sale-note, .sale-selection span) {
+      display: none;
+    }
+    .decision-sale :is(.sale-selection, .sale-warning) {
+      grid-area: 1 / 1;
+    }
+    .decision-sale .sale-selection {
+      justify-content: flex-start;
+    }
+    .decision-sale .sale-selection strong {
+      overflow: hidden;
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .decision-sale .sale-selection > b {
+      font-size: 15px;
+    }
+    .decision-sale .sale-warning {
+      font-size: 12px;
+      line-height: 1.15;
+    }
+    .decision-sale .sale-ledger {
+      grid-area: 1 / 2;
+    }
+    .decision-sale .sale-ledger > div {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .decision-sale .sale-ledger dt {
+      font-size: 12px;
+    }
+    .game-shell .decision-sale .sale-ledger dd {
+      font-size: 14px;
+    }
+    .decision-sale .decision-timer {
+      grid-area: 1 / 3;
+    }
+    .decision-sale .sale-confirmation {
+      grid-area: 2 / 1 / 3 / -1;
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+    .game-shell .decision-sale .sale-confirmation .button {
+      flex: 1 1 auto;
+      justify-content: center;
+      min-width: 0;
+      min-height: 38px;
+      padding: 4px 9px;
+      font-size: 13px;
+      line-height: 1.1;
+    }
+    /* Small price tags, so neighbouring cities do not cover each other. */
+    .sale-tile-quote {
+      min-width: 0;
+      min-height: 20px;
+      padding: 1px 5px;
+      border-width: 1px;
+      font-size: 11px;
+    }
+    .sale-tile-quote[aria-pressed="true"] {
+      z-index: 1;
+    }
+    .sale-tile-quote[aria-pressed="false"] .sale-tile-check {
+      display: none;
+    }
+    /* Narrow phones: the amounts also stand on the board and the button. */
+    @media (max-width: 740px) {
+      .game-shell .decision-pick h2 {
+        overflow: hidden;
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .game-shell .decision-pick .pick-list {
+        max-width: 112px;
+      }
+      .decision-pick .pick-empty svg {
+        display: none;
+      }
+      /* Two buttons fill the row; the list above names the chosen space. */
+      .decision-pick:has(.pick-actions .button + .button) .pick-summary {
+        display: none;
+      }
+      .decision-pick .pick-actions:has(.button + .button) {
+        flex: 1;
+      }
+      .decision-pick .pick-actions .button + .button {
+        flex: 1;
+      }
+      .decision-sale .sale-ledger > div:has(+ div),
+      .decision-sale .sale-selection > b {
+        display: none;
+      }
+      .game-shell .decision-sale .sale-confirmation .button {
+        padding: 4px 6px;
+        font-size: 12px;
+        white-space: normal;
+      }
+      .decision-sale .sale-confirmation .button svg {
+        display: none;
+      }
+    }
+
+    /* Match: drawers */
+    .tool-drawer {
+      top: 8px;
+      width: min(430px, calc(100vw - 340px));
+      min-width: 300px;
+      max-height: calc(100svh - 16px);
+      padding: 14px;
+    }
+    .tool-drawer-head {
+      margin-bottom: 10px;
+    }
+    .tool-drawer-head h2 {
+      font-size: 18px;
+    }
+    .game-shell .tool-drawer--journal {
+      top: 8px;
+      bottom: auto;
+      left: calc(var(--phone-left) + 154px);
+      translate: none;
+      width: 270px;
+      min-width: 0;
+      height: calc(100svh - 16px);
+      padding: 12px;
+    }
+    .game-shell .match-end-panel {
+      display: flow-root;
+      width: min(620px, calc(100vw - 24px));
+      max-height: calc(100svh - 16px);
+      overflow-y: auto;
+      padding: 12px 18px;
+    }
+    /* The winner on the left, the ranking and the buttons on the right. */
+    .match-end-panel
+      > :is(
+        .winner-portrait,
+        .victory-call,
+        h2,
+        .victory-reason,
+        .winner-wealth
+      ) {
+      float: left;
+      clear: left;
+      width: 40%;
+    }
+    .match-end-panel > .winner-portrait {
+      margin: 18px 0 8px calc(20% - 30px);
+      width: 60px;
+    }
+    .game-shell .match-end-panel h2 {
+      font-size: 23px;
+    }
+    .match-end-panel > .winner-wealth {
+      margin: 8px 0 0;
+    }
+    .match-end-panel
+      > :not(
+        .winner-portrait,
+        .victory-call,
+        h2,
+        .victory-reason,
+        .winner-wealth
+      ) {
+      display: flex;
+      width: 56%;
+      margin-left: 44%;
+    }
+    .game-shell .match-end-panel .standings {
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 9px;
+    }
+    .game-shell .match-end-panel .standings li {
+      min-height: 26px;
+      padding: 3px 8px;
+    }
+    .game-shell .match-end-panel .button {
+      min-height: 38px;
+      padding: 6px 10px;
+      margin-bottom: 7px;
+    }
+
+    /* Buying, building and the other full choices */
+    .decision-popup.decision-panel {
+      width: min(600px, calc(100vw - 24px));
+    }
+    .decision-popup .decision-popup-ribbon {
+      top: -10px;
+      min-width: 220px;
+      padding: 8px 24px;
+      font-size: 17px;
+    }
+    .decision-popup .decision-popup-inner {
+      max-height: calc(100svh - 30px);
+      padding: 14px 16px 10px;
+    }
+    .decision-popup h2 {
+      margin: 0 0 4px;
+      font-size: 19px;
+    }
+    .decision-popup .decision-popup-topline {
+      margin-bottom: 0;
+    }
+    /* The space's name shares the row of the timer, clear of the ribbon. */
+    .decision-popup .decision-popup-topline + h2 {
+      width: fit-content;
+      max-width: 180px;
+      margin-top: -30px;
+      text-align: left;
+    }
+    .decision-popup #decision-description {
+      margin-bottom: 4px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .decision-popup .decision-popup-story {
+      grid-template-columns: 150px minmax(0, 1fr);
+      gap: 18px;
+      margin: 0 4px 8px;
+    }
+    .decision-popup .decision-illustration .city-art {
+      max-height: 110px;
+    }
+    .decision-popup .decision-island-art {
+      width: 100px;
+    }
+    .decision-popup .decision-preview-name {
+      margin: 4px 0 2px;
+      font-size: 16px;
+    }
+    .decision-popup .decision-ledger {
+      gap: 2px;
+    }
+    .decision-popup .decision-ledger dt {
+      font-size: 13px;
+    }
+    .decision-popup .decision-ledger dd {
+      font-size: 16px;
+    }
+    .decision-popup .decision-ledger .ledger-main dd {
+      font-size: 20px;
+    }
+    .decision-popup .decision-ledger .ledger-balance {
+      padding-top: 3px;
+    }
+    .decision-popup .decision-construction-steps {
+      gap: 7px;
+    }
+    .decision-popup .decision-construction-steps .city-art {
+      display: none;
+    }
+    .decision-popup .decision-construction-steps .construction-choice {
+      min-height: 0;
+      gap: 0;
+      padding: 5px 4px 6px;
+    }
+    .decision-popup .construction-choice .construction-name {
+      font-size: 12px;
+    }
+    .decision-popup .construction-choice .construction-cost {
+      font-size: 16px;
+    }
+    .decision-popup .construction-choice .construction-rent {
+      font-size: 11px;
+      line-height: 1.25;
+    }
+    .decision-popup .construction-selected {
+      top: 3px;
+      right: 3px;
+    }
+    .decision-popup .decision-other-choices {
+      gap: 7px;
+      margin: 8px 0;
+    }
+    /* The answer stays in reach however long the choice above it is. */
+    .decision-popup .decision-confirmation {
+      position: sticky;
+      z-index: 2;
+      bottom: -10px;
+      margin-block: 4px -10px;
+      padding-block: 6px 12px;
+      background: #fffaf0;
+    }
+    .decision-popup .decision-confirmation .button {
+      min-height: 42px;
+      padding: 9px 20px;
+      font-size: 15px;
+    }
+
+    /* Who starts: the wheel on the left, the result and button on the right */
+    .start-order-dialog {
+      width: min(680px, calc(100vw - 24px));
+      max-height: calc(100svh - 12px);
+    }
+    .start-order-dialog .start-order-moment {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      grid-template-rows: 1fr auto auto auto 1fr;
+      align-items: center;
+      column-gap: 18px;
+      padding: 10px 18px;
+    }
+    .start-order-moment > * {
+      grid-column: 2;
+      margin-block: 5px;
+    }
+    .start-order-moment > h2 {
+      grid-row: 2;
+      font-size: 20px;
+    }
+    .start-order-moment > .start-order-stage {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      height: min(290px, calc(100svh - 60px));
+      margin: 0;
+    }
+    .start-order-dialog .start-order-wheel {
+      width: 160px;
+      height: 160px;
+    }
+    .start-order-dialog .start-order-player {
+      width: 96px;
+      font-size: 13px;
+    }
+    .start-order-moment > .start-order-result {
+      min-height: 0;
+      font-size: 18px;
+    }
+
+    /* Chance: the picture beside its text */
+    .chance-dialog {
+      width: min(600px, calc(100vw - 24px));
+      max-height: calc(100svh - 12px);
+    }
+
+    .chance-dialog .chance-card {
+      border-width: 5px;
+    }
+    .chance-dialog .chance-card header {
+      min-height: 40px;
+      padding: 5px 16px;
+    }
+    .chance-dialog .chance-seal {
+      width: 28px;
+      height: 28px;
+      font-size: 19px;
+    }
+    .chance-dialog .chance-copy {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: 1fr auto auto 1fr;
+      align-items: center;
+      column-gap: 20px;
+      padding: 10px 18px 12px;
+    }
+    .chance-dialog .chance-copy > * {
+      grid-column: 2;
+      margin-block: 5px;
+    }
+    .chance-dialog .chance-copy > h2 {
+      align-self: end;
+      font-size: 22px;
+    }
+    .chance-dialog .chance-copy > .chance-impact {
+      font-size: 16px;
+    }
+    .chance-dialog .chance-copy > .chance-continue {
+      justify-self: center;
+      align-self: start;
+      min-width: 180px;
+    }
+    .chance-dialog .chance-copy > .chance-art {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      margin: 0;
+    }
+    .chance-dialog .chance-copy > .card-art-photo {
+      height: min(290px, calc(100svh - 110px));
+    }
+
+    /* City details */
+    .city-card-dialog {
+      max-height: calc(100svh - 12px);
+    }
+    .city-card-dialog .city-card {
+      min-height: 0;
+      max-height: calc(100svh - 34px);
+      overflow-y: auto;
+    }
+    .city-card-dialog .city-card-columns {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    /* Lobby. Clipping instead of hiding lets Play and Start stay in reach. */
+    .lobby-shell {
+      overflow-x: clip;
+    }
+    .topbar {
+      height: 48px;
+      padding: 0 var(--phone-right) 0 var(--phone-left);
+    }
+    .topbar .brand {
+      font-size: 22px;
+    }
+    .topbar .topbar-right {
+      gap: 8px;
+    }
+    .topbar .topbar-right > button > span:not([class]),
+    .topbar .atmosphere-pill > span {
+      display: none;
+    }
+    .topbar .topbar-right > button {
+      min-width: 34px;
+      min-height: 34px;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .welcome-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      min-height: calc(100svh - 48px);
+      padding: 4px calc(var(--phone-right) + 8px) 8px
+        calc(var(--phone-left) + 8px);
+    }
+    .welcome-copy {
+      margin: 0;
+    }
+    .welcome-copy .travel-stamp,
+    .welcome-copy .welcome-intro {
+      display: none;
+    }
+    .welcome-copy h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+    }
+    .welcome-copy .welcome-play {
+      position: sticky;
+      z-index: 2;
+      bottom: 10px;
+      min-height: 46px;
+    }
+    .welcome-world {
+      height: auto;
+      min-height: 0;
+      margin: 0;
+      grid-template-rows: 190px auto;
+    }
+    .welcome-world .welcome-quick-settings {
+      padding: 12px 16px;
+    }
+    .lobby-footer {
+      padding: 0 var(--phone-right) 10px var(--phone-left);
+    }
+
+    /* Waiting room: settings and Start on the left, players on the right */
+    .room-lobby {
+      margin-top: 0;
+      padding: 0 calc(var(--phone-right) + 8px) 12px
+        calc(var(--phone-left) + 8px);
+    }
+    .room-lobby .room-lobby-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 8px 20px;
+      max-width: none;
+    }
+    .room-lobby-main > * {
+      grid-column: 1;
+      margin-block: 0;
+    }
+    .room-lobby-main h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .room-lobby-main .travel-stamp,
+    .room-lobby-main .welcome-intro {
+      display: none;
+    }
+    .room-lobby-main > .lobby-seats {
+      grid-column: 2;
+      grid-row: 1 / span 12;
+      padding-bottom: 62px;
+    }
+    /* Spanning every row gives the sticky button the whole page to travel. */
+    .room-lobby-main > :is(.welcome-play, .waiting-host) {
+      position: sticky;
+      z-index: 2;
+      bottom: 8px;
+      grid-column: 2;
+      grid-row: 1 / span 12;
+      align-self: end;
+      min-height: 46px;
+    }
+  }
+}
+
+.game-tool-button.fullscreen-tool {
+  display: none;
+}
+
+/* The page now reaches under a phone's home bar; keep the bottom cards above. */
+@media (max-width: 850px) and (min-height: 501px) {
+  .game-shell .player-card[data-seat="0"],
+  .game-shell .player-card[data-seat="3"] {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}

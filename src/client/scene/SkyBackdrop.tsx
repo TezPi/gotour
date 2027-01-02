@@ -1,5 +1,12 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import * as THREE from "three";
 import type { CountryMapId } from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
@@ -56,6 +63,23 @@ export function skyPosition(right: number, up: number, behind: number): Vec3 {
     up * 2 * s6 - behind * s3,
     -right * s2 - up * s6 - behind * s3,
   ];
+}
+
+/** `skyPosition` for per-frame use: writes into the target, no allocation. */
+function setSkyPosition(
+  target: THREE.Vector3,
+  right: number,
+  up: number,
+  behind: number,
+) {
+  const s2 = Math.SQRT1_2;
+  const s6 = 1 / Math.sqrt(6);
+  const s3 = 1 / Math.sqrt(3);
+  target.set(
+    right * s2 - up * s6 - behind * s3,
+    up * 2 * s6 - behind * s3,
+    -right * s2 - up * s6 - behind * s3,
+  );
 }
 
 function skyPaletteFor(
@@ -338,7 +362,7 @@ function seeded(seed: number) {
   };
 }
 
-export function SkyBackdrop({
+export const SkyBackdrop = memo(function SkyBackdrop({
   countryMap,
   atmosphere,
   animated = true,
@@ -361,10 +385,10 @@ export function SkyBackdrop({
   const farIslandGeo = useMemo(() => buildDistantIsland(p), [p]);
   const birdGeo = useMemo(() => buildBirdGeometry(p.bird), [p.bird]);
 
-  const upperRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const seaRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const farRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const birdRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const upperRef = useRef<THREE.InstancedMesh>(null);
+  const seaRef = useRef<THREE.InstancedMesh>(null);
+  const farRef = useRef<THREE.InstancedMesh>(null);
+  const birdsRef = useRef<THREE.InstancedMesh>(null);
   const starsRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
@@ -424,6 +448,7 @@ export function SkyBackdrop({
     for (let i = 0; i < STAR_COUNT; i++) {
       const s = starData[i];
       dummy.position.set(s.pos[0], s.pos[1], s.pos[2]);
+      dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(s.size);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
@@ -431,54 +456,95 @@ export function SkyBackdrop({
     mesh.instanceMatrix.needsUpdate = true;
   }, [atmosphere, starData, dummy]);
 
+  // Each kind of scenery is one instanced draw; `t` null is the resting pose.
+  const pose = useCallback(
+    (t: number | null) => {
+      const s2 = Math.SQRT1_2;
+      const upper = upperRef.current;
+      if (upper) {
+        dummy.quaternion.copy(billboardQuat);
+        for (let i = 0; i < UPPER_CLOUDS.length; i++) {
+          const c = UPPER_CLOUDS[i];
+          const base = upperBase[i];
+          const dx = t === null ? 0 : Math.sin(t * c.speed + c.phase) * c.drift;
+          const dy =
+            t === null ? 0 : Math.cos(t * c.speed * 0.7 + c.phase) * 0.12;
+          dummy.position.set(
+            base[0] + dx * s2,
+            base[1] + dy,
+            base[2] - dx * s2,
+          );
+          dummy.scale.set(c.w, c.h, 1);
+          dummy.updateMatrix();
+          upper.setMatrixAt(i, dummy.matrix);
+        }
+        upper.instanceMatrix.needsUpdate = true;
+      }
+      const sea = seaRef.current;
+      if (sea) {
+        dummy.quaternion.copy(billboardQuat);
+        for (let i = 0; i < CLOUD_SEA.length; i++) {
+          const c = CLOUD_SEA[i];
+          const base = seaBase[i];
+          const dx = t === null ? 0 : Math.sin(t * c.speed + c.phase) * c.drift;
+          dummy.position.set(base[0] + dx * s2, base[1], base[2] - dx * s2);
+          dummy.scale.set(c.w, c.h, 1);
+          dummy.updateMatrix();
+          sea.setMatrixAt(i, dummy.matrix);
+        }
+        sea.instanceMatrix.needsUpdate = true;
+      }
+      const far = farRef.current;
+      if (far) {
+        for (let i = 0; i < DISTANT_ISLANDS.length; i++) {
+          const d = DISTANT_ISLANDS[i];
+          const base = farBase[i];
+          const dy = t === null ? 0 : Math.sin(t * 0.52 + d.phase) * 0.1;
+          dummy.position.set(base[0], base[1] + dy, base[2]);
+          dummy.rotation.set(0, d.phase, 0);
+          dummy.scale.setScalar(d.scale);
+          dummy.updateMatrix();
+          far.setMatrixAt(i, dummy.matrix);
+        }
+        far.instanceMatrix.needsUpdate = true;
+      }
+      const birds = birdsRef.current;
+      if (birds) {
+        dummy.scale.setScalar(1);
+        for (let i = 0; i < BIRDS.length; i++) {
+          const b = BIRDS[i];
+          if (t === null) {
+            setSkyPosition(dummy.position, b.right, b.up, b.behind);
+            dummy.rotation.set(0, 0, 0);
+          } else {
+            const a = t * b.speed + b.phase;
+            setSkyPosition(
+              dummy.position,
+              b.right + Math.cos(a) * b.radius,
+              b.up + Math.sin(a * 1.4) * 0.32,
+              b.behind,
+            );
+            dummy.rotation.set(
+              0,
+              -a + Math.PI / 4,
+              Math.sin(t * 5.0 + b.phase) * 0.22,
+            );
+          }
+          dummy.updateMatrix();
+          birds.setMatrixAt(i, dummy.matrix);
+        }
+        birds.instanceMatrix.needsUpdate = true;
+      }
+    },
+    [dummy, billboardQuat, upperBase, seaBase, farBase],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the listed props decide which instances are mounted and need a first pose.
+  useLayoutEffect(() => pose(null), [pose, atmosphere, cloudTex, lowGraphics]);
+
   useFrame(({ clock }) => {
     if (!animated || lowGraphics) return;
     const t = clock.elapsedTime;
-    const s2 = Math.SQRT1_2;
-
-    for (let i = 0; i < UPPER_CLOUDS.length; i++) {
-      const m = upperRefs.current[i];
-      if (!m) continue;
-      const c = UPPER_CLOUDS[i];
-      const base = upperBase[i];
-      const dx = Math.sin(t * c.speed + c.phase) * c.drift;
-      m.position.set(
-        base[0] + dx * s2,
-        base[1] + Math.cos(t * c.speed * 0.7 + c.phase) * 0.12,
-        base[2] - dx * s2,
-      );
-    }
-
-    for (let i = 0; i < CLOUD_SEA.length; i++) {
-      const m = seaRefs.current[i];
-      if (!m) continue;
-      const c = CLOUD_SEA[i];
-      const base = seaBase[i];
-      const dx = Math.sin(t * c.speed + c.phase) * c.drift;
-      m.position.set(base[0] + dx * s2, base[1], base[2] - dx * s2);
-    }
-
-    for (let i = 0; i < DISTANT_ISLANDS.length; i++) {
-      const m = farRefs.current[i];
-      if (!m) continue;
-      const d = DISTANT_ISLANDS[i];
-      const base = farBase[i];
-      m.position.y = base[1] + Math.sin(t * 0.52 + d.phase) * 0.1;
-    }
-
-    if (atmosphere !== "night") {
-      for (let i = 0; i < BIRDS.length; i++) {
-        const m = birdRefs.current[i];
-        if (!m) continue;
-        const b = BIRDS[i];
-        const a = t * b.speed + b.phase;
-        const rOff = b.right + Math.cos(a) * b.radius;
-        const uOff = b.up + Math.sin(a * 1.4) * 0.32;
-        const pos = skyPosition(rOff, uOff, b.behind);
-        m.position.set(pos[0], pos[1], pos[2]);
-        m.rotation.set(0, -a + Math.PI / 4, Math.sin(t * 5.0 + b.phase) * 0.22);
-      }
-    }
+    pose(t);
 
     if (atmosphere === "night" && starsRef.current) {
       const mesh = starsRef.current;
@@ -486,6 +552,7 @@ export function SkyBackdrop({
         const s = starData[i];
         const pulse = 0.65 + 0.45 * Math.sin(t * 1.8 + s.phase);
         dummy.position.set(s.pos[0], s.pos[1], s.pos[2]);
+        dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(s.size * pulse);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -500,7 +567,7 @@ export function SkyBackdrop({
     <group name={`sky-backdrop-${countryMap}-${atmosphere}`}>
       {/* 1. Celestial sun/moon orb + soft atmospheric halo + gentle sunbeam shafts */}
       <group position={celestialPos} quaternion={billboardQuat}>
-        <mesh raycast={NO_RAYCAST}>
+        <mesh raycast={NO_RAYCAST} renderOrder={-5}>
           <circleGeometry args={[atmosphere === "night" ? 0.9 : 1.15, 28]} />
           <meshBasicMaterial
             color={p.celestial}
@@ -510,7 +577,7 @@ export function SkyBackdrop({
             toneMapped={false}
           />
         </mesh>
-        <mesh position={[0, 0, -0.05]} raycast={NO_RAYCAST}>
+        <mesh position={[0, 0, -0.05]} raycast={NO_RAYCAST} renderOrder={-6}>
           <circleGeometry args={[atmosphere === "night" ? 2.2 : 3.2, 28]} />
           <meshBasicMaterial
             color={p.halo}
@@ -526,6 +593,7 @@ export function SkyBackdrop({
               position={[3.8, -4.6, -0.1]}
               rotation={[0, 0, -0.58]}
               raycast={NO_RAYCAST}
+              renderOrder={-7}
             >
               <planeGeometry args={[5.5, 16]} />
               <meshBasicMaterial
@@ -540,6 +608,7 @@ export function SkyBackdrop({
               position={[6.8, -5.2, -0.12]}
               rotation={[0, 0, -0.45]}
               raycast={NO_RAYCAST}
+              renderOrder={-7}
             >
               <planeGeometry args={[4.4, 15]} />
               <meshBasicMaterial
@@ -561,6 +630,7 @@ export function SkyBackdrop({
           args={[undefined, undefined, STAR_COUNT]}
           frustumCulled={false}
           raycast={NO_RAYCAST}
+          renderOrder={-8}
         >
           <octahedronGeometry args={[1, 0]} />
           <meshBasicMaterial
@@ -573,92 +643,82 @@ export function SkyBackdrop({
         </instancedMesh>
       )}
 
+      {/* Each layer below is one instanced draw. Three sorts transparent objects
+          by their origin, which instances share, so the order is explicit:
+          far to near, and all of it behind the board. */}
       {/* 2. Hazy aerial-perspective distant archipelago silhouettes */}
-      {DISTANT_ISLANDS.map((d, i) => (
-        <mesh
-          key={d.phase}
-          ref={(el) => {
-            farRefs.current[i] = el;
-          }}
-          geometry={farIslandGeo}
-          position={farBase[i]}
-          scale={d.scale}
-          rotation={[0, d.phase, 0]}
+      <instancedMesh
+        ref={farRef}
+        args={[undefined, undefined, DISTANT_ISLANDS.length]}
+        geometry={farIslandGeo}
+        frustumCulled={false}
+        raycast={NO_RAYCAST}
+        renderOrder={-4}
+      >
+        <meshBasicMaterial
+          vertexColors
+          transparent
+          opacity={p.farOpacity}
+          depthWrite={false}
+        />
+      </instancedMesh>
+
+      {/* 3. Soft feathered lower cloud-sea mist deck hovering beneath the island */}
+      {cloudTex && (
+        <instancedMesh
+          ref={seaRef}
+          args={[undefined, undefined, CLOUD_SEA.length]}
+          frustumCulled={false}
           raycast={NO_RAYCAST}
+          renderOrder={-3}
+        >
+          <planeGeometry />
+          <meshBasicMaterial
+            map={cloudTex}
+            transparent
+            opacity={p.seaOpacity}
+            depthWrite={false}
+          />
+        </instancedMesh>
+      )}
+
+      {/* 4. Dreamy soft feathered parallax sky clouds */}
+      {cloudTex && (
+        <instancedMesh
+          ref={upperRef}
+          args={[undefined, undefined, UPPER_CLOUDS.length]}
+          frustumCulled={false}
+          raycast={NO_RAYCAST}
+          renderOrder={-2}
+        >
+          <planeGeometry />
+          <meshBasicMaterial
+            map={cloudTex}
+            transparent
+            opacity={p.cloudOpacity}
+            depthWrite={false}
+          />
+        </instancedMesh>
+      )}
+
+      {/* Soaring distant sky birds (day & sunset) */}
+      {atmosphere !== "night" && (
+        <instancedMesh
+          ref={birdsRef}
+          args={[undefined, undefined, BIRDS.length]}
+          geometry={birdGeo}
+          frustumCulled={false}
+          raycast={NO_RAYCAST}
+          renderOrder={-1}
         >
           <meshBasicMaterial
             vertexColors
             transparent
-            opacity={p.farOpacity}
+            opacity={0.68}
             depthWrite={false}
           />
-        </mesh>
-      ))}
-
-      {/* 3. Soft feathered lower cloud-sea mist deck hovering beneath the island */}
-      {cloudTex &&
-        CLOUD_SEA.map((c, i) => (
-          <mesh
-            key={c.phase}
-            ref={(el) => {
-              seaRefs.current[i] = el;
-            }}
-            position={seaBase[i]}
-            quaternion={billboardQuat}
-            raycast={NO_RAYCAST}
-          >
-            <planeGeometry args={[c.w, c.h]} />
-            <meshBasicMaterial
-              map={cloudTex}
-              transparent
-              opacity={p.seaOpacity}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
-
-      {/* 4. Dreamy soft feathered parallax sky clouds */}
-      {cloudTex &&
-        UPPER_CLOUDS.map((c, i) => (
-          <mesh
-            key={c.phase}
-            ref={(el) => {
-              upperRefs.current[i] = el;
-            }}
-            position={upperBase[i]}
-            quaternion={billboardQuat}
-            raycast={NO_RAYCAST}
-          >
-            <planeGeometry args={[c.w, c.h]} />
-            <meshBasicMaterial
-              map={cloudTex}
-              transparent
-              opacity={p.cloudOpacity}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
-
-      {/* Soaring distant sky birds (day & sunset) */}
-      {atmosphere !== "night" &&
-        BIRDS.map((b, i) => (
-          <mesh
-            key={b.phase}
-            ref={(el) => {
-              birdRefs.current[i] = el;
-            }}
-            geometry={birdGeo}
-            position={skyPosition(b.right, b.up, b.behind)}
-            raycast={NO_RAYCAST}
-          >
-            <meshBasicMaterial
-              vertexColors
-              transparent
-              opacity={0.68}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
+        </instancedMesh>
+      )}
     </group>
   );
-}
+});

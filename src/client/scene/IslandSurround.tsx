@@ -1,5 +1,12 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import * as THREE from "three";
 import type { CountryMapId } from "../../shared/board/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
@@ -54,6 +61,7 @@ import {
   createIslandTopTexture,
 } from "./island-textures.js";
 import { bake } from "./Landmarks.js";
+import { releaseBatch, rigidBatch } from "./rigid-batch.js";
 
 /**
  * 10 Bespoke Isometric Floating Island Dioramas surrounding the game board.
@@ -3456,7 +3464,7 @@ const SHARDS: readonly { pos: Vec3; scale: number; phase: number }[] = [
   { pos: [7.4, ISLAND_TOP - 1.9, -6.2], scale: 0.92, phase: 5.8 },
 ];
 
-export function IslandSurround({
+export const IslandSurround = memo(function IslandSurround({
   countryMap,
   atmosphere,
   animated = true,
@@ -3488,24 +3496,35 @@ export function IslandSurround({
       ),
     [palette],
   );
-  const satellites = useMemo(
-    () =>
-      SATELLITES.map((s) =>
-        buildSatelliteIslet(
-          s.radius,
-          s.depth,
-          s.seed + countryMap.charCodeAt(0) * 19,
-          palette,
-          countryMap,
-          s.variant,
-        ),
+  // All islets share three materials, so each material is one draw call.
+  const satellites = useMemo(() => {
+    const islets = SATELLITES.map((s) =>
+      buildSatelliteIslet(
+        s.radius,
+        s.depth,
+        s.seed + countryMap.charCodeAt(0) * 19,
+        palette,
+        countryMap,
+        s.variant,
       ),
-    [palette, countryMap],
-  );
+    );
+    const layer = (name: "smooth" | "rocks" | "glow") => {
+      const pieces = islets.map((islet) => islet[name]);
+      const batch = rigidBatch(pieces);
+      for (const piece of pieces) piece.dispose();
+      batch.castShadow = batch.receiveShadow = name !== "glow";
+      return batch;
+    };
+    return {
+      smooth: layer("smooth"),
+      rocks: layer("rocks"),
+      glow: layer("glow"),
+    };
+  }, [palette, countryMap]);
   const shardGeo = useMemo(() => buildShardGeometry(palette), [palette]);
 
-  const satRefs = useRef<(THREE.Group | null)[]>([]);
-  const shardRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const shardsRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useEffect(
     () => () => {
@@ -3523,33 +3542,49 @@ export function IslandSurround({
   useEffect(() => () => cliffTex?.dispose(), [cliffTex]);
   useEffect(
     () => () => {
-      for (const s of satellites) {
-        s.smooth.dispose();
-        s.rocks.dispose();
-        s.glow.dispose();
-      }
+      releaseBatch(satellites.smooth);
+      releaseBatch(satellites.rocks);
+      releaseBatch(satellites.glow);
     },
     [satellites],
   );
   useEffect(() => () => shardGeo.dispose(), [shardGeo]);
 
+  // `t` null is the resting pose.
+  const pose = useCallback(
+    (t: number | null) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      for (let i = 0; i < SATELLITES.length; i++) {
+        const spec = SATELLITES[i];
+        const bob =
+          t === null ? 0 : Math.sin(t * 0.8 + spec.phase) * spec.bobAmp;
+        dummy.position.set(spec.pos[0], spec.pos[1] + bob, spec.pos[2]);
+        dummy.updateMatrix();
+        satellites.smooth.setMatrixAt(i, dummy.matrix);
+        satellites.rocks.setMatrixAt(i, dummy.matrix);
+        satellites.glow.setMatrixAt(i, dummy.matrix);
+      }
+      const shards = shardsRef.current;
+      if (!shards) return;
+      for (let i = 0; i < SHARDS.length; i++) {
+        const sh = SHARDS[i];
+        const bob = t === null ? 0 : Math.sin(t * 1.1 + sh.phase) * 0.09;
+        dummy.position.set(sh.pos[0], sh.pos[1] + bob, sh.pos[2]);
+        dummy.rotation.y = t === null ? 0 : sh.phase + t * 0.12;
+        dummy.scale.setScalar(sh.scale);
+        dummy.updateMatrix();
+        shards.setMatrixAt(i, dummy.matrix);
+      }
+      shards.instanceMatrix.needsUpdate = true;
+    },
+    [dummy, satellites],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: low graphics decides whether the shards are mounted and need a first pose.
+  useLayoutEffect(() => pose(null), [pose, lowGraphics]);
+
   useFrame(({ clock }) => {
-    if (!animated || lowGraphics) return;
-    const t = clock.elapsedTime;
-    for (let i = 0; i < SATELLITES.length; i++) {
-      const grp = satRefs.current[i];
-      if (!grp) continue;
-      const spec = SATELLITES[i];
-      grp.position.y =
-        spec.pos[1] + Math.sin(t * 0.8 + spec.phase) * spec.bobAmp;
-    }
-    for (let i = 0; i < SHARDS.length; i++) {
-      const m = shardRefs.current[i];
-      if (!m) continue;
-      const sh = SHARDS[i];
-      m.position.y = sh.pos[1] + Math.sin(t * 1.1 + sh.phase) * 0.09;
-      m.rotation.y = sh.phase + t * 0.12;
-    }
+    if (animated && !lowGraphics) pose(clock.elapsedTime);
   });
 
   const nightBoost =
@@ -3613,63 +3648,44 @@ export function IslandSurround({
         />
       </mesh>
 
-      {/* Six lush organic floating satellite islets */}
-      {SATELLITES.map((spec, i) => (
-        <group
-          key={spec.seed}
-          ref={(el) => {
-            satRefs.current[i] = el;
-          }}
-          position={spec.pos}
-        >
-          <mesh geometry={satellites[i].smooth} castShadow receiveShadow>
-            <meshStandardMaterial
-              vertexColors
-              roughness={0.72}
-              metalness={0.03}
-            />
-          </mesh>
-          <mesh geometry={satellites[i].rocks} castShadow receiveShadow>
-            <meshStandardMaterial
-              vertexColors
-              roughness={0.92}
-              metalness={0.02}
-              flatShading
-            />
-          </mesh>
-          <mesh geometry={satellites[i].glow}>
-            <meshStandardMaterial
-              vertexColors
-              emissive={palette.lanternGlow}
-              emissiveIntensity={nightBoost}
-              roughness={0.24}
-              toneMapped={atmosphere === "day"}
-            />
-          </mesh>
-        </group>
-      ))}
+      {/* Six lush organic floating satellite islets, one batch per material */}
+      <primitive object={satellites.smooth} dispose={null}>
+        <meshStandardMaterial vertexColors roughness={0.72} metalness={0.03} />
+      </primitive>
+      <primitive object={satellites.rocks} dispose={null}>
+        <meshStandardMaterial
+          vertexColors
+          roughness={0.92}
+          metalness={0.02}
+          flatShading
+        />
+      </primitive>
+      <primitive object={satellites.glow} dispose={null}>
+        <meshStandardMaterial
+          vertexColors
+          emissive={palette.lanternGlow}
+          emissiveIntensity={nightBoost}
+          roughness={0.24}
+          toneMapped={atmosphere === "day"}
+        />
+      </primitive>
 
       {/* Suspended cliff rock shards */}
-      {!lowGraphics &&
-        SHARDS.map((sh, i) => (
-          <mesh
-            key={sh.phase}
-            ref={(el) => {
-              shardRefs.current[i] = el;
-            }}
-            geometry={shardGeo}
-            position={sh.pos}
-            scale={sh.scale}
-            castShadow
-          >
-            <meshStandardMaterial
-              vertexColors
-              roughness={0.92}
-              metalness={0.02}
-              flatShading
-            />
-          </mesh>
-        ))}
+      {!lowGraphics && (
+        <instancedMesh
+          ref={shardsRef}
+          args={[undefined, undefined, SHARDS.length]}
+          geometry={shardGeo}
+          frustumCulled={false}
+        >
+          <meshStandardMaterial
+            vertexColors
+            roughness={0.92}
+            metalness={0.02}
+            flatShading
+          />
+        </instancedMesh>
+      )}
     </group>
   );
-}
+});

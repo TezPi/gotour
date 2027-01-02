@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameConfig, KeepCard } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
+import { useReducedMotion } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
@@ -21,7 +21,7 @@ export default function HeldCardHand({
   /** Top HUDs open the preview downwards, bottom HUDs upwards. */
   below: boolean;
 }) {
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   const { t } = useLocale();
   const id = useId();
   const [open, setOpen] = useState<{

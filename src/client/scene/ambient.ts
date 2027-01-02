@@ -1,10 +1,15 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
+import { useReducedMotion } from "../director/director.js";
+import {
+  FramePacer,
+  getRenderBudget,
+  lowerRenderBudget,
+} from "./render-budget.js";
 
-/** Ambient life renders at this rate between game animations. */
-const AMBIENT_FRAME_MS = 1000 / 30;
+/** Accept a display frame this much early rather than wait for the next one. */
+const FRAME_TOLERANCE_MS = 4;
 
 /**
  * Whether the board's idle life plays: the town's traffic and rides, the
@@ -22,7 +27,7 @@ export function useAmbientMotion({
   preview?: boolean;
   lowGraphics?: boolean;
 }) {
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   const { invalidate } = useThree();
   const [visible, setVisible] = useState(
     () => document.visibilityState !== "hidden",
@@ -45,8 +50,21 @@ export function useAmbientMotion({
       invalidate();
       return;
     }
-    const timer = window.setInterval(() => invalidate(), AMBIENT_FRAME_MS);
-    return () => window.clearInterval(timer);
+    // Following the display keeps the pace even: a timer drifts against the
+    // refresh and doubles up some frames. It also shows when frames are missed.
+    const pacer = new FramePacer();
+    let previous = performance.now();
+    let drawn = 0;
+    let request = requestAnimationFrame(function tick(now) {
+      request = requestAnimationFrame(tick);
+      if (pacer.add(now, now - previous)) lowerRenderBudget();
+      previous = now;
+      if (now - drawn < getRenderBudget().ambientMs - FRAME_TOLERANCE_MS)
+        return;
+      drawn = now;
+      invalidate();
+    });
+    return () => cancelAnimationFrame(request);
   }, [animated, invalidate]);
   return animated;
 }

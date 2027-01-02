@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { ModelId } from "../characters/skins.js";
 import { type PawnPose, restPose, stepLeg } from "./choreography.js";
 import { mesh, useMiniatures } from "./miniatures.js";
+import { releaseBatch, rigidBatch } from "./rigid-batch.js";
 
 const STILL = restPose();
 
@@ -29,14 +30,18 @@ export function Mascot({
       vertexColors: true,
       roughness: 0.57,
     });
+    // The joints only carry transforms; one batch draws every piece.
+    const joints: THREE.Object3D[] = [];
+    const pieces: THREE.BufferGeometry[] = [];
     function part(name: string) {
       const source = mesh(nodes, `${model}_${name}`);
-      const piece = new THREE.Mesh(source.geometry, material);
-      piece.position.copy(source.position);
-      piece.castShadow = true;
-      piece.receiveShadow = true;
-      return piece;
+      const joint = new THREE.Object3D();
+      joint.position.copy(source.position);
+      joints.push(joint);
+      pieces.push(source.geometry);
+      return joint;
     }
+    part("body");
     const head = part("head");
     const eyes = part("eyes");
     eyes.position.sub(head.position);
@@ -46,11 +51,12 @@ export function Mascot({
     const legL = part("legL");
     const legR = part("legR");
     const tail = model === "indigo" ? null : part("tail");
-    const root = new THREE.Group();
-    root.add(part("body"), head, armL, armR, legL, legR);
-    if (tail) root.add(tail);
+    const batch = rigidBatch(pieces, material);
+    batch.castShadow = true;
+    batch.receiveShadow = true;
     return {
-      root,
+      batch,
+      joints,
       head,
       eyes,
       tail,
@@ -63,7 +69,13 @@ export function Mascot({
       shoulder: armL.position.clone(),
     };
   }, [nodes, model]);
-  useEffect(() => () => rig.material.dispose(), [rig]);
+  useEffect(
+    () => () => {
+      rig.material.dispose();
+      releaseBatch(rig.batch);
+    },
+    [rig],
+  );
 
   useFrame(({ clock }) => {
     const t = animated ? clock.elapsedTime + phase : 0;
@@ -133,7 +145,16 @@ export function Mascot({
         0.23 * Math.sin(t * 3.1) + stride * 0.21,
         0,
       );
+    // The eyes follow the head in this list, so their parent is up to date.
+    for (let index = 0; index < rig.joints.length; index++) {
+      const joint = rig.joints[index];
+      joint.updateMatrix();
+      if (joint === eyes) joint.matrix.premultiply(head.matrix);
+      rig.batch.setMatrixAt(index, joint.matrix);
+    }
   });
 
-  return <primitive object={rig.root} position={[0, 0.07, 0]} dispose={null} />;
+  return (
+    <primitive object={rig.batch} position={[0, 0.07, 0]} dispose={null} />
+  );
 }

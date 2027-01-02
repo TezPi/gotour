@@ -178,6 +178,10 @@ export function useBoardView({
       const [a, b] = [...pointers.values()];
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
+    const midpoint = (): BoardPan => {
+      const [a, b] = [...pointers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
     const capture = (pointerId: number) => {
       if (element.hasPointerCapture(pointerId)) return;
       try {
@@ -214,6 +218,7 @@ export function useBoardView({
           distance: Math.max(1, distance()),
           zoom: latest.current.zoom,
         };
+        last = midpoint();
         for (const pointerId of pointers.keys()) capture(pointerId);
       }
     };
@@ -232,6 +237,18 @@ export function useBoardView({
       pointers.set(event.pointerId, point);
       if (pointers.size >= 2 && pinch) {
         changeZoom((pinch.zoom * distance()) / pinch.distance);
+        // Two fingers also carry the board: touch has no Shift key to pan with.
+        const center = midpoint();
+        const dx = center.x - last.x;
+        const dy = center.y - last.y;
+        last = center;
+        setPan((value) => {
+          const { unitsPerPixel: units, limits: bounds } = latest.current;
+          return clampBoardPan(
+            { x: value.x + dx * units, y: value.y - dy * units },
+            bounds,
+          );
+        });
         event.preventDefault();
         return;
       }

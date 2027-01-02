@@ -19,6 +19,9 @@ import {
 } from "./board-layout.js";
 
 const SIZES = [
+  [667, 375],
+  [844, 390],
+  [932, 430],
   [1280, 720],
   [1440, 900],
   [1920, 1080],
@@ -138,6 +141,25 @@ describe("player board framing", () => {
         ),
       ).toBe(false);
     }
+  });
+  it("lifts the board above a picking strip on phones only", () => {
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+    const frame = (width: number, height: number, strip: number) =>
+      frameBoard(
+        camera,
+        width,
+        height,
+        false,
+        1,
+        undefined,
+        1,
+        undefined,
+        strip,
+      ).insets;
+    expect(frame(844, 390, 94).bottom).toBeGreaterThan(
+      frame(844, 390, 0).bottom + 80,
+    );
+    expect(frame(1440, 900, 94)).toEqual(frame(1440, 900, 0));
   });
   for (const [width, height] of SIZES) {
     for (const zoom of [BOARD_ZOOM.min, BOARD_ZOOM.default]) {

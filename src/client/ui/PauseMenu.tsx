@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
+import { useReducedMotion } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
@@ -83,7 +83,7 @@ export default function PauseMenu({
   returnFocus,
 }: PauseMenuProps) {
   const { t } = useLocale();
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   const [page, setPage] = useState<Page>(
     !game || initialSettingsTab ? "settings" : "menu",
   );

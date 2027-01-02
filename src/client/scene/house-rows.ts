@@ -72,6 +72,10 @@ export function useHouseRows(
           false;
       batch.castShadow = batch.receiveShadow = name !== "glass";
       const ids = shapes.map((shape) => batch.addGeometry(shape));
+      // A hidden first slot gives each batch its final shader, colour included,
+      // before the first house is built.
+      batch.setVisibleAt(batch.addInstance(ids[0]), false);
+      if (name === "trim") batch.setColorAt(0, new THREE.Color("#ffffff"));
       group.add(batch);
       return { batch, material, ids };
     }

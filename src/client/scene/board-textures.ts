@@ -21,6 +21,7 @@ import {
   buildingBand,
   CLASSIC_CORNER,
   innerHalf,
+  isCorner,
   lotDepth,
   lotWidth,
   priceBand,
@@ -651,6 +652,19 @@ export type LotPrint = {
   readonly countryMap?: CountryMapId;
 };
 
+/** Canvas size of a tile's print, whatever it shows. */
+export function tilePrintSize(index: number, boardSize: BoardSize) {
+  if (isCorner(index, boardSize)) {
+    // Drawn at the classic corner resolution; the plane scales it to the tile.
+    const size = Math.round(CLASSIC_CORNER * PIXELS_PER_UNIT);
+    return { width: size, height: size };
+  }
+  return {
+    width: Math.round(lotWidth(boardSize) * PIXELS_PER_UNIT),
+    height: Math.round(lotDepth(boardSize) * PIXELS_PER_UNIT),
+  };
+}
+
 export function lotTexture(index: number, print: LotPrint) {
   const {
     amount,
@@ -661,10 +675,9 @@ export function lotTexture(index: number, print: LotPrint) {
     boardSize = DEFAULT_BOARD_SIZE,
     countryMap = DEFAULT_COUNTRY_MAP,
   } = print;
-  const width = Math.round(lotWidth(boardSize) * PIXELS_PER_UNIT);
+  const { width, height } = tilePrintSize(index, boardSize);
   // The bands are shares of the lot depth.
   const depth = lotDepth(boardSize);
-  const height = Math.round(depth * PIXELS_PER_UNIT);
   const band = Math.round((buildingBand(boardSize) / depth) * height);
   const strip = Math.round((priceBand(boardSize) / depth) * height);
   const ground = height - strip;
@@ -876,8 +889,7 @@ export function cornerTexture(
   countryMap: CountryMapId = DEFAULT_COUNTRY_MAP,
   boardSize: BoardSize = DEFAULT_BOARD_SIZE,
 ) {
-  // Drawn at the classic corner resolution; the plane scales it to the tile.
-  const size = Math.round(CLASSIC_CORNER * PIXELS_PER_UNIT);
+  const size = tilePrintSize(index, boardSize).width;
   // Front corners show their inner quarter top-left, back corners bottom-right.
   const front = screenTop(index, boardSize) === 1;
   const outer = front ? size * 0.66 : size * 0.34;

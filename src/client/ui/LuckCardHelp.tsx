@@ -10,7 +10,7 @@ import {
   isFortuneDeckCard,
   usesClassicDualDeck,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
+import { useReducedMotion } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import CardArt from "./CardArt.js";
 import {
@@ -23,7 +23,7 @@ import "./LuckCardHelp.css";
 /** A reference catalogue: browsing cards never draws or plays one. */
 export default function LuckCardHelp({ config }: { config: GameConfig }) {
   const { t } = useLocale();
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   const id = useId();
   const [selected, setSelected] = useState<{
     card: ChanceCard;

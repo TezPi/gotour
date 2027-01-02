@@ -4,6 +4,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -47,7 +48,11 @@ import {
   characterPreference,
   seatAppearance,
 } from "./characters/appearance-store.js";
-import { director, useDirector } from "./director/director.js";
+import {
+  director,
+  useDirector,
+  useReducedMotion,
+} from "./director/director.js";
 import { translate as t, useLocale } from "./i18n.js";
 import {
   enterRoom,
@@ -88,6 +93,7 @@ import {
 } from "./ui/CountryPicker.js";
 import { cardName } from "./ui/card-names.js";
 import EconomyStatus from "./ui/EconomyStatus.js";
+import FullscreenToggle from "./ui/FullscreenToggle.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LanguagePicker from "./ui/LanguagePicker.js";
@@ -105,6 +111,7 @@ import {
 import { QuickSettings } from "./ui/RoomSettings.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
+import "./phone-landscape.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
 const CharacterStudio = lazy(() => import("./ui/CharacterStudio.js"));
@@ -151,7 +158,7 @@ function Logo({ small = false }: { small?: boolean }) {
 function MoneyCounter({ value }: { value: number }) {
   const [display, setDisplay] = useState(value);
   const previous = useRef(value);
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   useEffect(() => {
     if (reducedMotion) {
       setDisplay(value);
@@ -1175,6 +1182,8 @@ function NetworkStatus({
   );
 }
 
+const saveBoardZoom = (boardZoom: number) => updateSettings({ boardZoom });
+
 // THESIS: The PC board fills the screen; the interface occupies its unused corners.
 // OWN-WORLD: sky blue, ivory toy controls, four colored pawn identities, physical buttons.
 // STORY: watch the board, make the current choice, open a tool only when needed.
@@ -1457,6 +1466,13 @@ function MatchView({
     if (pickTargets) choosePick(tile);
     else inspectTile(tile);
   }
+  // The board is memoized: hand it one callback that always sees this render.
+  const latestSelect = useRef(selectOnBoard);
+  latestSelect.current = selectOnBoard;
+  const selectTile = useCallback(
+    (tile: number) => latestSelect.current(tile),
+    [],
+  );
   useEffect(() => {
     setSaleSelection((previous) =>
       previous &&
@@ -1533,13 +1549,13 @@ function MatchView({
             <BoardScene
               state={game}
               selected={decisionSelected}
-              onSelect={selectOnBoard}
+              onSelect={selectTile}
               targets={pickTargets}
               picked={picked}
               pickKey={pickKey}
               pickSeat={controlSeat ?? undefined}
               zoom={zoom}
-              onZoom={(next) => updateSettings({ boardZoom: next })}
+              onZoom={saveBoardZoom}
               viewResetKey={viewResetKey}
               viewLocked={viewLocked}
               interactiveZoom
@@ -1630,6 +1646,7 @@ function MatchView({
           onChange={onStreamerChange}
           compact
         />
+        <FullscreenToggle />
         <ActionButton
           type="button"
           className="game-tool-button"
@@ -1718,7 +1735,7 @@ function MatchView({
           title={t("Comment jouer", "How to play")}
           onClick={onHelp}
         >
-          <Icon name="book" size={18} />
+          <Icon name="help" size={18} />
         </button>
         <button
           type="button"

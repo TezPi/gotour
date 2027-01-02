@@ -839,3 +839,48 @@ for (const viewport of DESKTOP_SIZES) {
     expect(room.errors).toEqual([]);
   });
 }
+
+for (const size of [
+  { width: 667, height: 375 },
+  { width: 844, height: 390 },
+  { width: 932, height: 430 },
+])
+  test(`phone landscape ${size.width}x${size.height} keeps the cards, tools and sale inside the screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const room = await enterSaleRoom(page);
+    await quote(page, 1).click();
+    await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".sale-confirm")).toBeEnabled();
+    const boxes: { x: number; y: number; width: number; height: number }[] = [];
+    for (const locator of [
+      page.locator(".sale-confirm"),
+      ...(await page.locator(".player-card:visible").all()),
+      ...(await page.locator(".game-tools > button:visible").all()),
+    ]) {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("Expected a visible control");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+      boxes.push(box);
+    }
+    expect(boxes.length).toBeGreaterThan(10);
+    for (const [index, a] of boxes.entries())
+      for (const b of boxes.slice(index + 1))
+        expect(
+          a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y,
+        ).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(size.width);
+    await page.screenshot({
+      path: test.info().outputPath("phone-sale.png"),
+    });
+    expect(room.errors).toEqual([]);
+  });

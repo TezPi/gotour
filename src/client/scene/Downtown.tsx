@@ -13,9 +13,10 @@ import type { GameConfig, PublicState } from "../../shared/engine/index.js";
 import { boardRule, getProperty } from "../../shared/engine/index.js";
 import type { AtmosphereMode } from "../settings/atmosphere.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
-import { LAWN_TOP, visibleFaces } from "./board-layout.js";
+import { LAWN_TOP, type Vec3, visibleFaces } from "./board-layout.js";
 import { CountryDioramaLandmarks } from "./country-dioramas.js";
 import { useHouseRows } from "./house-rows.js";
+import { bake } from "./Landmarks.js";
 import { useScenery } from "./miniatures.js";
 import { CountryCenterpiece } from "./monopoly-models.js";
 import {
@@ -512,9 +513,22 @@ function AmbientLife({
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [spokes, showLondonEye]);
-  const legSpread = 0.17;
-  const legLength = Math.hypot(legSpread, hub);
-  const legTilt = Math.atan2(legSpread, hub);
+  const legs = useMemo(() => {
+    const spread = 0.17;
+    const length = Math.hypot(spread, hub);
+    const tilt = Math.atan2(spread, hub);
+    return bake(
+      [-1, 1].flatMap((front) =>
+        [-1, 1].map((side) => ({
+          geometry: new THREE.BoxGeometry(0.022, length, 0.022),
+          color: "#fffaf0",
+          position: [(side * spread) / 2, hub / 2, front * 0.045] as Vec3,
+          rotation: [0, 0, side * tilt] as Vec3,
+        })),
+      ),
+    );
+  }, [hub]);
+  useEffect(() => () => legs.dispose(), [legs]);
   const fountainBasins = useRef<THREE.InstancedMesh>(null);
   const lampPoles = useRef<THREE.InstancedMesh>(null);
   const lampBulbs = useRef<THREE.InstancedMesh>(null);
@@ -617,19 +631,9 @@ function AmbientLife({
           ]}
           rotation={[0, Math.PI / 4, 0]}
         >
-          {[-1, 1].map((front) =>
-            [-1, 1].map((side) => (
-              <mesh
-                key={`${front}${side}`}
-                position={[(side * legSpread) / 2, hub / 2, front * 0.045]}
-                rotation={[0, 0, side * legTilt]}
-                castShadow
-              >
-                <boxGeometry args={[0.022, legLength, 0.022]} />
-                <meshStandardMaterial color="#fffaf0" />
-              </mesh>
-            )),
-          )}
+          <mesh geometry={legs} castShadow>
+            <meshStandardMaterial vertexColors />
+          </mesh>
           <group ref={wheel} position={[0, hub, 0]}>
             <mesh castShadow>
               <torusGeometry args={[FERRIS_WHEEL_RADIUS, 0.013, 6, 40]} />

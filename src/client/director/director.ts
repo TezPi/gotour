@@ -202,6 +202,12 @@ export function useDirector() {
   return useSyncExternalStore(director.subscribe, director.getSnapshot);
 }
 
+const reducedMotionNow = () => director.getSnapshot().reducedMotion;
+/** For views that ignore game events: no render while the event queue plays. */
+export function useReducedMotion() {
+  return useSyncExternalStore(director.subscribe, reducedMotionNow);
+}
+
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) director.recoverToServer();
 });

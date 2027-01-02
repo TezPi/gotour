@@ -1,15 +1,18 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import {
+  memo,
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   type BoardRule,
   type BoardSize,
@@ -41,7 +44,7 @@ import {
 } from "../../shared/engine/index.js";
 import { clampBoardZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
-import { director, useDirector } from "../director/director.js";
+import { director, useReducedMotion } from "../director/director.js";
 import { translate, useLocale } from "../i18n.js";
 import { type AtmosphereMode, useAtmosphere } from "../settings/atmosphere.js";
 import {
@@ -107,6 +110,7 @@ import {
   roadTexture,
   scoreTexture,
   shieldTexture,
+  tilePrintSize,
   woodRimTexture,
 } from "./board-textures.js";
 import { Coast } from "./Coast.js";
@@ -117,6 +121,7 @@ import { HousePlates } from "./house-plates.js";
 import { useHouseRows, windowLight } from "./house-rows.js";
 import { IslandSurround } from "./IslandSurround.js";
 import {
+  bake,
   fitCorner,
   goldMatcap,
   Landmarks,
@@ -131,8 +136,12 @@ import {
   SceneEnvironment,
   SpecialTileProps,
 } from "./monopoly-models.js";
+import { useRenderBudget } from "./render-budget.js";
 import { SkyBackdrop } from "./SkyBackdrop.js";
+import { useShadowPacing } from "./shadow-pacing.js";
+import { useTileAtlas } from "./tile-atlas.js";
 import { useBoardView } from "./use-board-view.js";
+import { warmUpScene } from "./warm-up.js";
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
@@ -154,6 +163,7 @@ type BoardProps = {
   interactiveZoom?: boolean;
   viewLocked?: boolean;
   rotation?: THREE.Quaternion;
+  strip?: number;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -172,11 +182,16 @@ function saleTargets(state: PublicState | null, seat?: Seat): number[] {
 }
 
 /** Null is inspection mode; even an empty array keeps a decision in choice mode. */
-function choiceTargets(props: BoardProps): readonly number[] | null {
-  if (props.preview) return null;
-  if (props.targets != null) return props.targets;
-  if (props.saleSeat !== undefined && props.state?.pending?.kind === "sell")
-    return saleTargets(props.state, props.saleSeat);
+function choiceTargets(
+  state: PublicState | null,
+  targets: BoardProps["targets"],
+  saleSeat: BoardProps["saleSeat"],
+  preview: boolean,
+): readonly number[] | null {
+  if (preview) return null;
+  if (targets != null) return targets;
+  if (saleSeat !== undefined && state?.pending?.kind === "sell")
+    return saleTargets(state, saleSeat);
   return null;
 }
 
@@ -261,7 +276,7 @@ function walkingPath(
   return { path, startIndex };
 }
 
-function BoardBase({
+const BoardBase = memo(function BoardBase({
   onRendered,
   boardRule,
   boardSize,
@@ -296,22 +311,55 @@ function BoardBase({
   const upper = BOARD_HALF * 2 + 0.08;
   const seam = 0.09;
   const cornerOffset = BOARD_HALF + 0.11;
-  // Recessed inner courtyard frame + outer contact shadow skirt for bold 3D height relief
-  const innerRim = useMemo(
+  const plates = useMemo(
     () =>
-      outlineGeometry(
-        innerHalf(boardSize) * 2 + 0.08,
-        innerHalf(boardSize) * 2 + 0.08,
-        0.08,
+      bake(
+        [-1, 1].flatMap((sx) =>
+          [-1, 1].map((sz) => ({
+            geometry: new THREE.BoxGeometry(0.26, 0.05, 0.26),
+            color: "#e6be56",
+            position: [
+              sx * cornerOffset,
+              seam + 0.018,
+              sz * cornerOffset,
+            ] as Vec3,
+          })),
+        ),
       ),
-    [boardSize],
+    [cornerOffset],
   );
+  const stone = useMemo(() => {
+    const inner = innerHalf(boardSize);
+    const curb = (x: number, z: number, width: number, depth: number) => ({
+      geometry: new THREE.BoxGeometry(width, LOT_TOP - ROAD_TOP + 0.008, depth),
+      color: "#d2c6b0",
+      position: [x, (ROAD_TOP + LOT_TOP) / 2, z] as Vec3,
+    });
+    return bake([
+      {
+        geometry: new THREE.BoxGeometry(upper, BOARD_TOP - seam, upper),
+        color: "#efe8dc",
+        position: [0, (seam + BOARD_TOP) / 2, 0],
+      },
+      curb(0, inner + 0.04, inner * 2 + 0.16, 0.08),
+      curb(0, -(inner + 0.04), inner * 2 + 0.16, 0.08),
+      curb(inner + 0.04, 0, 0.08, inner * 2),
+      curb(-(inner + 0.04), 0, 0.08, inner * 2),
+      {
+        geometry: outlineGeometry(inner * 2 + 0.08, inner * 2 + 0.08, 0.08),
+        color: "#e3d8c3",
+        position: [0, LOT_TOP - 0.004, 0],
+        rotation: [-Math.PI / 2, 0, 0],
+      },
+    ]);
+  }, [boardSize, upper]);
+  useEffect(() => () => plates.dispose(), [plates]);
+  useEffect(() => () => stone.dispose(), [stone]);
   const innerShadow = useMemo(
     () =>
       outlineGeometry(innerHalf(boardSize) * 2, innerHalf(boardSize) * 2, 0.22),
     [boardSize],
   );
-  useEffect(() => () => innerRim.dispose(), [innerRim]);
   useEffect(() => () => innerShadow.dispose(), [innerShadow]);
   return (
     <group>
@@ -356,78 +404,19 @@ function BoardBase({
           metalness={0.76}
         />
       </mesh>
-      {/* Ivory board substrate framing the board spaces */}
+      {/* Ivory substrate framing the spaces, and the stepped stone wall around
+          the recessed courtyard */}
       <mesh
-        position={[0, (seam + BOARD_TOP) / 2, 0]}
+        geometry={stone}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
-        <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
-        <meshStandardMaterial color="#efe8dc" roughness={0.78} />
+        <meshStandardMaterial vertexColors roughness={0.78} />
       </mesh>
       {/* 4 brushed-brass corner bumper plates */}
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sz) => (
-          <mesh
-            key={`${sx}:${sz}`}
-            position={[sx * cornerOffset, seam + 0.018, sz * cornerOffset]}
-            castShadow
-            receiveShadow
-          >
-            <boxGeometry args={[0.26, 0.05, 0.26]} />
-            <meshStandardMaterial
-              color="#e6be56"
-              roughness={0.26}
-              metalness={0.82}
-            />
-          </mesh>
-        )),
-      )}
-      {/* 3D stepped stone retaining wall carving the recessed inner courtyard */}
-      {(
-        [
-          [
-            "s",
-            0,
-            innerHalf(boardSize) + 0.04,
-            innerHalf(boardSize) * 2 + 0.16,
-            0.08,
-          ],
-          [
-            "n",
-            0,
-            -(innerHalf(boardSize) + 0.04),
-            innerHalf(boardSize) * 2 + 0.16,
-            0.08,
-          ],
-          ["e", innerHalf(boardSize) + 0.04, 0, 0.08, innerHalf(boardSize) * 2],
-          [
-            "w",
-            -(innerHalf(boardSize) + 0.04),
-            0,
-            0.08,
-            innerHalf(boardSize) * 2,
-          ],
-        ] as const
-      ).map(([sideKey, x, z, w, d]) => (
-        <mesh
-          key={`curb-${sideKey}`}
-          position={[x, (ROAD_TOP + LOT_TOP) / 2, z]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[w, LOT_TOP - ROAD_TOP + 0.008, d]} />
-          <meshStandardMaterial color="#d2c6b0" roughness={0.78} />
-        </mesh>
-      ))}
-      <mesh
-        geometry={innerRim}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, LOT_TOP - 0.004, 0]}
-        receiveShadow
-      >
-        <meshStandardMaterial color="#e3d8c3" roughness={0.76} />
+      <mesh geometry={plates} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.26} metalness={0.82} />
       </mesh>
       {/* Recessed inner perimeter shadow lip for strong sunken-courtyard depth */}
       <mesh
@@ -464,104 +453,130 @@ function BoardBase({
       </mesh>
     </group>
   );
-}
+});
 
-function TileFace({
-  index,
-  amount,
-  owner,
+/** Every printed face in one mesh; the boxes below take the pointer. */
+function TileFaces({
+  faces,
   salary,
-  onSelect,
-  preview,
-  dimmed,
-  pickable,
-  forSale,
   boardRule,
   boardSize,
   countryMap,
   atmosphere,
-  unpowered,
 }: {
-  index: number;
-  amount: number | null;
-  owner: Seat | null;
+  faces: readonly {
+    amount: number | null;
+    owner: Seat | null;
+    forSale: boolean;
+    dimmed: boolean;
+    /** A Power Cut darkens the lot until its owner's power returns. */
+    unpowered: boolean;
+  }[];
   salary: number;
-  onSelect: (tile: number) => void;
-  preview?: boolean;
-  dimmed: boolean;
-  /** A Power Cut darkens the lot until its owner's power returns. */
-  unpowered: boolean;
-  pickable: boolean;
-  forSale: boolean;
   boardRule: BoardRule;
   boardSize: BoardSize;
   countryMap: CountryMapId;
   atmosphere: AtmosphereMode;
 }) {
   const { locale } = useLocale();
-  const texture = useMemo(
+  const sizes = useMemo(
     () =>
-      isCorner(index, boardSize)
-        ? cornerTexture(index, locale, salary, boardRule, countryMap, boardSize)
-        : lotTexture(index, {
-            amount,
-            owner,
-            locale,
-            forSale,
-            boardRule,
-            boardSize,
-            countryMap,
-          }),
-    [
-      index,
-      amount,
-      owner,
-      locale,
-      salary,
-      forSale,
-      boardRule,
-      boardSize,
-      countryMap,
-    ],
+      Array.from({ length: boardSize }, (_, index) =>
+        tilePrintSize(index, boardSize),
+      ),
+    [boardSize],
   );
-  useEffect(() => () => texture.dispose(), [texture]);
-  const [x, z] = tileCenter(index, boardSize);
-  const [along, depth] = tileSize(index, boardSize);
-  const gap = Math.min(LOT_GAP, along * 0.05);
-  const baseTint =
-    atmosphere === "night"
-      ? "#d5def0"
-      : atmosphere === "sunset"
-        ? "#fff3e6"
-        : "#ffffff";
+  const prints = useMemo(
+    () =>
+      faces.map(({ amount, owner, forSale }, index) => {
+        const corner = isCorner(index, boardSize);
+        return {
+          key: [
+            locale,
+            boardRule,
+            countryMap,
+            ...(corner ? [salary] : [amount, owner, forSale]),
+          ].join("|"),
+          paint: () =>
+            corner
+              ? cornerTexture(
+                  index,
+                  locale,
+                  salary,
+                  boardRule,
+                  countryMap,
+                  boardSize,
+                )
+              : lotTexture(index, {
+                  amount,
+                  owner,
+                  locale,
+                  forSale,
+                  boardRule,
+                  boardSize,
+                  countryMap,
+                }),
+        };
+      }),
+    [faces, locale, salary, boardRule, boardSize, countryMap],
+  );
+  const { texture, cells } = useTileAtlas(sizes, prints);
+  const geometry = useMemo(() => {
+    const { width, height } = texture.image;
+    const merged = mergeGeometries(
+      cells.map((cell, index) => {
+        const [x, z] = tileCenter(index, boardSize);
+        const [along, depth] = tileSize(index, boardSize);
+        const gap = Math.min(LOT_GAP, along * 0.05);
+        // Canvas width runs along play and its height toward the center.
+        const plane = new THREE.PlaneGeometry(along - gap, depth - LOT_GAP);
+        plane
+          .rotateZ(faceRotation(index, boardSize))
+          .rotateX(-Math.PI / 2)
+          .translate(x, LOT_TOP + 0.0015, z);
+        const uv = plane.attributes.uv;
+        for (let corner = 0; corner < uv.count; corner++)
+          uv.setXY(
+            corner,
+            (cell.x + uv.getX(corner) * cell.width) / width,
+            (cell.y + uv.getY(corner) * cell.height) / height,
+          );
+        return plane;
+      }),
+    );
+    merged.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(
+        new Float32Array(cells.length * 4 * 3).fill(1),
+        3,
+      ),
+    );
+    return merged;
+  }, [texture, cells, boardSize]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  // Multiplying the print keeps one picture per tile while choices dim others.
+  const tint = useMemo(() => new THREE.Color(), []);
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    const baseTint =
+      atmosphere === "night"
+        ? "#d5def0"
+        : atmosphere === "sunset"
+          ? "#fff3e6"
+          : "#ffffff";
+    const colors = geometry.attributes.color;
+    for (let index = 0; index < cells.length; index++) {
+      const face = faces[index];
+      tint.set(face.dimmed ? "#9d98a4" : face.unpowered ? "#7f8bab" : baseTint);
+      for (let corner = 0; corner < 4; corner++)
+        colors.setXYZ(index * 4 + corner, tint.r, tint.g, tint.b);
+    }
+    colors.needsUpdate = true;
+    invalidate();
+  }, [geometry, cells, faces, atmosphere, tint, invalidate]);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls.
-    <mesh
-      position={[x, LOT_TOP + 0.0015, z]}
-      rotation={[-Math.PI / 2, 0, faceRotation(index, boardSize)]}
-      receiveShadow
-      onClick={(event) => {
-        if (preview || !pickable) return;
-        event.stopPropagation();
-        onSelect(index);
-      }}
-      onPointerOver={(event) => {
-        if (!pickable) return;
-        event.stopPropagation();
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        if (pickable) document.body.style.cursor = "";
-      }}
-    >
-      {/* Canvas width runs along play and its height toward the center. */}
-      <planeGeometry args={[along - gap, depth - LOT_GAP]} />
-      {/* Multiplying the print keeps one texture per tile while choices dim others. */}
-      <meshBasicMaterial
-        map={texture}
-        color={dimmed ? "#9d98a4" : unpowered ? "#7f8bab" : baseTint}
-        toneMapped={false}
-      />
+    <mesh geometry={geometry}>
+      <meshBasicMaterial map={texture} vertexColors toneMapped={false} />
     </mesh>
   );
 }
@@ -622,6 +637,31 @@ function BoardTiles({
       mesh.current.instanceColor.needsUpdate = true;
   }, [state, selected, targets, transforms, color, neutral, board, size]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
+  const faces = useMemo(
+    () =>
+      board.map(({ index }) => {
+        const property = state ? getProperty(state, index) : null;
+        const owner = property?.owner ?? null;
+        const targeted = Boolean(targets?.includes(index));
+        return {
+          owner,
+          amount:
+            owner != null && state
+              ? propertyRent(state, index)
+              : tilePrice(index, state ?? (config ? { config } : null)),
+          forSale: saleSeat !== undefined && targeted,
+          dimmed: targets != null && !targeted,
+          unpowered: Boolean(
+            state && property && powerCutActive(state, property),
+          ),
+        };
+      }),
+    [board, state, config, targets, saleSeat],
+  );
+  const pickable = (tile: number | undefined): tile is number =>
+    !preview &&
+    tile !== undefined &&
+    (targets == null || (!saleBlocked && targets.includes(tile)));
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls. */}
@@ -631,55 +671,31 @@ function BoardTiles({
         receiveShadow
         castShadow
         onClick={(event) => {
-          if (
-            preview ||
-            event.instanceId === undefined ||
-            (targets != null &&
-              (saleBlocked || !targets.includes(event.instanceId)))
-          )
-            return;
+          if (!pickable(event.instanceId)) return;
           event.stopPropagation();
           onSelect(event.instanceId);
+        }}
+        onPointerOver={(event) => {
+          if (!pickable(event.instanceId)) return;
+          event.stopPropagation();
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={(event) => {
+          if (pickable(event.instanceId)) document.body.style.cursor = "";
         }}
       >
         <boxGeometry />
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
-      {board.map((tile) => {
-        const property = state ? getProperty(state, tile.index) : null;
-        const owner = property?.owner ?? null;
-        return (
-          <TileFace
-            key={`${size}:${tile.index}`}
-            index={tile.index}
-            owner={owner}
-            salary={salary}
-            dimmed={Boolean(targets && !targets.includes(tile.index))}
-            unpowered={Boolean(
-              state && property && powerCutActive(state, property),
-            )}
-            pickable={
-              !preview &&
-              (targets == null ||
-                (!saleBlocked && targets.includes(tile.index)))
-            }
-            forSale={
-              saleSeat !== undefined && Boolean(targets?.includes(tile.index))
-            }
-            boardRule={rule}
-            boardSize={size}
-            countryMap={countryMap}
-            atmosphere={atmosphere}
-            amount={
-              owner != null && state
-                ? propertyRent(state, tile.index)
-                : tilePrice(tile.index, state ?? (config ? { config } : null))
-            }
-            onSelect={onSelect}
-            preview={preview}
-          />
-        );
-      })}
+      <TileFaces
+        key={size}
+        faces={faces}
+        salary={salary}
+        boardRule={rule}
+        boardSize={size}
+        countryMap={countryMap}
+        atmosphere={atmosphere}
+      />
     </>
   );
 }
@@ -1044,6 +1060,12 @@ function Towns({
       handle.current = null;
     };
   }, [handle, draw]);
+  // Coloured parts carry their colour buffer from the start, so the shader
+  // compiled before the match is the one the first building uses.
+  useEffect(() => {
+    for (const part of [details, hotelTrims, landmarkTrims, resortTrims])
+      part.current?.setColorAt(0, new THREE.Color("#ffffff"));
+  }, []);
   useEffect(() => draw(state, null), [state, draw]);
 
   useEffect(
@@ -1153,16 +1175,15 @@ function PickHighlights({
   picked,
   color,
   boardSize = DEFAULT_BOARD_SIZE,
-  lowGraphics = false,
+  animated,
 }: {
   targets: readonly number[];
   picked: number | null;
   color: string;
   boardSize?: BoardSize;
-  lowGraphics?: boolean;
+  /** Ambient life plays; see `useAmbientMotion`, which keeps frames coming. */
+  animated: boolean;
 }) {
-  const { reducedMotion } = useDirector();
-  const staticHighlights = reducedMotion || lowGraphics;
   const { invalidate } = useThree();
   const frames = useRef<THREE.InstancedMesh>(null);
   const fills = useRef<THREE.InstancedMesh>(null);
@@ -1213,15 +1234,13 @@ function PickHighlights({
   }, [targets, color, boardSize, transform, fillMaterial, invalidate]);
   useFrame((frameState) => {
     const time = frameState.clock.elapsedTime;
-    fillMaterial.opacity = staticHighlights
-      ? 0.14
-      : 0.06 + 0.13 * (0.5 + 0.5 * Math.sin(time * 4));
+    fillMaterial.opacity = animated
+      ? 0.06 + 0.13 * (0.5 + 0.5 * Math.sin(time * 4))
+      : 0.14;
     if (pin.current) {
-      pin.current.position.y = staticHighlights ? 0 : Math.sin(time * 3) * 0.06;
-      pin.current.rotation.y = staticHighlights ? 0 : time * 1.4;
+      pin.current.position.y = animated ? Math.sin(time * 3) * 0.06 : 0;
+      pin.current.rotation.y = animated ? time * 1.4 : 0;
     }
-    // The board renders on demand; keep frames coming only while choosing.
-    if (!staticHighlights) frameState.invalidate();
   });
   const [pinX, pinZ] = picked === null ? [0, 0] : tileCenter(picked, boardSize);
   return (
@@ -1554,7 +1573,7 @@ function diceRotation(value: number) {
   if (value === 6) return [Math.PI, 0, 0];
   return [0, 0, 0];
 }
-function Die({
+const Die = memo(function Die({
   groupRef,
   materialRef,
   geometry,
@@ -1610,7 +1629,7 @@ function Die({
       </instancedMesh>
     </group>
   );
-}
+});
 
 const CASH_BUNDLES_PER_SEAT = 6;
 const MAX_SEATS = 8;
@@ -1875,7 +1894,7 @@ function interfaceZoom() {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
-function SceneContent(props: BoardProps) {
+const SceneContent = memo(function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const boardConfig = state?.config ?? props.config;
@@ -1885,15 +1904,46 @@ function SceneContent(props: BoardProps) {
   const { atmosphere } = useAtmosphere();
   const chosen =
     props.saleSeat !== undefined ? props.selected : (props.picked ?? null);
-  const { camera, invalidate, size, gl, viewport } = useThree();
+  const { camera, scene, size, gl, viewport } = useThree();
+  const budget = useRenderBudget();
   const ambient = useAmbientMotion({
     state,
     preview,
     lowGraphics: props.lowGraphics,
   });
+  const invalidate = useShadowPacing(ambient);
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  // One stable callback per seat and die, so memoized pieces skip renders.
+  const pawnRefs = useMemo(
+    () =>
+      Array.from({ length: MAX_SEATS }, (_, seat) => {
+        return (group: THREE.Group | null) => {
+          pawns.current[seat] = group;
+        };
+      }),
+    [],
+  );
+  const dieRefs = useMemo(
+    () =>
+      DIE_REST.map((_, index) => ({
+        group: (group: THREE.Group | null) => {
+          dice.current[index] = group;
+        },
+        material: (material: THREE.MeshStandardMaterial | null) => {
+          diceMaterials.current[index] = material;
+        },
+      })),
+    [],
+  );
+  const pawnStarts = useMemo(
+    () =>
+      Array.from({ length: MAX_SEATS }, (_, seat) =>
+        pawnPosition(seat as Seat, 0, boardSize),
+      ),
+    [boardSize],
+  );
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
@@ -1954,7 +2004,23 @@ function SceneContent(props: BoardProps) {
     () => new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, 0.085),
     [],
   );
+  // Sprites need some picture from the start: adding the first one later would
+  // compile another shader in the middle of a roll.
+  const blankTexture = useMemo(() => {
+    const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    texture.needsUpdate = true;
+    return texture;
+  }, []);
   const rendered = useRef(false);
+  const warming = useRef(false);
+  const markReady = useCallback(() => {
+    if (rendered.current || warming.current) return;
+    rendered.current = true;
+    gl.domElement.dataset.sceneReady = "true";
+    gl.domElement
+      .closest(".canvas-layer")
+      ?.setAttribute("data-scene-ready", "true");
+  }, [gl]);
   useEffect(
     () => () => {
       cashTexture.dispose();
@@ -1964,6 +2030,24 @@ function SceneContent(props: BoardProps) {
     },
     [cashTexture, dieGeometry],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new graphics mode or time of day brings its own shaders.
+  useEffect(() => {
+    if (preview) return;
+    cashBands.current?.setColorAt(0, cashColor);
+    warming.current = true;
+    warmUpScene(gl, scene, camera);
+    warming.current = false;
+    invalidate();
+  }, [
+    gl,
+    scene,
+    camera,
+    preview,
+    cashColor,
+    invalidate,
+    props.lowGraphics,
+    atmosphere,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
   useEffect(() => {
@@ -1977,6 +2061,7 @@ function SceneContent(props: BoardProps) {
         pan,
         interfaceZoom(),
         rotation,
+        props.strip,
       );
     if (onRollAnchor) {
       const spot = new THREE.Vector3(...ROLL_SPOT)
@@ -1996,6 +2081,7 @@ function SceneContent(props: BoardProps) {
     zoom,
     pan,
     rotation,
+    props.strip,
     preview,
     invalidate,
     onRollAnchor,
@@ -2037,7 +2123,6 @@ function SceneContent(props: BoardProps) {
         scoreTextures.current.set(key, texture);
       }
       sprite.material.map = texture;
-      sprite.material.needsUpdate = true;
       sprite.scale.set(0.7, 0.7, 1);
       sprite.visible = true;
     }
@@ -2314,7 +2399,6 @@ function SceneContent(props: BoardProps) {
       const [x, z] = tileCenter(tile, boardSize);
       sprite.material.map = texture;
       sprite.material.opacity = 0;
-      sprite.material.needsUpdate = true;
       sprite.position.set(x, LOT_TOP + 0.9, z);
       sprite.scale.set(1.4, 0.47, 1);
       sprite.visible = true;
@@ -3111,11 +3195,12 @@ function SceneContent(props: BoardProps) {
       <ambientLight intensity={lighting.ambient} />
       <hemisphereLight args={lighting.hemi} />
       <directionalLight
+        key={budget.shadowMap}
         position={lighting.keyPos}
         intensity={lighting.keyIntensity}
         color={lighting.keyColor}
         castShadow={!props.lowGraphics}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[budget.shadowMap, budget.shadowMap]}
         shadow-camera-left={-13.5}
         shadow-camera-right={13.5}
         shadow-camera-top={13.5}
@@ -3155,14 +3240,7 @@ function SceneContent(props: BoardProps) {
           boardRule={rule}
           boardSize={boardSize}
           countryMap={countryMap}
-          onRendered={() => {
-            if (rendered.current) return;
-            rendered.current = true;
-            gl.domElement.dataset.sceneReady = "true";
-            gl.domElement
-              .closest(".canvas-layer")
-              ?.setAttribute("data-scene-ready", "true");
-          }}
+          onRendered={markReady}
         />
         {!preview && state && <CashReserves state={state} />}
         {!preview &&
@@ -3181,7 +3259,7 @@ function SceneContent(props: BoardProps) {
             }
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
             boardSize={boardSize}
-            lowGraphics={props.lowGraphics}
+            animated={ambient}
           />
         )}
         <Towns
@@ -3232,16 +3310,14 @@ function SceneContent(props: BoardProps) {
             key={seat}
             seat={seat}
             pose={poses[seat]}
-            initialPosition={pawnPosition(seat, 0, boardSize)}
+            initialPosition={pawnStarts[seat]}
             animated={ambient}
             active={
               !preview &&
               state?.status === "active" &&
               (state.pending?.seat ?? state.activeSeat) === seat
             }
-            groupRef={(group) => {
-              pawns.current[seat] = group;
-            }}
+            groupRef={pawnRefs[seat]}
           />
         ))}
         {DIE_REST.map((position, index) => (
@@ -3249,12 +3325,8 @@ function SceneContent(props: BoardProps) {
             key={position.join(",")}
             position={position}
             geometry={dieGeometry}
-            groupRef={(group) => {
-              dice.current[index] = group;
-            }}
-            materialRef={(material) => {
-              diceMaterials.current[index] = material;
-            }}
+            groupRef={dieRefs[index].group}
+            materialRef={dieRefs[index].material}
           />
         ))}
         <sprite
@@ -3264,7 +3336,12 @@ function SceneContent(props: BoardProps) {
           scale={[0.7, 0.7, 1]}
           renderOrder={5}
         >
-          <spriteMaterial depthTest={false} transparent toneMapped={false} />
+          <spriteMaterial
+            map={blankTexture}
+            depthTest={false}
+            transparent
+            toneMapped={false}
+          />
         </sprite>
         <mesh
           ref={destination}
@@ -3275,7 +3352,12 @@ function SceneContent(props: BoardProps) {
           <meshBasicMaterial color="#e8a321" toneMapped={false} />
         </mesh>
         <sprite ref={gain} visible={false} renderOrder={6}>
-          <spriteMaterial depthTest={false} transparent toneMapped={false} />
+          <spriteMaterial
+            map={blankTexture}
+            depthTest={false}
+            transparent
+            toneMapped={false}
+          />
         </sprite>
         <mesh ref={pulse} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.42, 0.5, 28]} />
@@ -3348,7 +3430,7 @@ function SceneContent(props: BoardProps) {
       </group>
     </>
   );
-}
+});
 
 function FrameMonitor() {
   const counters = useRef({ frames: 0, started: 0 });
@@ -3376,6 +3458,7 @@ function SaleLabels({
   zoom = 1,
   pan,
   rotation = DEFAULT_BOARD_ROTATION,
+  strip,
   width,
   height,
 }: BoardProps & { width: number; height: number }) {
@@ -3393,9 +3476,10 @@ function SaleLabels({
       pan,
       interfaceZoom(),
       rotation,
+      strip,
     );
     return value;
-  }, [width, height, zoom, pan, rotation]);
+  }, [width, height, zoom, pan, rotation, strip]);
   if (!state || !targets.length || !width || !height) return null;
   return (
     <fieldset
@@ -3443,9 +3527,10 @@ function SaleLabels({
   );
 }
 
-export default function BoardScene(props: BoardProps) {
+function BoardScene(props: BoardProps) {
   const { t } = useLocale();
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
+  const { maxDpr } = useRenderBudget();
   const { atmosphere } = useAtmosphere();
   const config = props.state?.config ?? props.config;
   const boardSize = boardSizeOf(config);
@@ -3466,6 +3551,15 @@ export default function BoardScene(props: BoardProps) {
   );
   const requestedZoom = clampBoardZoom(props.zoom ?? 1);
   const [zoom, setZoom] = useState(requestedZoom);
+  const saleActive =
+    !props.preview && saleTargets(props.state, props.saleSeat).length > 0;
+  // Above four players the clock stands under the strip on phones.
+  const strip =
+    saleActive || props.targets
+      ? (props.state?.players.length ?? 0) > 4
+        ? 116
+        : 94
+      : 0;
   const framing = useMemo(
     () =>
       frameBoard(
@@ -3477,8 +3571,9 @@ export default function BoardScene(props: BoardProps) {
         undefined,
         interfaceZoom(),
         rotation,
+        strip,
       ),
-    [size.width, size.height, props.preview, zoom, rotation],
+    [size.width, size.height, props.preview, zoom, rotation, strip],
   );
   const pan = useBoardView({
     layer,
@@ -3498,13 +3593,19 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
+  const { state, saleSeat, preview = false } = props;
+  const targets = useMemo(
+    () => choiceTargets(state, props.targets, saleSeat, preview),
+    [state, props.targets, saleSeat, preview],
+  );
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
+    strip,
     onBoardHitTest: setHitTest,
-    targets: choiceTargets(props),
+    targets,
   };
   useEffect(() => {
     const element = layer.current;
@@ -3539,23 +3640,23 @@ export default function BoardScene(props: BoardProps) {
       data-atmosphere={atmosphere}
       data-scene-ready="false"
       data-low-graphics={Boolean(props.lowGraphics)}
-      data-sale-active={
-        !props.preview && saleTargets(props.state, props.saleSeat).length > 0
-      }
+      data-sale-active={saleActive}
     >
       <Canvas
         orthographic
         shadows={props.lowGraphics ? false : { type: THREE.PCFShadowMap }}
         frameloop="demand"
-        dpr={props.lowGraphics ? 1 : [1, 1.5]}
+        dpr={props.lowGraphics ? 1 : [Math.min(1, maxDpr), maxDpr]}
         camera={{ position: [...CAMERA_OFFSET], near: 0.1, far: 100, zoom: 1 }}
         gl={{
           antialias: true,
           alpha: true,
           toneMapping: THREE.NeutralToneMapping,
         }}
-        onCreated={({ camera }) => {
+        onCreated={({ camera, gl }) => {
           initializeBoardCamera(camera);
+          // Reading every link status back blocks on the driver.
+          gl.debug.checkShaderErrors = import.meta.env.DEV;
           props.onWebGlAvailableChange?.(true);
         }}
       >
@@ -3565,3 +3666,5 @@ export default function BoardScene(props: BoardProps) {
     </section>
   );
 }
+
+export default memo(BoardScene);

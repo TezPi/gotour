@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
   type BoardRule,
@@ -34,6 +34,7 @@ import { buildCharacterGeometry, HIP, SHOULDER } from "./character-models.js";
 import { type PawnPose, stepLeg } from "./choreography.js";
 import { bake } from "./Landmarks.js";
 import { type FigureMotion, Mascot } from "./Mascot.js";
+import { releaseBatch, rigidBatch } from "./rigid-batch.js";
 import { CENTERPIECE } from "./town-layout.js";
 
 // ── Procedural PBR Environment Map ───────────────────────────────────────────
@@ -43,7 +44,7 @@ import { CENTERPIECE } from "./town-layout.js";
  * metallic Monopoly tokens, gold spires, brass rims and glass facades have true
  * specular reflections without external HDRI downloads.
  */
-export function SceneEnvironment({
+export const SceneEnvironment = memo(function SceneEnvironment({
   atmosphere,
   lowGraphics,
 }: {
@@ -152,7 +153,7 @@ export function SceneEnvironment({
   }, [gl, scene, atmosphere, lowGraphics]);
 
   return null;
-}
+});
 
 // ── Monopoly Architectural 3D Buildings (Lots) ──────────────────────────────
 
@@ -271,26 +272,6 @@ function ClassicFigure({
   appearance: Appearance;
   pose?: PawnPose;
 }) {
-  const legL = useRef<THREE.Mesh>(null);
-  const legR = useRef<THREE.Mesh>(null);
-  const armL = useRef<THREE.Mesh>(null);
-  const armR = useRef<THREE.Group>(null);
-  useFrame(() => {
-    if (
-      !pose ||
-      !legL.current ||
-      !legR.current ||
-      !armL.current ||
-      !armR.current
-    )
-      return;
-    const stride = Math.sin(pose.phase) * pose.walk;
-    const lift = Math.cos(pose.phase) * pose.walk;
-    stepLeg(legL.current, HIP, 0, HIP - 0.07, stride, Math.max(0, lift));
-    stepLeg(legR.current, HIP, 0, HIP - 0.07, -stride, Math.max(0, -lift));
-    armL.current.rotation.x = 0.58 * stride;
-    armR.current.rotation.x = -0.27 * stride;
-  });
   const articulated = !!pose;
   const character = useMemo(
     () => buildCharacterGeometry(appearance, articulated),
@@ -307,28 +288,50 @@ function ClassicFigure({
     [character],
   );
   const limbs = character.limbs;
+  const armR = useRef<THREE.Group>(null);
+  // The joints only carry transforms; one batch draws all four limbs.
+  const rig = useMemo(() => {
+    if (!limbs) return null;
+    const batch = rigidBatch([limbs.legL, limbs.legR, limbs.armL, limbs.armR]);
+    batch.castShadow = true;
+    const joints = [HIP, HIP, SHOULDER, SHOULDER].map((height) => {
+      const joint = new THREE.Object3D();
+      joint.position.y = height;
+      return joint;
+    });
+    return { batch, joints };
+  }, [limbs]);
+  useEffect(
+    () => () => {
+      if (rig) releaseBatch(rig.batch);
+    },
+    [rig],
+  );
+  useFrame(() => {
+    if (!pose || !rig) return;
+    const [legL, legR, armL, hand] = rig.joints;
+    const stride = Math.sin(pose.phase) * pose.walk;
+    const lift = Math.cos(pose.phase) * pose.walk;
+    stepLeg(legL, HIP, 0, HIP - 0.07, stride, Math.max(0, lift));
+    stepLeg(legR, HIP, 0, HIP - 0.07, -stride, Math.max(0, -lift));
+    armL.rotation.x = 0.58 * stride;
+    hand.rotation.x = -0.27 * stride;
+    for (let index = 0; index < rig.joints.length; index++) {
+      const joint = rig.joints[index];
+      joint.updateMatrix();
+      rig.batch.setMatrixAt(index, joint.matrix);
+    }
+    if (armR.current) armR.current.rotation.x = hand.rotation.x;
+  });
   return (
     <>
-      {limbs && (
+      {limbs && rig && (
         <>
-          <mesh ref={legL} geometry={limbs.legL} position-y={HIP} castShadow>
+          <primitive object={rig.batch} dispose={null}>
             <meshStandardMaterial vertexColors roughness={0.52} />
-          </mesh>
-          <mesh ref={legR} geometry={limbs.legR} position-y={HIP} castShadow>
-            <meshStandardMaterial vertexColors roughness={0.52} />
-          </mesh>
-          <mesh
-            ref={armL}
-            geometry={limbs.armL}
-            position-y={SHOULDER}
-            castShadow
-          >
-            <meshStandardMaterial vertexColors roughness={0.52} />
-          </mesh>
+          </primitive>
+          {/* Whatever the right hand holds swings with it. */}
           <group ref={armR} position-y={SHOULDER}>
-            <mesh geometry={limbs.armR} castShadow>
-              <meshStandardMaterial vertexColors roughness={0.52} />
-            </mesh>
             {limbs.metal && (
               <mesh geometry={limbs.metal} castShadow>
                 <meshStandardMaterial
@@ -371,7 +374,7 @@ function ClassicFigure({
   );
 }
 
-export function MonopolyToken({
+export const MonopolyToken = memo(function MonopolyToken({
   seat,
   active,
   groupRef,
@@ -488,7 +491,7 @@ export function MonopolyToken({
       </group>
     </group>
   );
-}
+});
 
 // ── 3D Special Tile Props (Start Bank, Chance Fortune Wheels, Tax Vault) ────
 
@@ -754,7 +757,7 @@ function fortuneStarGeometry() {
  * with lively 3D miniatures (Start Marble Bank, Floating 3D Cơ Hội "?" & Wheel,
  * 3D Khí Vận Treasure Chest & Star, and Armored 3D Tax Treasury Vault).
  */
-export function SpecialTileProps({
+export const SpecialTileProps = memo(function SpecialTileProps({
   boardRule,
   boardSize = DEFAULT_BOARD_SIZE,
   animated = true,
@@ -961,7 +964,7 @@ export function SpecialTileProps({
         })()}
     </group>
   );
-}
+});
 
 function cardDeckTrayGeometry(accentColor: string) {
   return bake([
@@ -1005,7 +1008,11 @@ function cardDeckTrayGeometry(accentColor: string) {
  * - Left bay [0.06, 0.86]: KHÍ VẬN (royal blue & gold stack)
  * - Right bay [0.86, 0.06]: CƠ HỘI (terracotta orange & gold stack)
  */
-export function CenterCardDecks({ animated = true }: { animated?: boolean }) {
+export const CenterCardDecks = memo(function CenterCardDecks({
+  animated = true,
+}: {
+  animated?: boolean;
+}) {
   const { locale } = useLocale();
   const fortuneTray = useMemo(() => cardDeckTrayGeometry("#1c4d73"), []);
   const chanceTray = useMemo(() => cardDeckTrayGeometry("#b8431e"), []);
@@ -1090,7 +1097,7 @@ export function CenterCardDecks({ animated = true }: { animated?: boolean }) {
       </group>
     </group>
   );
-}
+});
 
 // ── 3D Country Centerpiece Monuments (Mounted on North Plaza Crest) ─────────
 
@@ -2075,7 +2082,7 @@ function buildCountryMonument(countryMap: CountryMapId): {
 }
 
 /** The north side of the dice plaza, facing the camera. */
-export function CountryCenterpiece({
+export const CountryCenterpiece = memo(function CountryCenterpiece({
   countryMap,
   atmosphere,
   animated = true,
@@ -2165,4 +2172,4 @@ export function CountryCenterpiece({
       </instancedMesh>
     </group>
   );
-}
+});

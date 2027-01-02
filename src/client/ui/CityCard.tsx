@@ -27,7 +27,7 @@ import {
   type Seat,
   worldTourRule,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
+import { useReducedMotion } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
 import {
   levelName,
@@ -63,7 +63,7 @@ export default function CityCard({
 }) {
   // Subscribing here re-renders the whole card when the language changes.
   useLocale();
-  const { reducedMotion } = useDirector();
+  const reducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;

@@ -153,6 +153,77 @@ function at(
   ];
 }
 
+/** The corner island's sand, rocks, thatched cabana and pier, baked as one. */
+function islandGround() {
+  const cabana = new THREE.Matrix4()
+    .makeRotationY(Math.PI / 4)
+    .setPosition(...at(8, -0.2, -0.28, LOT_TOP + 0.02));
+  const inCabana = (x: number, y: number, z: number) =>
+    cabana.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
+  const thatch = (radius: number, height: number) => {
+    const cone = new THREE.ConeGeometry(radius, height, 8);
+    const facets = cone.toNonIndexed();
+    cone.dispose();
+    facets.computeVertexNormals();
+    return facets;
+  };
+  return bake([
+    {
+      geometry: new THREE.SphereGeometry(
+        1,
+        16,
+        10,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI / 2,
+      ),
+      color: "#f2dca3",
+      position: at(8, -0.26, -0.34, LOT_TOP + 0.01),
+      scale: [0.56, 0.1, 0.48],
+    },
+    {
+      geometry: new THREE.DodecahedronGeometry(1, 0),
+      color: "#8f8c84",
+      position: at(8, -0.62, -0.48, LOT_TOP + 0.04),
+      scale: [0.14, 0.09, 0.12],
+    },
+    {
+      geometry: new THREE.DodecahedronGeometry(1, 0),
+      color: "#a6a196",
+      position: at(8, -0.52, -0.58, LOT_TOP + 0.03),
+      scale: [0.09, 0.065, 0.085],
+    },
+    {
+      geometry: new THREE.BoxGeometry(0.34, 0.036, 0.3),
+      color: "#a67340",
+      matrix: inCabana(0, 0.03, 0),
+    },
+    ...[-0.14, 0.14].flatMap((x) =>
+      [-0.12, 0.12].map((z) => ({
+        geometry: new THREE.CylinderGeometry(0.012, 0.014, 0.22, 6),
+        color: "#8a5a2e",
+        matrix: inCabana(x, 0.14, z),
+      })),
+    ),
+    {
+      geometry: thatch(0.29, 0.17),
+      color: "#cfa04f",
+      matrix: inCabana(0, 0.31, 0),
+    },
+    {
+      geometry: thatch(0.14, 0.08),
+      color: "#b9893a",
+      matrix: inCabana(0, 0.39, 0),
+    },
+    {
+      geometry: new THREE.BoxGeometry(0.22, 0.02, 0.11),
+      color: "#b37f4a",
+      matrix: inCabana(0.25, 0.014, 0.06),
+    },
+  ]);
+}
+
 function Island({
   atmosphere,
   animated,
@@ -162,79 +233,22 @@ function Island({
 }) {
   const lampBoost =
     atmosphere === "night" ? 1.8 : atmosphere === "sunset" ? 1.1 : 0.2;
+  const ground = useDisposable(islandGround);
   return (
     <group>
-      {/* Sculpted sandy islet mound */}
-      <mesh
-        position={at(8, -0.26, -0.34, LOT_TOP + 0.01)}
-        scale={[0.56, 0.1, 0.48]}
-        receiveShadow
-      >
-        <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#f2dca3" roughness={0.92} />
+      <mesh geometry={ground} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.91} />
       </mesh>
-      {/* Coastal mossy rocks */}
-      <mesh
-        position={at(8, -0.62, -0.48, LOT_TOP + 0.04)}
-        scale={[0.14, 0.09, 0.12]}
-        castShadow
-      >
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#8f8c84" roughness={0.95} flatShading />
+      {/* Hanging warm tiki lantern */}
+      <mesh position={at(8, -0.2, -0.28, LOT_TOP + 0.23)}>
+        <sphereGeometry args={[0.03, 8, 6]} />
+        <meshStandardMaterial
+          color="#ffe085"
+          emissive="#ffae34"
+          emissiveIntensity={lampBoost}
+          toneMapped={false}
+        />
       </mesh>
-      <mesh
-        position={at(8, -0.52, -0.58, LOT_TOP + 0.03)}
-        scale={[0.09, 0.065, 0.085]}
-        castShadow
-      >
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#a6a196" roughness={0.95} flatShading />
-      </mesh>
-      {/* Thatched 3D Tiki Cabana on stilts */}
-      <group
-        position={at(8, -0.2, -0.28, LOT_TOP + 0.02)}
-        rotation={[0, Math.PI / 4, 0]}
-      >
-        <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.34, 0.036, 0.3]} />
-          <meshStandardMaterial color="#a67340" roughness={0.88} />
-        </mesh>
-        {[
-          [-0.14, -0.12],
-          [0.14, -0.12],
-          [-0.14, 0.12],
-          [0.14, 0.12],
-        ].map(([px, pz]) => (
-          <mesh key={`${px}:${pz}`} position={[px, 0.14, pz]} castShadow>
-            <cylinderGeometry args={[0.012, 0.014, 0.22, 6]} />
-            <meshStandardMaterial color="#8a5a2e" roughness={0.9} />
-          </mesh>
-        ))}
-        {/* Hanging warm tiki lantern */}
-        <mesh position={[0, 0.21, 0]}>
-          <sphereGeometry args={[0.03, 8, 6]} />
-          <meshStandardMaterial
-            color="#ffe085"
-            emissive="#ffae34"
-            emissiveIntensity={lampBoost}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* Layered palm-thatch conical roof */}
-        <mesh position={[0, 0.31, 0]} castShadow>
-          <coneGeometry args={[0.29, 0.17, 8]} />
-          <meshStandardMaterial color="#cfa04f" roughness={0.94} flatShading />
-        </mesh>
-        <mesh position={[0, 0.39, 0]}>
-          <coneGeometry args={[0.14, 0.08, 8]} />
-          <meshStandardMaterial color="#b9893a" roughness={0.95} flatShading />
-        </mesh>
-        {/* Wooden pier jetty extending toward lagoon */}
-        <mesh position={[0.25, 0.014, 0.06]} castShadow receiveShadow>
-          <boxGeometry args={[0.22, 0.02, 0.11]} />
-          <meshStandardMaterial color="#b37f4a" roughness={0.88} />
-        </mesh>
-      </group>
       {/* Swaying 3D Palm Trees & Striped Beach Umbrella */}
       <Palm
         animated={animated}

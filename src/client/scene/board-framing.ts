@@ -104,6 +104,12 @@ export function initializeBoardCamera<T extends THREE.Camera>(camera: T): T {
   camera.updateMatrixWorld();
   return camera;
 }
+/** A phone held sideways, as in phone-landscape.css: the cards and tools stand
+ *  beside the board there, so its height belongs to the diamond. */
+export function isPhoneLandscape(width: number, height: number): boolean {
+  return width >= 560 && height <= 500;
+}
+
 /** The scene and its DOM lot labels use exactly the same projection. */
 export function frameBoard(
   camera: THREE.OrthographicCamera,
@@ -114,6 +120,8 @@ export function frameBoard(
   requestedPan: BoardPan = CENTERED_BOARD,
   ui = 1,
   rotation = new THREE.Quaternion(),
+  /** Pixels a strip for picking or selling spaces takes under the board. */
+  strip = 0,
 ) {
   const zoom = Number.isFinite(requestedZoom)
     ? THREE.MathUtils.clamp(requestedZoom, BOARD_ZOOM.min, BOARD_ZOOM.max)
@@ -121,11 +129,13 @@ export function frameBoard(
   camera.updateMatrixWorld();
   const insets = preview
     ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
-    : {
-        top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-        bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
-        side: width * 0.04,
-      };
+    : isPhoneLandscape(width, height)
+      ? { top: 26, bottom: strip || 10, side: width * 0.04 }
+      : {
+          top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
+          bottom: THREE.MathUtils.clamp(height * 0.076, 54 * ui, 94 * ui),
+          side: width * 0.04,
+        };
   const bounds = new THREE.Box3();
   const referenceBounds = new THREE.Box3();
   const point = new THREE.Vector3();

@@ -526,7 +526,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.game-shell .sale-confirmation .sale-loan {
+.game-shell
+  .sale-confirmation
+  .sale-loan:is(*, :hover:not(:is(:disabled, [aria-disabled="true"]))) {
   background: #10493c;
   color: #fff3cc;
   box-shadow: 0 4px 0 #0a3128;
